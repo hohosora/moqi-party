@@ -9,6 +9,12 @@ const helpers=src.split('// P3_ADMISSION_HELPERS_START')[1].split('// P3_ADMISSI
 const {p3Refs,p3CreateRoom,p3JoinRoom,p3StartRoom}=new Function(helpers+';return {p3Refs,p3CreateRoom,p3JoinRoom,p3StartRoom};')();
 const score=src.slice(src.indexOf('  function evaluateRound('),src.indexOf('  function simulateBots('));
 const evaluateRound=new Function(score+';return evaluateRound;')();
+const privateHelpers=src.split('// PRIVATE_ROUND_HELPERS_START')[1].split('// PRIVATE_ROUND_HELPERS_END')[0];
+const {roundDeadlineMs,roundTimePatch}=new Function(privateHelpers+';return {roundDeadlineMs,roundTimePatch};')();
+assert.equal(roundDeadlineMs({votePrivacy:1,seconds:45,roundStartedAt:{toMillis:()=>1000},deadline:999999}),46000);
+assert.equal(roundDeadlineMs({votePrivacy:1,seconds:45,deadline:999999}),null);
+assert.equal(roundDeadlineMs({deadline:1234}),1234);
+assert.deepEqual(roundTimePatch({serverTimestamp:()=> 'server'},{votePrivacy:1,seconds:45},1000),{deadline:46000,roundStartedAt:'server',settlingReason:null});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 // A failed or stalled cleanup must fail CI, not print a misleading success.
 async function bounded(label,work,ms=30000){
@@ -29,12 +35,12 @@ function waitFor(ref,accept,ms=15000){
 
 async function legacyRecovery(env){
  const n=20,code='ABCDE7',ids=Array.from({length:n},(_,i)=>'legacy-recovery-'+i),dbs=ids.map(uid=>env.authenticatedContext(uid).firestore()),host=dbs[0];
- const rr=L.doc(host,'rooms',code),data={hostUid:ids[0],phase:'lobby',roundIndex:-1,totalRounds:6,seconds:60,questions:Array.from({length:6},(_,i)=>({q:'測試題 '+i,a:['A','B','C','D'],talk:'分享'})),scores:{},streaks:{},usedDoubles:{},lastResult:null,deadline:null,createdAt:Date.now(),theme:'party'};
+ const rr=L.doc(host,'rooms',code),data={votePrivacy:1,hostUid:ids[0],phase:'lobby',roundIndex:-1,totalRounds:6,seconds:60,questions:Array.from({length:6},(_,i)=>({q:'測試題 '+i,a:['A','B','C','D'],talk:'分享'})),scores:{},streaks:{},usedDoubles:{},lastResult:null,deadline:null,createdAt:Date.now(),theme:'party'};
  await L.setDoc(rr,data);
  await Promise.all(dbs.map((db,i)=>L.setDoc(L.doc(db,'rooms',code,'players',ids[i]),{uid:ids[i],name:'測試',emoji:'😎',joinedAt:Date.now()})));
  const initialScores=Object.fromEntries(ids.map(uid=>[uid,0]));
- await L.updateDoc(rr,{phase:'voting',roundIndex:0,deadline:Date.now()+data.seconds*1000,scores:initialScores,streaks:{},usedDoubles:{},lastResult:null});
- const q=L.query(L.collection(host,'rooms',code,'votes'),L.where('roundIndex','==',0)),offline=dbs.slice(1,6);
+ await L.updateDoc(rr,{phase:'voting',roundIndex:0,...roundTimePatch(L,data),scores:initialScores,streaks:{},usedDoubles:{},lastResult:null});
+ const q=L.query(L.collection(host,'rooms',code,'voteReceipts'),L.where('roundIndex','==',0)),offline=dbs.slice(1,6);
  const recoverySrc=src.split('// RECOVERY_HELPERS_START')[1].split('// RECOVERY_HELPERS_END')[0];
  const makeVoteDelivery=new Function(recoverySrc+';return makeVoteDelivery;')();
  await Promise.all(offline.map(db=>L.disableNetwork(db)));
@@ -42,7 +48,8 @@ async function legacyRecovery(env){
  const deliveryReports=Array.from({length:n},()=>[]);
  const writes=[];let resumed=false;
  const deliveries=dbs.map((db,i)=>makeVoteDelivery({timeout:250,active:()=>true,report:s=>deliveryReports[i].push(s),write:()=>{
-  const p=L.setDoc(L.doc(db,'rooms',code,'votes',ids[i]+'_0'),votes[i]);p.catch(()=>{});writes.push(p);return p;
+  const batch=L.writeBatch(db);batch.set(L.doc(db,'rooms',code,'votes',ids[i]+'_0'),votes[i]);batch.set(L.doc(db,'rooms',code,'voteReceipts',ids[i]+'_0'),{uid:ids[i],roundIndex:0});
+  const p=batch.commit();p.catch(()=>{});writes.push(p);return p;
  }}));
  try{
   deliveries.forEach(d=>d.start());
@@ -54,8 +61,13 @@ async function legacyRecovery(env){
   await Promise.all(offline.map(db=>L.enableNetwork(db)));resumed=true;
   await Promise.all(writes);
   const elapsed=Math.round(performance.now()-before);
-  const snap=await L.getDocsFromServer(q);
-  assert.equal(snap.size,n);assert.equal(new Set(snap.docs.map(d=>d.data().uid)).size,n);
+  const presence=await L.getDocsFromServer(q);
+  assert.equal(presence.size,n);assert.equal(new Set(presence.docs.map(d=>d.data().uid)).size,n);
+  for(const d of presence.docs)assert.deepEqual(Object.keys(d.data()).sort(),['roundIndex','uid']);
+  await assertFails(L.getDocsFromServer(L.query(L.collection(host,'rooms',code,'votes'),L.where('roundIndex','==',0))));
+  await L.updateDoc(rr,{phase:'settling',settlingReason:'manual'});
+  const snap=await L.getDocsFromServer(L.query(L.collection(host,'rooms',code,'votes'),L.where('roundIndex','==',0)));
+  assert.equal(snap.size,n);
   for(let i=0;i<n;i++)assert.equal(deliveryReports[i].at(-1),'sent');
   for(let i=1;i<6;i++)await assertFails(L.setDoc(L.doc(dbs[i],'rooms',code,'votes',ids[i]+'_0'),votes[i]));
   const result=evaluateRound({scores:initialScores,streaks:{},usedDoubles:{}},ids.map(uid=>({uid})),snap.docs.map(d=>d.data()));
@@ -63,9 +75,9 @@ async function legacyRecovery(env){
   await L.updateDoc(rr,result);
   const all=await Promise.all(dbs.map(db=>L.getDocFromServer(L.doc(db,'rooms',code))));
   for(const s of all){assert.equal(s.data().phase,'reveal');assert.deepEqual(s.data().scores,result.scores);}
-  await L.updateDoc(rr,{phase:'voting',roundIndex:1,deadline:Date.now()+data.seconds*1000,lastResult:null});
+  await L.updateDoc(rr,{phase:'voting',roundIndex:1,...roundTimePatch(L,data),lastResult:null});
   for(let i=1;i<6;i++){const s=await L.getDocFromServer(L.doc(dbs[i],'rooms',code,'players',ids[i]));assert.equal(s.exists(),true);}
-  console.log(JSON.stringify({protocol:'legacy',players:n,offlinePlayers:5,votes:snap.size,reconnectAndAckLocalMs:elapsed,status:'PASS'}));
+  console.log(JSON.stringify({protocol:'private-vote-legacy-admission',players:n,offlinePlayers:5,votes:snap.size,reconnectAndAckLocalMs:elapsed,status:'PASS'}));
  }finally{deliveries.forEach(d=>d.dispose());if(!resumed)await bounded('restore offline clients',()=>Promise.all(offline.map(db=>L.enableNetwork(db))));}
 }
 
@@ -132,7 +144,7 @@ async function main(){
  // cleanup does not have to terminate both batches of transports at once.
  const legacy=await initializeTestEnvironment(config);
  try{await legacyRecovery(legacy);}finally{await cleanup(legacy,'legacy recovery');}
- console.log('PASS: '+roundTotal+' complete emulator rounds; '+voteTotal+' votes; 21st player denied; legacy 20/20 recovery; both environments cleaned; no production requests');
+ console.log('PASS: '+roundTotal+' complete emulator rounds; '+voteTotal+' votes; 21st player denied; private 20/20 recovery; both environments cleaned; no production requests');
 }
 // Once every assertion AND awaited cleanup succeeds, terminate this isolated
 // test child; gRPC SDK handles must not keep firebase emulators:exec alive.

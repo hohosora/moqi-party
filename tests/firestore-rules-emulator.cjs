@@ -100,7 +100,12 @@ async function main(){
     await deny(updateDoc(privateRoom,{votePrivacy:0}),'Privacy cannot be disabled by host');
     await allow(setDoc(doc(host,privatePath+'/players/hostA'),self),'Private host player');
     await allow(setDoc(doc(guest,privatePath+'/players/guestB'),{...self,uid:'guestB'}),'Private guest player');
-    await allow(updateDoc(privateRoom,{phase:'voting',roundIndex:0,deadline:Date.now()+30000,scores:{hostA:0,guestB:0},streaks:{},usedDoubles:{},lastResult:null}),'Private start');
+    const startPatch={phase:'voting',roundIndex:0,deadline:Date.now()+30000,scores:{hostA:0,guestB:0},streaks:{},usedDoubles:{},lastResult:null};
+    await deny(updateDoc(privateRoom,startPatch),'Private start requires server time');
+    await deny(updateDoc(privateRoom,{...startPatch,roundStartedAt:L.Timestamp.fromMillis(Date.now()+3600000),settlingReason:null}),'Forged future round start blocked');
+    await allow(updateDoc(privateRoom,{...startPatch,roundStartedAt:L.serverTimestamp(),settlingReason:null}),'Private start anchored to server time');
+    await deny(updateDoc(privateRoom,{roundStartedAt:L.serverTimestamp()}),'Host cannot extend an active round');
+    await deny(updateDoc(privateRoom,{phase:'settling',settlingReason:'timeout'}),'Early automatic close blocked by server time');
     const ballot=(db,uid,round=0)=>doc(db,privatePath+'/votes/'+uid+'_'+round);
     const receipt=(db,uid,round=0)=>doc(db,privatePath+'/voteReceipts/'+uid+'_'+round);
     const pair=(db,uid,round=0,extra={})=>{
@@ -124,15 +129,24 @@ async function main(){
     assert.equal(presence.size,2);for(const d of presence.docs)assert.deepEqual(Object.keys(d.data()).sort(),['roundIndex','uid']);checks++;
     await deny(updateDoc(doc(guest,privatePath),{phase:'settling'}),'Guest cannot close voting');
     await deny(updateDoc(privateRoom,{phase:'reveal',lastResult}),'Host cannot bypass close before reveal');
-    await allow(updateDoc(privateRoom,{phase:'settling'}),'Host closes voting before raw settlement');
+    await allow(updateDoc(privateRoom,{phase:'settling',settlingReason:'manual'}),'Host manually closes voting before raw settlement');
     await allow(getDocs(query(collection(host,privatePath+'/votes'),where('roundIndex','==',0))),'Host may settle closed ballots');
     await deny(getDoc(ballot(guest,'hostA')),'Other ballot still private after close');
     await deny(pair(guest,'guestB'),'Closed ballot cannot be changed');
     await allow(updateDoc(privateRoom,{phase:'reveal',lastResult}),'Private host reveals closed result');
     await deny(getDocs(collection(guest,privatePath+'/votes')),'Guest cannot read named results after reveal');
-    await allow(updateDoc(privateRoom,{phase:'voting',roundIndex:1,deadline:Date.now()+30000,lastResult:null}),'Private next round');
+    await allow(updateDoc(privateRoom,{phase:'voting',roundIndex:1,deadline:Date.now()+30000,roundStartedAt:L.serverTimestamp(),settlingReason:null,lastResult:null}),'Private next round');
     await deny(getDocs(query(collection(host,privatePath+'/votes'),where('roundIndex','==',1))),'Next round raw host query blocked');
     await allow(pair(guest,'guestB',1),'Private next-round atomic vote');
+    // Only the emulator admin ages a round; no timing-dependent wait or production writes.
+    await env.withSecurityRulesDisabled(async ctx=>{
+      await updateDoc(doc(ctx.firestore(),privatePath),{roundStartedAt:L.Timestamp.fromMillis(Date.now()-60000),deadline:Date.now()+3600000});
+    });
+    await deny(pair(host,'hostA',1),'Late vote denied even when client deadline is in the future');
+    await deny(getDocs(query(collection(host,privatePath+'/votes'),where('roundIndex','==',1))),'Deadline alone does not unlock raw votes');
+    await allow(updateDoc(privateRoom,{phase:'settling',settlingReason:'timeout'}),'Server permits timeout close after actual deadline');
+    await deny(pair(host,'hostA',1),'Closed round rejects new vote');
+    await allow(getDocs(query(collection(host,privatePath+'/votes'),where('roundIndex','==',1))),'Closed round permits settlement');
     // Exercise the actual browser helpers with integrated candidate rules.
     const code='PQRSTU',ph=p3Refs(L,host,code,'hostA');
     const outsider=env.authenticatedContext('outsider').firestore(),po=p3Refs(L,outsider,code,'outsider');

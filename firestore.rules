@@ -8,7 +8,11 @@ service cloud.firestore {
       return /databases/$(database)/documents/rooms/$(code);
     }
     function roomIsVoting(code) {
-      return get(roomPath(code)).data.phase == 'voting';
+      let room = get(roomPath(code)).data;
+      return room.phase == 'voting'
+        && (!('votePrivacy' in room) || (
+          room.roundStartedAt is timestamp
+          && request.time < room.roundStartedAt + duration.value(room.seconds,'s')));
     }
     function playerExists(code, uid) {
       return exists(/databases/$(database)/documents/rooms/$(code)/players/$(uid));
@@ -167,7 +171,10 @@ service cloud.firestore {
         && (!('votePrivacy' in data) || (data.votePrivacy is int && data.votePrivacy == 1));
     }
     function validDeadline(data) {
-      return data.deadline is int && data.deadline > 0;
+      return data.deadline is int && data.deadline > 0
+        && (('votePrivacy' in data)
+          ? (data.roundStartedAt is timestamp && data.roundStartedAt == request.time && data.settlingReason == null)
+          : !('roundStartedAt' in data) && !('settlingReason' in data));
     }
     function validRoundResult(data) {
       return data.scores is map && data.scores.size() <= 20
@@ -204,10 +211,14 @@ service cloud.firestore {
             && request.resource.data.streaks is map
             && request.resource.data.usedDoubles is map
             && request.resource.data.lastResult == null
-            && onlyUpdated(['phase', 'roundIndex', 'deadline', 'scores', 'streaks', 'usedDoubles', 'lastResult']))
+            && onlyUpdated(['phase', 'roundIndex', 'deadline', 'roundStartedAt', 'settlingReason', 'scores', 'streaks', 'usedDoubles', 'lastResult']))
           // Private rooms close voting before reading or settling ballots.
           || (privateVoteRoom(code) && resource.data.phase == 'voting'
-            && request.resource.data.phase == 'settling' && onlyUpdated(['phase']))
+            && request.resource.data.phase == 'settling'
+            && request.resource.data.settlingReason in ['manual','timeout']
+            && (request.resource.data.settlingReason == 'manual'
+              || request.time >= resource.data.roundStartedAt + duration.value(resource.data.seconds,'s'))
+            && onlyUpdated(['phase','settlingReason']))
           // Legacy rooms retain old transition until migration; private rooms must close first.
           || (((!privateVoteRoom(code) && resource.data.phase == 'voting')
               || (privateVoteRoom(code) && resource.data.phase == 'settling')) && request.resource.data.phase == 'reveal'
@@ -220,7 +231,7 @@ service cloud.firestore {
             && request.resource.data.roundIndex < resource.data.totalRounds
             && validDeadline(request.resource.data)
             && request.resource.data.lastResult == null
-            && onlyUpdated(['phase', 'roundIndex', 'deadline', 'lastResult']))
+            && onlyUpdated(['phase', 'roundIndex', 'deadline', 'roundStartedAt', 'settlingReason', 'lastResult']))
           // Finish only after the configured final question.
           || (resource.data.phase == 'reveal' && request.resource.data.phase == 'finished'
             && request.resource.data.roundIndex + 1 == resource.data.totalRounds
