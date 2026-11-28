@@ -1394,3 +1394,11 @@ html[data-theme="party"] .lobby-code .code-digits{overflow-wrap:anywhere}
 @media(max-width:380px){.tutorial-guide{padding:12px}.tutorial-actions button{flex:1 1 100%}}
 /* Post-release contrast regression: text over blue/purple result bars. */
 html[data-theme="minimal"] .result-bar .bar-track .bar-text{color:#101416}
+
+/* Named results are a host-only, round-scoped view. Long nicknames and answers must wrap. */
+.named-vote-panel,.named-vote-list,.named-vote-entry,.named-vote-answer,.named-vote-player{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.named-vote-list{list-style:none;margin:12px 0;padding:0;display:grid;gap:8px}
+.named-vote-entry{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.3fr);gap:8px 14px;padding:10px 0;border-top:1px solid currentColor;align-items:start}
+.named-vote-answer{display:grid;gap:3px}.named-vote-answer b{font-size:.85em}.named-vote-panel button{white-space:normal;overflow-wrap:anywhere;min-height:44px}
+.vote-privacy-notice{margin:12px 0;overflow-wrap:anywhere}
+@media(max-width:560px){.named-vote-entry{grid-template-columns:minmax(0,1fr);gap:5px}}

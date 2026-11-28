@@ -8,7 +8,7 @@ function setup(){
   const document={visibilityState:'visible'};
   let resolve,reject;
   state.firebase={dbLib:{query:(c,w)=>[c,w],where:(...a)=>a,getCountFromServer:()=>{calls++;return new Promise((res,rej)=>{resolve=res;reject=rej;});}}};
-  const api=new Function('state','isHost','currentVoteCount','performance','document','votesCollection','updateVoteStatusUI','console',segment+';return {refreshHostVoteCount,displayVoteCount,voteSyncMessage};')(state,()=>state.host,()=>watched,{now:()=>now},document,c=>c,()=>updates++,{warn:()=>{}});
+  const api=new Function('state','isHost','currentVoteCount','performance','document','votesCollection','voteReceiptsCollection','updateVoteStatusUI','console',segment+';return {refreshHostVoteCount,displayVoteCount,voteSyncMessage};')(state,()=>state.host,()=>watched,{now:()=>now},document,c=>'votes/'+c,c=>'receipts/'+c,()=>updates++,{warn:()=>{}});
   return {state,document,...api,advance:n=>{now+=n},watch:n=>{watched=n},resolve:n=>resolve({data:()=>({count:n})}),reject:()=>reject({code:'unavailable'}),calls:()=>calls,updates:()=>updates};
 }
 test('host server count arrives before listener; older watch cannot lower it',async()=>{
@@ -37,6 +37,24 @@ test('count bounded and per-round attempts limited',async()=>{
   await x.refreshHostVoteCount();assert.equal(x.calls(),24);assert.equal(x.displayVoteCount(),0);
 });
 test('settlement continues to use server vote documents, not aggregate count',()=>{
-  const reveal=src.split('async function revealRound(){')[1].split('function currentTimeTick(){')[0];
-  assert.match(reveal,/getDocsFromServer/);assert.match(reveal,/evaluateRound\(state.room,state.players,votes\)/);assert.doesNotMatch(reveal,/displayVoteCount|getCountFromServer/);
+  const start=src.indexOf('async function revealRound('),end=src.indexOf('function maybeAutoReveal()',start);
+  assert.ok(start>=0&&end>start);const reveal=src.slice(start,end);
+  assert.match(reveal,/getDocsFromServer/);assert.match(reveal,/evaluateRound\(state.room,state.players,votes\)/);assert.match(reveal,/evaluateRound\(room,players,votes\)/);assert.match(reveal,/runTransaction/);assert.doesNotMatch(reveal,/displayVoteCount|getCountFromServer/);
+});
+
+test('private host aggregation uses receipts rather than restricted raw ballots',async()=>{
+  const x=setup();x.state.room.votePrivacy=1;let requested;
+  x.state.firebase.dbLib.getCountFromServer=async q=>{requested=q;return {data:()=>({count:2})}};
+  await x.refreshHostVoteCount();assert.equal(requested[0],'receipts/ABC234');assert.equal(x.displayVoteCount(),2);
+});
+test('automatic settlement attempts are bounded and old callbacks are ignored',async()=>{
+  const start=src.indexOf('function maybeAutoReveal()'),end=src.indexOf('function currentTimeTick()',start);
+  assert.ok(start>=0&&end>start);
+  const state={busy:false,autoRevealing:false,autoRevealAttempts:0,nextAutoRevealAt:0,sessionGeneration:1,room:{roundIndex:0,phase:'voting'}};
+  let now=0,calls=0,renders=0;
+  const run=new Function('state','isHost','onlineReady','performance','revealRound','friendlyError','render',src.slice(start,end)+';return maybeAutoReveal;')(state,()=>true,()=>true,{now:()=>now},async reason=>{assert.equal(reason,'timeout');calls++;throw Error('offline')},e=>e.message,()=>renders++);
+  for(let i=0;i<5;i++){run();await Promise.resolve();now+=10000;}
+  assert.equal(calls,3);assert.equal(renders,3);assert.match(state.error,/手動開獎/);
+  state.autoRevealAttempts=0;state.nextAutoRevealAt=0;run();state.sessionGeneration++;await Promise.resolve();
+  assert.equal(calls,4);assert.equal(renders,3);
 });

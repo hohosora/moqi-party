@@ -57,9 +57,10 @@ test('stale cached foreground watch refreshes without duplicating listeners',()=
  x.attempts[1].next(server);assert.equal(x.accepted.length,1);
 });
 test('production wiring uses same vote ID, never awaits ACK in submitVote and gates settlement',()=>{
- const submit=src.split('async function submitVote(){')[1].split('async function revealRound(){')[0];
+ const start=src.indexOf('async function submitVote(){'),end=src.indexOf('async function revealRound(',start);
+ assert.ok(start>=0&&end>start);const submit=src.slice(start,end);
  assert.match(submit,/uid\+'_' \+round|uid\+'_'\+round/);
- assert.doesNotMatch(submit,/await L\.setDoc/);assert.match(submit,/delivery\.start\(\)/);
+ assert.doesNotMatch(submit,/await L\.setDoc/);assert.match(submit,/delivery\.start\(\)/);assert.match(submit,/writeBatch/);assert.match(submit,/voteReceipts/);assert.match(submit,/batch\.commit\(\)/);
  assert.match(src,/visibilitychange',resumeOnline/);assert.match(src,/disposePendingVote\(\);state\.choice=null/);
  assert.match(src,/if\(!onlineReady\(true\)\)throw new Error/);
 });

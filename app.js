@@ -155,7 +155,7 @@
   const EMOJIS = ['🦊','🐸','🐼','🐱','🐥','🦁','🐨','🐰','🐯','🦄','🐻','🐵','🐧','🦦','🐙','🦖'];
   const $app = document.getElementById('app');
   const state = {
-    mode:null, room:null, roomCode:'', player:null, players:[], votes:[], voteReceipts:[], namedVotes:null, nextAutoRevealAt:0, uid:null,
+    mode:null, room:null, roomCode:'', player:null, players:[], votes:[], voteReceipts:[], namedVotes:null, nextAutoRevealAt:0, autoRevealAttempts:0, uid:null,
     choice:null, guess:null, double:false, nickname:localStorage.getItem('mqs_name') || '',
     codeInput:new URLSearchParams(location.search).get('room')?.toUpperCase() || '',
     rounds:8, seconds:45, busy:false, error:'', toast:'', createProgress:null,
@@ -665,7 +665,7 @@
   function renderJoin(){
     const hasInvite=/^[A-Z2-9]{6}$/.test(state.codeInput);
     return surface(`<div class="entry-heading"><button class="btn tertiary small-btn" data-action="open-home">← 回到首頁</button><div class="eyebrow">玩家入口・簡單兩步</div><h1 class="page-title">🙋 加入朋友的遊戲</h1><p class="subhead">輸入暱稱就能玩；收到邀請連結時，房號會自動填好。</p></div>
-      <section class="card entry-card"><label class="field"><span>① 你的遊戲暱稱</span><input name="nickname" maxlength="14" autocomplete="nickname" placeholder="例如：火鍋教主" value="${esc(state.nickname)}"></label><label class="field space-top"><span>② 六碼房間代碼</span><input name="codeInput" maxlength="6" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="例如：AB3P8K" value="${esc(state.codeInput)}"></label>${hasInvite?'<p class="fineprint mint-text">✓ 已從邀請連結帶入房號</p>':''}<button class="btn full space-top" data-action="join">🎉 加入遊戲</button><p class="fineprint">開獎後主持人可查看記名答案；不記名是結果顯示方式，並非完全匿名投票。請自願分享。</p><p class="fineprint">玩家不需要設定題庫、照片或答題秒數，這些都由主持人準備。</p></section>
+      <section class="card entry-card"><label class="field"><span>① 你的遊戲暱稱</span><input name="nickname" maxlength="14" autocomplete="nickname" placeholder="例如：火鍋教主" value="${esc(state.nickname)}"></label><label class="field space-top"><span>② 六碼房間代碼</span><input name="codeInput" maxlength="6" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="例如：AB3P8K" value="${esc(state.codeInput)}"></label>${hasInvite?'<p class="fineprint mint-text">✓ 已從邀請連結帶入房號</p>':''}<p class="fineprint vote-privacy-notice">開獎後主持人可查看記名答案；不記名是結果顯示方式，並非完全匿名投票。請自願分享。</p><button class="btn full space-top" data-action="join">🎉 加入遊戲</button><p class="fineprint">玩家不需要設定題庫、照片或答題秒數，這些都由主持人準備。</p></section>
     `);
   }
 
@@ -765,6 +765,9 @@
     const deadline=roundDeadlineMs(state.room);
     return deadline===null?0:Math.max(0,Math.ceil((deadline-Date.now())/1000));
   }
+  function canManualReveal(count=displayVoteCount()){
+    return count>0||(roundDeadlineMs(state.room)!==null&&remainingRoundSeconds()===0);
+  }
   function renderVote(){
     const q=question(), v=myVote(), n=state.players.length, count=displayVoteCount(), remaining=tutorialActive()?tutorialRemaining():remainingRoundSeconds();
     const step=state.choice===null?'choice':state.voteStep;
@@ -783,7 +786,7 @@
       <div class="vote-sync-indicator" id="vote-sync-indicator" role="status">${voteSyncMessage()}</div>
       ${locked?waiting:task}
       <details class="score-lookup"><summary>📘 不清楚分數？查看計分規則</summary>${scoringRules()}</details>
-      ${isHost()?`<details class="host-vote-tools"><summary>🎤 主持人控制（<span id="host-vote-count">已作答 ${count}/${n}</span>）</summary><p class="fineprint">所有人完成或時間結束即可開獎；主持人網頁保持開啟，倒數結束會自動揭曉。</p><button class="btn secondary full" data-action="reveal" ${count===0?'disabled':''}>🎊 現在開獎</button></details>`:v?'<p class="look-up-note">👀 抬頭看看大家，猜猜誰跟你選得一樣！</p>':''}
+      ${isHost()?`<details class="host-vote-tools"><summary>🎤 主持人控制（<span id="host-vote-count">已作答 ${count}/${n}</span>）</summary><p class="fineprint">所有人完成或時間結束即可開獎；主持人也可手動提前開獎。主持人網頁保持開啟，倒數結束會自動揭曉。</p><button class="btn secondary full" data-action="reveal" ${!canManualReveal(count)?'disabled':''}>🎊 現在開獎</button></details>`:v?'<p class="look-up-note">👀 抬頭看看大家，猜猜誰跟你選得一樣！</p>':''}
     `, `<span class="status-tag">${esc(state.roomCode)}</span>`);
   }
   function renderPoll(){
@@ -828,12 +831,13 @@
   function renderNamedVotes(){
     if(state.mode!=='online'||!isHost()||state.room?.votePrivacy!==1||state.room.phase!=='reveal')return '';
     const q=question(), records=state.namedVotes;
-    if(records===null)return '<section class="card section-gap"><h2 class="mini-heading">主持人專用 · 不記名結果</h2><p class="fineprint">僅在開獎計分後查看記名答案，邀請玩家自願分享。</p><button class="btn secondary full" data-action="named-votes">切換為記名結果</button></section>';
+    if(records===null)return '<section class="card section-gap named-vote-panel"><h2 class="mini-heading">主持人專用 · 不記名結果</h2><p class="fineprint">僅在開獎計分後查看記名答案，邀請玩家自願分享。</p><button class="btn secondary full" data-action="named-votes">切換為記名結果</button></section>';
     const rows=state.players.map(p=>{
       const vote=records.find(v=>v.uid===p.uid);
-      return '<div class="quick-rank-line"><span>'+esc(p.name)+'</span><span>'+ (vote?'選自己：'+esc(q.a[vote.choice])+' ／ 猜大家：'+esc(q.a[vote.guess]):'未作答')+'</span></div>';
+      const details=vote?'<div class="named-vote-answer"><b>選自己</b><span>'+esc(q.a[vote.choice])+'</span></div><div class="named-vote-answer"><b>猜大家</b><span>'+esc(q.a[vote.guess])+'</span></div>':'<span class="named-vote-answer">未作答</span>';
+      return '<li class="named-vote-entry"><strong class="named-vote-player">'+esc(p.name)+'</strong>'+details+'</li>';
     }).join('');
-    return '<section class="card section-gap"><h2 class="mini-heading">主持人專用 · 記名結果</h2><p class="fineprint">僅供邀請自願分享，不建議公開個人答案。</p>'+rows+'<button class="btn tertiary full space-top" data-action="anonymous-votes">切換為不記名結果</button></section>';
+    return '<section class="card section-gap named-vote-panel"><h2 class="mini-heading">主持人專用 · 記名結果</h2><p class="fineprint">僅供邀請自願分享，不建議公開個人答案。</p><ul class="named-vote-list">'+rows+'</ul><button class="btn tertiary full space-top" data-action="anonymous-votes">切換為不記名結果</button></section>';
   }
   async function showNamedVotes(){
     if(state.mode!=='online'||!isHost()||state.room?.votePrivacy!==1||state.room.phase!=='reveal')return;
@@ -1037,7 +1041,7 @@
     state.votes=[];state.choice=null;state.guess=null;state.double=false;state.voteStep='choice';state.voteSubmitState='idle';history.replaceState(null,'',location.pathname);render();
   }
   function validateName(){const s=state.nickname.trim().slice(0,14);if(!s){state.error='先填入暱稱，這樣排行榜才知道誰是誰。';render();return null;}state.nickname=s;localStorage.setItem('mqs_name',s);state.error='';return s;}
-  function clearListeners(){state.sessionGeneration++;state.voteReceipts=[];state.namedVotes=null;state.nextAutoRevealAt=0;disposePendingVote();state.recovery?.dispose();state.recovery=null;state.hostVoteSync=null;for(const f of state.unsubs){try{f();}catch{}}state.unsubs=[];if(state.voteUnsub){state.voteUnsub();state.voteUnsub=null;}state.watchedRound=null;}
+  function clearListeners(){state.sessionGeneration++;state.voteReceipts=[];state.namedVotes=null;state.nextAutoRevealAt=0;state.autoRevealAttempts=0;state.autoRevealing=false;disposePendingVote();state.recovery?.dispose();state.recovery=null;state.hostVoteSync=null;for(const f of state.unsubs){try{f();}catch{}}state.unsubs=[];if(state.voteUnsub){state.voteUnsub();state.voteUnsub=null;}state.watchedRound=null;}
   function goHomeFromBrand(){
     // 標誌只負責導覽，絕不直接刪除 Firebase 房間、重置其他玩家或清空既有分數。
     if(state.room && state.mode){
@@ -1368,7 +1372,7 @@
       if(!snap.exists()){leave();state.error='房間已不存在。';render();return;}
       const prevRound=state.room?.roundIndex, prevPhase=state.room?.phase;
       state.room=snap.data();
-      if(state.room.roundIndex!==prevRound){disposePendingVote();state.choice=null;state.guess=null;state.double=false;state.voteStep='choice';state.votes=[];state.voteReceipts=[];state.namedVotes=null;state.nextAutoRevealAt=0;state.voteSubmitState='idle';state.voteSyncFromCache=false;}
+      if(state.room.roundIndex!==prevRound){disposePendingVote();state.choice=null;state.guess=null;state.double=false;state.voteStep='choice';state.votes=[];state.voteReceipts=[];state.namedVotes=null;state.nextAutoRevealAt=0;state.autoRevealAttempts=0;state.autoRevealing=false;state.voteSubmitState='idle';state.voteSyncFromCache=false;}
       if(state.room.roundIndex>=0&&state.watchedRound!==state.room.roundIndex)subscribeVotes(code,state.room.roundIndex);
       if(state.room.phase==='voting'&&prevPhase==='voting'&&prevRound===state.room.roundIndex&&document.getElementById('vote-count'))updateVoteStatusUI();
       else render();
@@ -1431,7 +1435,7 @@
   }
   function voteSyncMessage(){
     if(state.mode==='demo')return state.tutorial?'🎓 教學練習 · 虛擬玩家':'🎭 示範模式';
-    if(state.recovery&&!state.recovery.ready(['votes']))return '📡 票數同步中，請等待伺服器確認';
+    if(state.recovery&&!state.recovery.ready(state.room?.votePrivacy===1?['votes','own-vote']:['votes']))return '📡 票數同步中，請等待伺服器確認';
     const sync=state.hostVoteSync;
     if(sync&&hostVoteSyncCurrent(sync)){
       if(sync.failed)return '📡 票數同步稍有延遲，將持續確認';
@@ -1478,7 +1482,7 @@
     const host=document.getElementById('host-vote-count');
     if(host)host.textContent=`已作答 ${count}/${total}`;
     const reveal=document.querySelector('[data-action="reveal"]');
-    if(reveal)reveal.disabled=count===0;
+    if(reveal)reveal.disabled=!canManualReveal(count);
     const sync=document.getElementById('vote-sync-indicator');
     if(sync){sync.textContent=voteSyncMessage();decorateVisibleEmoji(sync);}
   }
@@ -1538,8 +1542,9 @@
     }
   }
   async function revealRound(reason='manual'){
-    if(!isHost()||!['voting','settling'].includes(state.room.phase))return;
+    if(state.autoRevealing||!isHost()||!['voting','settling'].includes(state.room.phase))return;
     if(!onlineReady(false))throw new Error('尚未同步房間與玩家名單，請稍候再開獎。');
+    const revealGeneration=state.sessionGeneration,revealIndex=state.room.roundIndex;
     state.autoRevealing=true;
     try{
       let votes=state.votes;
@@ -1576,30 +1581,36 @@
       }
       const changes=evaluateRound(state.room,state.players,votes);
       await updateRoom(changes);
-    }finally{state.autoRevealing=false;}
+    }finally{
+      if(state.sessionGeneration===revealGeneration&&state.room?.roundIndex===revealIndex)state.autoRevealing=false;
+    }
+  }
+  // Bound automatic close/settle attempts per round. Manual recovery is explicit.
+  function maybeAutoReveal(){
+    if(!isHost()||state.busy||state.autoRevealing||!onlineReady(false)||state.autoRevealAttempts>=3||performance.now()<state.nextAutoRevealAt)return;
+    const generation=state.sessionGeneration,round=state.room.roundIndex;
+    state.autoRevealAttempts++;
+    state.nextAutoRevealAt=performance.now()+10000;
+    revealRound('timeout').catch(err=>{
+      if(state.sessionGeneration!==generation||state.room?.roundIndex!==round||!['voting','settling'].includes(state.room.phase))return;
+      state.error='自動結算尚未完成：'+friendlyError(err)+(state.autoRevealAttempts>=3?'。請主持人確認房間同步後手動開獎。':'');
+      render();
+    });
   }
   function currentTimeTick(){
     if(state.createProgress)updateCreateProgress();
     if(tutorialActive()){tutorialTick();return;}
     // Give the SDK its own recovery window; only stale/failed streams are rebuilt.
     resumeOnline();
-    if(state.room?.phase==='settling'){
-      if(isHost()&&!state.busy&&!state.autoRevealing&&onlineReady(false)&&performance.now()>=state.nextAutoRevealAt){
-        state.nextAutoRevealAt=performance.now()+10000;
-        revealRound('timeout').catch(err=>{state.error='結算尚未完成：'+friendlyError(err);render();});
-      }
-      return;
-    }
+    if(state.room?.phase==='settling'){maybeAutoReveal();return;}
     if(state.room?.phase!=='voting')return;
     // Host-only count aggregation is throttled independently from the timer.
     if(onlineReady(true))void refreshHostVoteCount();
     const deadline=roundDeadlineMs(state.room),remaining=remainingRoundSeconds();
     const t=document.getElementById('timer');if(t){const digits=t.querySelector('.timer-digits');if(digits)digits.textContent=`⏱ ${remaining} 秒`;else t.textContent=`⏱ ${remaining} 秒`;t.classList.toggle('urgent',remaining<=10);t.setAttribute('aria-label',`倒數計時，剩餘 ${remaining} 秒`);decorateVisibleEmoji(digits||t);}
-    if(deadline!==null && remaining===0 && Date.now()>=deadline+3500 && performance.now()>=state.nextAutoRevealAt && isHost() && !state.busy && !state.autoRevealing && onlineReady(false)){
-      state.nextAutoRevealAt=performance.now()+10000;
-      state.autoRevealing=true;
-      revealRound('timeout').catch(err=>{state.error='自動結算尚未完成：'+friendlyError(err);render();}).finally(()=>{state.autoRevealing=false;});
-    }
+    const reveal=document.querySelector('[data-action="reveal"]');
+    if(reveal)reveal.disabled=!canManualReveal();
+    if(deadline!==null&&remaining===0&&Date.now()>=deadline+3500)maybeAutoReveal();
   }
   async function copyInvite(){
     const link=inviteUrl();

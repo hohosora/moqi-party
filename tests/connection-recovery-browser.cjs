@@ -22,34 +22,88 @@ const modules={
   'export function query(ref,w){return {ref,round:w[2]}}',
   'export async function getDoc(ref){return m.roomSnap(false)}',
   'export async function getDocs(ref){return m.listSnap(m.players,false)}',
-  'export async function getDocsFromServer(ref){return m.listSnap(m.votes.filter(v=>v.roundIndex===ref.round),false)}',
-  'export async function getCountFromServer(ref){return {data:()=>({count:m.votes.filter(v=>v.roundIndex===ref.round).length})}}',
+  'export async function getDocsFromServer(ref){if(m.room.votePrivacy===1){m.rawReads++;if(m.room.hostUid!=="p1"||!["settling","reveal","finished"].includes(m.room.phase))throw Object.assign(Error("raw ballot denied"),{code:"permission-denied"});}return m.listSnap(m.votes.filter(v=>v.roundIndex===ref.round),false)}',
+  'export async function getCountFromServer(ref){if(m.room.votePrivacy===1&&!ref.ref.endsWith("/voteReceipts"))throw Error("raw aggregation denied");return {data:()=>({count:m.votes.filter(v=>v.roundIndex===ref.round).length})}}',
   'export async function updateDoc(ref,patch){m.updates.push({ref,patch});Object.assign(m.room,patch);m.send(m.live("room"))}',
   'export function setDoc(ref,payload){return new Promise((resolve,reject)=>m.writes.push({ref,payload,resolve,reject}))}',
-  'export function onSnapshot(ref,opts,next,fail){const k=typeof ref==="object"?"votes":ref.endsWith("/players")?"players":"room";const a={k,ref,next,fail,off:false};m.subs.push(a);queueMicrotask(()=>{if(!a.off)m.send(a)});return ()=>{a.off=true}}'
+  'export function serverTimestamp(){return Date.now()}',
+  'export async function runTransaction(db,fn){const updates=[];const result=await fn({get:async()=>m.roomSnap(false),update:(ref,patch)=>updates.push({ref,patch})});for(const {ref,patch} of updates)await updateDoc(ref,patch);return result}',
+  'export function writeBatch(){const entries=[];return {set:(ref,payload)=>entries.push({ref,payload}),commit:()=>new Promise((resolve,reject)=>m.writes.push({...entries[0],receipt:entries[1],resolve,reject}))}}',
+  'export function onSnapshot(ref,opts,next,fail){const k=typeof ref==="object"?(ref.ref.endsWith("/voteReceipts")?"receipts":"votes"):ref.endsWith("/players")?"players":ref.includes("/votes/")?"own-vote":"room";const a={k,ref,next,fail,off:false};m.subs.push(a);queueMicrotask(()=>{if(!a.off)m.send(a)});return ()=>{a.off=true}}'
  ].join('\n')
 };
 async function main(){
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  try{
-  for(const {width,host} of [{width:390,host:false},{width:1280,host:false},{width:390,host:true}]){
+  const privateCases=['party','panel','minimal'].flatMap(theme=>[320,1280].flatMap(width=>[true,false].map(host=>({width,host,privateRoom:true,theme}))));
+  for(const {width,host,privateRoom=false,theme='party'} of [{width:390,host:false},{width:1280,host:false},{width:390,host:true},...privateCases]){
    const ctx=await browser.newContext({viewport:{width,height:844}}),page=await ctx.newPage(),errors=[];
    page.on('pageerror',e=>errors.push(String(e)));
-   await ctx.addInitScript(({host})=>{
+   await ctx.addInitScript(({host,privateRoom,theme})=>{
     const players=Array.from({length:20},(_,i)=>({uid:'p'+i,name:'玩家'+i,emoji:'😎',joinedAt:i}));
-    const m=window.__recoveryMock={players,writes:[],updates:[],subs:[],votes:host?[{uid:'p0',roundIndex:0,choice:0,guess:0,double:false,at:Date.now()}]:[],room:{hostUid:host?'p1':'p0',phase:'voting',roundIndex:0,totalRounds:6,seconds:45,questions:Array.from({length:6},(_,i)=>({q:'測試題 '+i,a:['A','B','C','D'],talk:'分享'})),scores:Object.fromEntries(players.map(p=>[p.uid,0])),streaks:{},usedDoubles:{},lastResult:null,deadline:Date.now()+60000,theme:'party'}};
+    if(privateRoom)players[0].name='測試長暱稱ABCDEFGHI';
+    const m=window.__recoveryMock={players,writes:[],updates:[],subs:[],rawReads:0,votes:(host||privateRoom)?[{uid:'p0',roundIndex:0,choice:0,guess:0,double:false,at:Date.now()}]:[],room:{hostUid:host?'p1':'p0',phase:'voting',roundIndex:0,totalRounds:6,seconds:45,questions:Array.from({length:6},(_,i)=>({q:'測試題 '+i,a:['A','B','C','D'],talk:'分享'})),scores:Object.fromEntries(players.map(p=>[p.uid,0])),streaks:{},usedDoubles:{},lastResult:null,deadline:Date.now()+60000,theme}};
+    if(privateRoom){m.room.votePrivacy=1;m.room.roundStartedAt=Date.now();m.room.settlingReason=null;m.room.questions[0].a[0]='長答案'.repeat(16)+'ABCDEFGHIJKLMNOPQRSTUVWXYZ';}
     m.meta=cache=>({fromCache:cache,hasPendingWrites:false});
-    m.roomSnap=(cache,missing=false)=>({metadata:m.meta(cache),exists:()=>!missing,data:()=>structuredClone(m.room)});
+    m.roomSnap=(cache,missing=false)=>({metadata:m.meta(cache),exists:()=>!missing,data:()=>{const room=structuredClone(m.room);if(room.votePrivacy===1){const start=room.roundStartedAt;room.roundStartedAt={toMillis:()=>start};}return room;}});
     m.listSnap=(arr,cache)=>({size:arr.length,metadata:m.meta(cache),docs:arr.map(v=>({id:v.uid,data:()=>structuredClone(v),metadata:m.meta(cache)}))});
-    m.send=a=>{if(a.k==='room')a.next(m.roomSnap(false));else if(a.k==='players')a.next(m.listSnap(m.players,false));else a.next(m.listSnap(m.votes.filter(v=>v.roundIndex===a.ref.round),false));};
+    m.send=a=>{if(!a||a.off)return;if(a.k==='room')a.next(m.roomSnap(false));else if(a.k==='players')a.next(m.listSnap(m.players,false));else if(a.k==='own-vote'){const v=m.votes.find(v=>v.uid+'_'+v.roundIndex===a.ref.split('/').at(-1));a.next({metadata:m.meta(false),exists:()=>!!v,data:()=>structuredClone(v)});}else if(a.k==='receipts')a.next(m.listSnap(m.votes.filter(v=>v.roundIndex===a.ref.round).map(({uid,roundIndex})=>({uid,roundIndex})),false));else a.next(m.listSnap(m.votes.filter(v=>v.roundIndex===a.ref.round),false));};
     m.live=k=>m.subs.filter(a=>a.k===k&&!a.off).at(-1);
-   },{host});
+   },{host,privateRoom,theme});
    await ctx.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin===url)return r.continue();const key=u.pathname.split('/').at(-1);if(u.hostname==='www.gstatic.com'&&modules[key])return r.fulfill({status:200,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:modules[key]});return r.abort();});
    await page.goto(url+'/?room=ABC234',{waitUntil:'domcontentloaded'});
    await page.locator('[name="nickname"]').fill('測試玩家');
    await page.locator('[data-action="join"]').click();
    await page.waitForFunction(()=>document.getElementById('room-connection-status')?.textContent.includes('房間已同步'));
+   if(privateRoom){
+    assert.equal(await page.locator('[data-action="named-votes"],.named-vote-entry').count(),0,'No named data during voting');
+    assert.equal(await page.evaluate(()=>window.__recoveryMock.rawReads),0);
+    if(host){
+     await page.locator('.host-vote-tools summary').click();
+     await page.locator('[data-action="reveal"]').click();
+     await page.locator('[data-action="next"]').waitFor();
+     assert.deepEqual(await page.evaluate(()=>window.__recoveryMock.updates.map(x=>x.patch.phase)),['settling','reveal']);
+     assert.equal(await page.evaluate(()=>window.__recoveryMock.rawReads),1);
+     assert.equal(await page.locator('.named-vote-entry').count(),0,'Anonymous by default');
+     await page.locator('[data-action="named-votes"]').click();
+     await page.locator('.named-vote-entry').first().waitFor();
+     assert.equal(await page.locator('.named-vote-entry').count(),20);
+     assert.match(await page.locator('.named-vote-entry').first().innerText(),/選自己[\s\S]*猜大家/);
+     assert.ok(await page.locator('.named-vote-entry').first().evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth+1),'Named results fit viewport');
+     await page.locator('[data-action="anonymous-votes"]').click();
+     assert.equal(await page.locator('.named-vote-entry').count(),0);
+     await page.locator('[data-action="named-votes"]').click();
+     await page.locator('.named-vote-entry').first().waitFor();
+     await page.locator('[data-action="next"]').click();
+     await page.waitForFunction(()=>window.__GAME_TEST__.getRoom().roundIndex===1);
+     assert.equal(await page.locator('.named-vote-entry,[data-action="named-votes"]').count(),0);
+     await page.evaluate(()=>{const m=window.__recoveryMock;m.votes.push({uid:'p0',roundIndex:1,choice:2,guess:2,double:false,at:Date.now()});m.send(m.live('receipts'));});
+     await page.locator('.host-vote-tools summary').click();
+     await page.locator('[data-action="reveal"]').click();
+     await page.locator('[data-action="named-votes"]').waitFor();
+     assert.equal(await page.locator('.named-vote-entry').count(),0,'New round resets to anonymous');
+    }else{
+     assert.match(await page.locator('#vote-count').innerText(),/1\s*\/\s*20/);
+     await page.locator('[data-choice="1"]').click();await page.locator('[data-guess="2"]').click();await page.locator('[data-action="submit"]').click();
+     await page.waitForFunction(()=>window.__recoveryMock.writes.length===1);
+     const receipt=await page.evaluate(()=>window.__recoveryMock.writes[0].receipt);
+     assert.deepEqual(receipt,{ref:'rooms/ABC234/voteReceipts/p1_0',payload:{uid:'p1',roundIndex:0}});
+     await page.evaluate(()=>{const m=window.__recoveryMock;m.votes.push(m.writes[0].payload);m.send(m.live('own-vote'));m.send(m.live('receipts'));m.writes[0].reject({code:'unavailable'});});
+     await page.locator('.submitted').getByText('答案已成功送達',{exact:false}).waitFor();
+     assert.match(await page.locator('#vote-count').innerText(),/2\s*\/\s*20/);
+     await page.evaluate(()=>{const m=window.__recoveryMock;m.room.phase='settling';m.send(m.live('room'));});
+     await page.getByText('作答已截止，正在結算').waitFor();
+     assert.equal(await page.locator('[data-action="reveal"]').count(),0);
+     await page.evaluate(()=>{const m=window.__recoveryMock;m.room.phase='reveal';m.room.lastResult={counts:[1,1,0,0],top:[0,1],cold:[],totalVotes:2,gains:{}};m.send(m.live('room'));});
+     await page.locator('.quick-ranking').waitFor();
+     assert.equal(await page.locator('[data-action="named-votes"],.named-vote-entry').count(),0,'Guest never sees host-only view');
+     assert.equal(await page.evaluate(()=>window.__recoveryMock.rawReads),0);
+    }
+    assert.deepEqual(errors,[]);
+    console.log('PASS private '+theme+' '+width+'px '+(host?'host named toggle and round reset':'guest receipt and privacy'));
+    await ctx.close();continue;
+   }
    if(host){
     assert.equal(await page.locator('.tutorial-guide,.tutorial-tools').count(),0);
     await page.locator('.host-vote-tools summary').click();
