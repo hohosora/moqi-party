@@ -57,6 +57,26 @@ service cloud.firestore {
         && after.phase == 'voting' && after.diff(before).affectedKeys().hasOnly(['phase'])
         && data.scores.size() == before.count;
     }
+    function privateVoteRoom(code) {
+      let room = get(roomPath(code)).data;
+      return 'votePrivacy' in room && room.votePrivacy == 1;
+    }
+    function ballotPath(code,id) {
+      return /databases/$(database)/documents/rooms/$(code)/votes/$(id);
+    }
+    function receiptPath(code,id) {
+      return /databases/$(database)/documents/rooms/$(code)/voteReceipts/$(id);
+    }
+    function hostCanReadBallots(code) {
+      let room = get(roomPath(code)).data;
+      return room.hostUid == request.auth.uid && isMember(code)
+        && room.phase in ['settling','reveal','finished'];
+    }
+    function pairedReceipt(code,id) {
+      return !exists(receiptPath(code,id)) && existsAfter(receiptPath(code,id))
+        && getAfter(receiptPath(code,id)).data.uid == request.auth.uid
+        && getAfter(receiptPath(code,id)).data.roundIndex == request.resource.data.roundIndex;
+    }
     function readableRoomChildren(code) {
       return !isV3(get(roomPath(code)).data) || isMember(code);
     }
@@ -125,7 +145,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'hostUid', 'phase', 'roundIndex', 'totalRounds', 'seconds', 'questions',
           'scores', 'streaks', 'usedDoubles', 'lastResult', 'deadline', 'createdAt',
-          'heroImage', 'theme', 'minimalHue', 'quickMode', 'quickScene', 'protocol'
+          'heroImage', 'theme', 'minimalHue', 'quickMode', 'quickScene', 'protocol', 'votePrivacy'
         ])
         && data.keys().hasAll([
           'hostUid', 'phase', 'roundIndex', 'totalRounds', 'seconds', 'questions',
@@ -143,7 +163,8 @@ service cloud.firestore {
         && data.streaks is map && data.streaks.size() == 0
         && data.usedDoubles is map && data.usedDoubles.size() == 0
         && data.lastResult == null && data.deadline == null
-        && validAppearance(data) && validQuickSettings(data);
+        && validAppearance(data) && validQuickSettings(data)
+        && (!('votePrivacy' in data) || (data.votePrivacy is int && data.votePrivacy == 1));
     }
     function validDeadline(data) {
       return data.deadline is int && data.deadline > 0;
@@ -184,8 +205,12 @@ service cloud.firestore {
             && request.resource.data.usedDoubles is map
             && request.resource.data.lastResult == null
             && onlyUpdated(['phase', 'roundIndex', 'deadline', 'scores', 'streaks', 'usedDoubles', 'lastResult']))
-          // Host's scoreboard is settled only at reveal.
-          || (resource.data.phase == 'voting' && request.resource.data.phase == 'reveal'
+          // Private rooms close voting before reading or settling ballots.
+          || (privateVoteRoom(code) && resource.data.phase == 'voting'
+            && request.resource.data.phase == 'settling' && onlyUpdated(['phase']))
+          // Legacy rooms retain old transition until migration; private rooms must close first.
+          || (((!privateVoteRoom(code) && resource.data.phase == 'voting')
+              || (privateVoteRoom(code) && resource.data.phase == 'settling')) && request.resource.data.phase == 'reveal'
             && request.resource.data.roundIndex == resource.data.roundIndex
             && validRoundResult(request.resource.data)
             && onlyUpdated(['phase', 'scores', 'streaks', 'usedDoubles', 'lastResult']))
@@ -274,8 +299,14 @@ service cloud.firestore {
       }
 
       match /votes/{voteId} {
-        // V3 excludes outsiders, but members retain existing vote reads until P3-4.
-        allow read: if signedIn() && readableRoomChildren(code);
+        // Existing legacy rooms retain compatibility. New private rooms use exact own-document reads
+        // and host settlement reads only after the round is closed.
+        allow get: if signedIn() && ((!privateVoteRoom(code) && readableRoomChildren(code))
+          || (privateVoteRoom(code) && isMember(code)
+            && (voteId == request.auth.uid + '_' + string(get(roomPath(code)).data.roundIndex)
+              || hostCanReadBallots(code))));
+        allow list: if signedIn() && ((!privateVoteRoom(code) && readableRoomChildren(code))
+          || (privateVoteRoom(code) && hostCanReadBallots(code)));
         allow create: if signedIn()
           && playerExists(code, request.auth.uid)
           && roomIsVoting(code)
@@ -289,7 +320,23 @@ service cloud.firestore {
           && request.resource.data.choice >= 0 && request.resource.data.choice <= 3
           && request.resource.data.guess >= 0 && request.resource.data.guess <= 3
           && request.resource.data.double is bool
-          && request.resource.data.at is int && request.resource.data.at > 0;
+          && request.resource.data.at is int && request.resource.data.at > 0
+          && (!privateVoteRoom(code) || pairedReceipt(code,voteId));
+        allow update, delete: if false;
+      }
+      match /voteReceipts/{voteId} {
+        // Atomic counterpart of the immutable ballot; no choice, guess or score fields.
+        allow read: if signedIn() && privateVoteRoom(code) && isMember(code);
+        allow create: if signedIn() && privateVoteRoom(code) && isMember(code)
+          && roomIsVoting(code)
+          && request.resource.data.keys().hasOnly(['uid','roundIndex'])
+          && request.resource.data.keys().hasAll(['uid','roundIndex'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.roundIndex == get(roomPath(code)).data.roundIndex
+          && voteId == request.auth.uid + '_' + string(request.resource.data.roundIndex)
+          && !exists(ballotPath(code,voteId)) && existsAfter(ballotPath(code,voteId))
+          && getAfter(ballotPath(code,voteId)).data.uid == request.auth.uid
+          && getAfter(ballotPath(code,voteId)).data.roundIndex == request.resource.data.roundIndex;
         allow update, delete: if false;
       }
     }

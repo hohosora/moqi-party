@@ -20,6 +20,7 @@ async function main(){
   let checks=0;
   const allow=async(p,label)=>{await assertSucceeds(p);checks++;console.log('ALLOW '+label)};
   const deny=async(p,label)=>{await assertFails(p);checks++;console.log('DENY  '+label)};
+  const allowAndRead=async(p,label)=>{const result=await assertSucceeds(p);checks++;console.log('ALLOW '+label);return result;};
   try{
     const host=env.authenticatedContext('hostA').firestore();
     const guest=env.authenticatedContext('guestB').firestore();
@@ -91,6 +92,47 @@ async function main(){
       await setDoc(doc(ctx.firestore(),path),{...room(),phase:'reveal',roundIndex:5,deadline:Date.now(),lastResult});
     });
     await allow(updateDoc(ref,{phase:'finished',deadline:null}),'Final reveal can finish game');
+    // Private-vote rollout: both legacy admission and V3 can use an immutable privacy flag.
+    const privateCode='PRVTAA',privatePath='rooms/'+privateCode,privateRoom=doc(host,privatePath);
+    const privateOutsider=env.authenticatedContext('privateOutsider').firestore();
+    await allow(setDoc(privateRoom,{...room(),votePrivacy:1}),'Create privacy-enabled room');
+    await deny(setDoc(doc(host,'rooms/PRVTAB'),{...room(),votePrivacy:2}),'Unknown privacy version blocked');
+    await deny(updateDoc(privateRoom,{votePrivacy:0}),'Privacy cannot be disabled by host');
+    await allow(setDoc(doc(host,privatePath+'/players/hostA'),self),'Private host player');
+    await allow(setDoc(doc(guest,privatePath+'/players/guestB'),{...self,uid:'guestB'}),'Private guest player');
+    await allow(updateDoc(privateRoom,{phase:'voting',roundIndex:0,deadline:Date.now()+30000,scores:{hostA:0,guestB:0},streaks:{},usedDoubles:{},lastResult:null}),'Private start');
+    const ballot=(db,uid,round=0)=>doc(db,privatePath+'/votes/'+uid+'_'+round);
+    const receipt=(db,uid,round=0)=>doc(db,privatePath+'/voteReceipts/'+uid+'_'+round);
+    const pair=(db,uid,round=0,extra={})=>{
+      const b=L.writeBatch(db);
+      b.set(ballot(db,uid,round),{...vote,uid,roundIndex:round});
+      b.set(receipt(db,uid,round),{uid,roundIndex:round,...extra});
+      return b.commit();
+    };
+    await allow(getDoc(ballot(guest,'guestB')),'Own missing ballot may be watched');
+    await deny(setDoc(ballot(host,'hostA'),vote),'Unpaired private ballot blocked');
+    await deny(setDoc(receipt(guest,'guestB'),{uid:'guestB',roundIndex:0}),'Forged standalone receipt blocked');
+    await deny(pair(guest,'guestB',0,{choice:1}),'Receipt cannot expose ballot');
+    await allow(pair(host,'hostA'),'Atomic private host ballot and receipt');
+    await allow(pair(guest,'guestB'),'Atomic private guest ballot and receipt');
+    await allow(getDoc(ballot(guest,'guestB')),'Player can recover own ballot');
+    await deny(getDoc(ballot(guest,'hostA')),'Player cannot read other ballot while voting');
+    await deny(getDocs(query(collection(host,privatePath+'/votes'),where('roundIndex','==',0))),'Host cannot query raw ballots before closing');
+    await deny(getDocs(collection(guest,privatePath+'/votes')),'Guest cannot list private ballots');
+    await deny(getDocs(collection(privateOutsider,privatePath+'/voteReceipts')),'Outsider cannot read private presence');
+    const presence=await allowAndRead(getDocs(query(collection(guest,privatePath+'/voteReceipts'),where('roundIndex','==',0))),'Member reads presence only');
+    assert.equal(presence.size,2);for(const d of presence.docs)assert.deepEqual(Object.keys(d.data()).sort(),['roundIndex','uid']);checks++;
+    await deny(updateDoc(doc(guest,privatePath),{phase:'settling'}),'Guest cannot close voting');
+    await deny(updateDoc(privateRoom,{phase:'reveal',lastResult}),'Host cannot bypass close before reveal');
+    await allow(updateDoc(privateRoom,{phase:'settling'}),'Host closes voting before raw settlement');
+    await allow(getDocs(query(collection(host,privatePath+'/votes'),where('roundIndex','==',0))),'Host may settle closed ballots');
+    await deny(getDoc(ballot(guest,'hostA')),'Other ballot still private after close');
+    await deny(pair(guest,'guestB'),'Closed ballot cannot be changed');
+    await allow(updateDoc(privateRoom,{phase:'reveal',lastResult}),'Private host reveals closed result');
+    await deny(getDocs(collection(guest,privatePath+'/votes')),'Guest cannot read named results after reveal');
+    await allow(updateDoc(privateRoom,{phase:'voting',roundIndex:1,deadline:Date.now()+30000,lastResult:null}),'Private next round');
+    await deny(getDocs(query(collection(host,privatePath+'/votes'),where('roundIndex','==',1))),'Next round raw host query blocked');
+    await allow(pair(guest,'guestB',1),'Private next-round atomic vote');
     // Exercise the actual browser helpers with integrated candidate rules.
     const code='PQRSTU',ph=p3Refs(L,host,code,'hostA');
     const outsider=env.authenticatedContext('outsider').firestore(),po=p3Refs(L,outsider,code,'outsider');

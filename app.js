@@ -155,7 +155,7 @@
   const EMOJIS = ['🦊','🐸','🐼','🐱','🐥','🦁','🐨','🐰','🐯','🦄','🐻','🐵','🐧','🦦','🐙','🦖'];
   const $app = document.getElementById('app');
   const state = {
-    mode:null, room:null, roomCode:'', player:null, players:[], votes:[], uid:null,
+    mode:null, room:null, roomCode:'', player:null, players:[], votes:[], voteReceipts:[], namedVotes:null, uid:null,
     choice:null, guess:null, double:false, nickname:localStorage.getItem('mqs_name') || '',
     codeInput:new URLSearchParams(location.search).get('room')?.toUpperCase() || '',
     rounds:8, seconds:45, busy:false, error:'', toast:'', createProgress:null,
@@ -625,7 +625,8 @@
   function currentVoteCount(){
     if(!state.room)return 0;
     const players=new Set(state.players.map(p=>p.uid));
-    return new Set(state.votes.filter(v=>v.roundIndex===state.room.roundIndex && players.has(v.uid)).map(v=>v.uid)).size;
+    const records=state.mode==='online'&&state.room.votePrivacy===1?state.voteReceipts:state.votes;
+    return new Set(records.filter(v=>v.roundIndex===state.room.roundIndex && players.has(v.uid)).map(v=>v.uid)).size;
   }
   function scoresSorted(){let scores=state.room?.scores||{};return [...state.players].sort((a,b)=>safeScore(scores[b.uid])-safeScore(scores[a.uid]) || a.joinedAt-b.joinedAt);}
   function myRank(){const sorted=scoresSorted();return sorted.findIndex(p=>p.uid===state.uid)+1;}
@@ -664,7 +665,7 @@
   function renderJoin(){
     const hasInvite=/^[A-Z2-9]{6}$/.test(state.codeInput);
     return surface(`<div class="entry-heading"><button class="btn tertiary small-btn" data-action="open-home">← 回到首頁</button><div class="eyebrow">玩家入口・簡單兩步</div><h1 class="page-title">🙋 加入朋友的遊戲</h1><p class="subhead">輸入暱稱就能玩；收到邀請連結時，房號會自動填好。</p></div>
-      <section class="card entry-card"><label class="field"><span>① 你的遊戲暱稱</span><input name="nickname" maxlength="14" autocomplete="nickname" placeholder="例如：火鍋教主" value="${esc(state.nickname)}"></label><label class="field space-top"><span>② 六碼房間代碼</span><input name="codeInput" maxlength="6" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="例如：AB3P8K" value="${esc(state.codeInput)}"></label>${hasInvite?'<p class="fineprint mint-text">✓ 已從邀請連結帶入房號</p>':''}<button class="btn full space-top" data-action="join">🎉 加入遊戲</button><p class="fineprint">玩家不需要設定題庫、照片或答題秒數，這些都由主持人準備。</p></section>
+      <section class="card entry-card"><label class="field"><span>① 你的遊戲暱稱</span><input name="nickname" maxlength="14" autocomplete="nickname" placeholder="例如：火鍋教主" value="${esc(state.nickname)}"></label><label class="field space-top"><span>② 六碼房間代碼</span><input name="codeInput" maxlength="6" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="例如：AB3P8K" value="${esc(state.codeInput)}"></label>${hasInvite?'<p class="fineprint mint-text">✓ 已從邀請連結帶入房號</p>':''}<button class="btn full space-top" data-action="join">🎉 加入遊戲</button><p class="fineprint">開獎後主持人可查看記名答案；不記名是結果顯示方式，並非完全匿名投票。請自願分享。</p><p class="fineprint">玩家不需要設定題庫、照片或答題秒數，這些都由主持人準備。</p></section>
     `);
   }
 
@@ -803,10 +804,31 @@
       ${g.doubleUsed?'<p class="score-breakdown-note">🃏 本題已使用雙倍王牌：只加倍猜中熱門／冷門的分數；猜錯也會消耗。</p>':''}
     </div>`;
   }
+  function renderSettling(){
+    return surface(`<section class="card section-gap"><h2 class="mini-heading">🔒 作答已截止，正在結算</h2><p class="muted">答案已鎖定，請等待公布結果。</p>${isHost()?'<button class="btn full space-top" data-action="reveal">繼續結算</button>':''}</section>`);
+  }
+  function renderNamedVotes(){
+    if(state.mode!=='online'||!isHost()||state.room?.votePrivacy!==1||state.room.phase!=='reveal')return '';
+    const q=question(), records=state.namedVotes;
+    if(records===null)return '<section class="card section-gap"><h2 class="mini-heading">主持人專用 · 不記名結果</h2><p class="fineprint">僅在開獎計分後查看記名答案，邀請玩家自願分享。</p><button class="btn secondary full" data-action="named-votes">切換為記名結果</button></section>';
+    const rows=state.players.map(p=>{
+      const vote=records.find(v=>v.uid===p.uid);
+      return '<div class="quick-rank-line"><span>'+esc(p.name)+'</span><span>'+ (vote?'選自己：'+esc(q.a[vote.choice])+' ／ 猜大家：'+esc(q.a[vote.guess]):'未作答')+'</span></div>';
+    }).join('');
+    return '<section class="card section-gap"><h2 class="mini-heading">主持人專用 · 記名結果</h2><p class="fineprint">僅供邀請自願分享，不建議公開個人答案。</p>'+rows+'<button class="btn tertiary full space-top" data-action="anonymous-votes">切換為不記名結果</button></section>';
+  }
+  async function showNamedVotes(){
+    if(state.mode!=='online'||!isHost()||state.room?.votePrivacy!==1||state.room.phase!=='reveal')return;
+    const code=state.roomCode,round=state.room.roundIndex,generation=state.sessionGeneration,L=state.firebase.dbLib;
+    const snap=await L.getDocsFromServer(L.query(votesCollection(code),L.where('roundIndex','==',round)));
+    if(state.mode==='online'&&isHost()&&state.roomCode===code&&state.room?.roundIndex===round&&state.room.phase==='reveal'&&state.sessionGeneration===generation){
+      state.namedVotes=snap.docs.map(d=>d.data());
+    }
+  }
   function renderReveal(){
     const q=question(),last=state.room.lastResult||{},g=last.gains?.[state.uid],v=myVote();
     const scoreText=safeScore(g?.total);
-    return surface(`${roundHeader()}<section class="space-top question-card"><div class="q-label">🎉 答案開獎啦！</div><div class="question-text">${esc(q.q)}</div></section>${renderPoll()}
+    return surface(`${roundHeader()}<section class="space-top question-card"><div class="q-label">🎉 答案開獎啦！</div><div class="question-text">${esc(q.q)}</div></section>${renderPoll()}${renderNamedVotes()}
       <section class="talk-first section-gap"><span class="talk-eyebrow">🎤 最重要的 30–60 秒</span><h2>先抬頭聊聊吧！</h2><p>${esc(q.talk)}</p><small>主持人可以邀請 1–2 位自願分享，沒有標準答案，也不用強迫任何人表演。</small></section>
       <div class="score-highlight section-gap slim-score"><span class="eyebrow">本題得分</span><div class="split"><div><div class="score-big">+${scoreText}</div>${scoreBreakdown(g,v,q)}</div><span class="score-emote">${g?.total>=100?'😎':'🤪'}</span></div></div>
       ${renderQuickRanking()}
@@ -840,6 +862,7 @@
     if(showQuestionTop)state.lastVisibleQuestionKey=questionKey;
     if(state.room.phase==='lobby') $app.innerHTML=renderLobby();
     else if(state.room.phase==='voting') $app.innerHTML=renderVote();
+    else if(state.room.phase==='settling') $app.innerHTML=renderSettling();
     else if(state.room.phase==='reveal') $app.innerHTML=renderReveal();
     else if(state.room.phase==='finished') $app.innerHTML=renderFinished();
     else $app.innerHTML=surface('<div class="loading-page">正在同步遊戲房間…</div>');
@@ -996,7 +1019,7 @@
     state.votes=[];state.choice=null;state.guess=null;state.double=false;state.voteStep='choice';state.voteSubmitState='idle';history.replaceState(null,'',location.pathname);render();
   }
   function validateName(){const s=state.nickname.trim().slice(0,14);if(!s){state.error='先填入暱稱，這樣排行榜才知道誰是誰。';render();return null;}state.nickname=s;localStorage.setItem('mqs_name',s);state.error='';return s;}
-  function clearListeners(){state.sessionGeneration++;disposePendingVote();state.recovery?.dispose();state.recovery=null;state.hostVoteSync=null;for(const f of state.unsubs){try{f();}catch{}}state.unsubs=[];if(state.voteUnsub){state.voteUnsub();state.voteUnsub=null;}state.watchedRound=null;}
+  function clearListeners(){state.sessionGeneration++;state.voteReceipts=[];state.namedVotes=null;disposePendingVote();state.recovery?.dispose();state.recovery=null;state.hostVoteSync=null;for(const f of state.unsubs){try{f();}catch{}}state.unsubs=[];if(state.voteUnsub){state.voteUnsub();state.voteUnsub=null;}state.watchedRound=null;}
   function goHomeFromBrand(){
     // 標誌只負責導覽，絕不直接刪除 Firebase 房間、重置其他玩家或清空既有分數。
     if(state.room && state.mode){
@@ -1110,6 +1133,7 @@
   const roomRef=code=>state.firebase.dbLib.doc(state.firebase.db,'rooms',code);
   const playerRef=(code,uid)=>state.firebase.dbLib.doc(state.firebase.db,'rooms',code,'players',uid);
   const votesCollection=code=>state.firebase.dbLib.collection(state.firebase.db,'rooms',code,'votes');
+  const voteReceiptsCollection=code=>state.firebase.dbLib.collection(state.firebase.db,'rooms',code,'voteReceipts');
   // P3_ADMISSION_HELPERS_START
   // Enable only after compatible Rules and controlled cloud validation.
   const P3_ADMISSION_READS_ENABLED=false;
@@ -1182,7 +1206,7 @@
     const name=validateName();if(!name)return;
     const preparedQuestions=buildRoomQuestions();
     // Snapshot all choices before the first async operation.
-    const data={hostUid:null,phase:'lobby',roundIndex:-1,totalRounds:state.rounds,seconds:state.seconds,questions:preparedQuestions,scores:{},streaks:{},usedDoubles:{},lastResult:null,deadline:null,createdAt:0,heroImage:state.heroImage,theme:state.themeChoice,minimalHue:state.minimalHue,quickMode:state.hostMode==='quick',quickScene:state.hostMode==='quick'?state.quickScene:null};
+    const data={hostUid:null,phase:'lobby',roundIndex:-1,totalRounds:state.rounds,seconds:state.seconds,questions:preparedQuestions,scores:{},streaks:{},usedDoubles:{},lastResult:null,deadline:null,createdAt:0,heroImage:state.heroImage,theme:state.themeChoice,minimalHue:state.minimalHue,quickMode:state.hostMode==='quick',quickScene:state.hostMode==='quick'?state.quickScene:null,votePrivacy:1};
     state.createProgress={started:Date.now(),stage:'prepare'};updateCreateProgress();
     const f=await getFirebase(setCreateStage),L=f.dbLib;
     setCreateStage('code');
@@ -1300,7 +1324,7 @@
   }
   // RECOVERY_HELPERS_END
   function onlineReady(includeVotes=false){
-    return state.mode!=='online'||Boolean(state.recovery?.ready(includeVotes?['room','players','votes']:['room','players']));
+    return state.mode!=='online'||Boolean(state.recovery?.ready(includeVotes?(state.room?.votePrivacy===1?['room','players','votes','own-vote']:['room','players','votes']):['room','players']));
   }
   function connectionMessage(){
     if(navigator.onLine===false)return '📡 網路暫時中斷，保留本場遊戲，恢復後會同步。';
@@ -1326,7 +1350,7 @@
       if(!snap.exists()){leave();state.error='房間已不存在。';render();return;}
       const prevRound=state.room?.roundIndex, prevPhase=state.room?.phase;
       state.room=snap.data();
-      if(state.room.roundIndex!==prevRound){disposePendingVote();state.choice=null;state.guess=null;state.double=false;state.voteStep='choice';state.votes=[];state.voteSubmitState='idle';state.voteSyncFromCache=false;}
+      if(state.room.roundIndex!==prevRound){disposePendingVote();state.choice=null;state.guess=null;state.double=false;state.voteStep='choice';state.votes=[];state.voteReceipts=[];state.namedVotes=null;state.voteSubmitState='idle';state.voteSyncFromCache=false;}
       if(state.room.roundIndex>=0&&state.watchedRound!==state.room.roundIndex)subscribeVotes(code,state.room.roundIndex);
       if(state.room.phase==='voting'&&prevPhase==='voting'&&prevRound===state.room.roundIndex&&document.getElementById('vote-count'))updateVoteStatusUI();
       else render();
@@ -1340,6 +1364,26 @@
   function subscribeVotes(code,ri){
     state.watchedRound=ri;state.hostVoteSync=null;
     const L=state.firebase.dbLib,votesFirst=connectionDiagnostics.first('votes-first');
+    state.recovery.remove('own-vote');
+    if(state.room?.votePrivacy===1){
+      // Presence-only records never contain choice or guess. Read your own vote by exact document.
+      state.recovery.watch('votes',(next,fail)=>L.onSnapshot(L.query(voteReceiptsCollection(code),L.where('roundIndex','==',ri)),{includeMetadataChanges:true},next,fail),snap=>{
+        votesFirst('ok');if(state.room?.roundIndex!==ri)return;
+        state.voteReceipts=snap.docs.map(d=>d.data());
+        state.voteSyncFromCache=false;
+        updateVoteStatusUI();
+      });
+      const own=L.doc(state.firebase.db,'rooms',code,'votes',state.uid+'_'+ri);
+      state.recovery.watch('own-vote',(next,fail)=>L.onSnapshot(own,{includeMetadataChanges:true},next,fail),snap=>{
+        if(state.room?.roundIndex!==ri)return;
+        const wasSubmitted=Boolean(myVote());
+        state.votes=snap.exists()?[snap.data()]:[];
+        if(myVote())state.pendingVote?.confirm();
+        if(Boolean(myVote())!==wasSubmitted||!document.getElementById('vote-count'))render();
+        else updateVoteStatusUI();
+      });
+      return;
+    }
     state.recovery.watch('votes',(next,fail)=>L.onSnapshot(L.query(votesCollection(code),L.where('roundIndex','==',ri)),{includeMetadataChanges:true},next,err=>{votesFirst('error');fail(err);}),snap=>{
       votesFirst('ok');if(state.room?.roundIndex!==ri)return;
       const wasSubmitted=Boolean(myVote());
@@ -1391,7 +1435,7 @@
     sync.lastAttempt=now;sync.attempts++;sync.pending=true;
     try{
       const L=state.firebase.dbLib;
-      const result=await L.getCountFromServer(L.query(votesCollection(sync.code),L.where('roundIndex','==',sync.round)));
+      const result=await L.getCountFromServer(L.query(state.room?.votePrivacy===1?voteReceiptsCollection(sync.code):votesCollection(sync.code),L.where('roundIndex','==',sync.round)));
       if(!hostVoteSyncCurrent(sync))return;
       const count=result.data().count;
       if(!Number.isSafeInteger(count)||count<0||count>20)throw new Error('Unexpected vote count');
@@ -1457,7 +1501,15 @@
       const ref=L.doc(state.firebase.db,'rooms',code,'votes',uid+'_'+round);
       const active=()=>state.mode==='online'&&state.roomCode===code&&state.uid===uid&&state.room?.roundIndex===round&&state.sessionGeneration===generation;
       disposePendingVote();
-      const delivery=makeVoteDelivery({write:()=>L.setDoc(ref,payload),active,report:status=>{
+      const privateRoom=state.room.votePrivacy===1;
+      const write=()=>{
+        if(!privateRoom)return L.setDoc(ref,payload);
+        const batch=L.writeBatch(state.firebase.db);
+        batch.set(ref,payload);
+        batch.set(L.doc(state.firebase.db,'rooms',code,'voteReceipts',uid+'_'+round),{uid,roundIndex:round});
+        return batch.commit();
+      };
+      const delivery=makeVoteDelivery({write,active,report:status=>{
         if(!active())return;
         state.voteSubmitState=status;
         if(state.room.phase==='voting')render();
@@ -1468,14 +1520,17 @@
     }
   }
   async function revealRound(){
-    if(!isHost()||state.room.phase!=='voting')return;
+    if(!isHost()||!['voting','settling'].includes(state.room.phase))return;
     if(!onlineReady(false))throw new Error('尚未同步房間與玩家名單，請稍候再開獎。');
     state.autoRevealing=true;
     try{
       let votes=state.votes;
       if(state.mode==='online'){
-        const L=state.firebase.dbLib;
-        const snap=await L.getDocsFromServer(L.query(votesCollection(state.roomCode),L.where('roundIndex','==',state.room.roundIndex)));
+        const L=state.firebase.dbLib,code=state.roomCode,round=state.room.roundIndex,generation=state.sessionGeneration;
+        // Lock vote creation before raw ballots become readable to the host.
+        if(state.room.votePrivacy===1&&state.room.phase==='voting')await L.updateDoc(roomRef(code),{phase:'settling'});
+        const snap=await L.getDocsFromServer(L.query(votesCollection(code),L.where('roundIndex','==',round)));
+        if(state.mode!=='online'||!isHost()||state.roomCode!==code||state.room?.roundIndex!==round||state.sessionGeneration!==generation||!['voting','settling'].includes(state.room.phase))return;
         votes=snap.docs.map(d=>d.data());
       }
       const changes=evaluateRound(state.room,state.players,votes);
@@ -1607,6 +1662,8 @@
       if(action==='start'||action==='next')await beginRound();
       if(action==='submit')await submitVote();
       if(action==='reveal')await revealRound();
+      if(action==='named-votes')await showNamedVotes();
+      if(action==='anonymous-votes')state.namedVotes=null;
       if(action==='copy')await copyInvite();
       if(action==='save-custom')saveCustom();
       if(action==='copy-prompt')await copyGeminiPrompt();
