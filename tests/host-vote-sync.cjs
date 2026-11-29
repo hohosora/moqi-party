@@ -79,3 +79,21 @@ test('late rejoin, failed probe, periodic recovery, sleep and wall-clock skew',a
  state.clockProbeCount=4;await f.sampleServerClock();assert.equal(writes,2);
  state.room.roundIndex=1;state.clockProbeCount=0;state.clockProbeAt=-Infinity;server+=20000;await f.sampleServerClock();assert.equal(writes,3);assert.equal(record.count,1);assert.equal(record.roundIndex,1);
 });
+
+test('exhausted clock budget uses bounded read-only deadline proof, not early reveal',async()=>{
+ const helpers=src.split('// PRIVATE_ROUND_HELPERS_START')[1].split('// PRIVATE_ROUND_HELPERS_END')[0];
+ const start=src.indexOf('  function invalidateRoundClock()'),end=src.indexOf('  function renderVote()',start);
+ let mono=0,expired=false,reads=0,writes=0,cache=false,host=true;
+ const state={mode:'online',room:{votePrivacy:1,phase:'voting',roundIndex:0,seconds:45,roundStartedAt:{toMillis:()=>1000000}},roomCode:'ABC234',uid:'p1',sessionGeneration:1,serverClock:null,clockProbeCount:4,clockProbePending:false,deadlineVerified:false,deadlineProbeAt:-Infinity,deadlineProbeCount:0,deadlineProbePending:false};
+ const L={doc:(db,...p)=>p.join('/'),getDocFromServer:async ref=>{reads++;assert.equal(ref,'rooms/ABC234/deadlineChecks/p1_'+state.room.roundIndex);if(!expired)throw Error('permission denied');return {exists:()=>false,metadata:{fromCache:cache,hasPendingWrites:false}};},setDoc:async()=>writes++};
+ state.firebase={dbLib:L,db:{}};
+ const f=new Function('state','performance','Date','navigator','document','console','setTimeout','clearTimeout','isHost','onlineReady',helpers+src.slice(start,end)+';return {checkExpiredDeadline,roundNowMs,clockStatusText};')(state,{now:()=>mono},{now:()=>-999999},{onLine:true},{visibilityState:'visible'},{warn:()=>{}},setTimeout,clearTimeout,()=>host,()=>true);
+ assert.equal(f.clockStatusText(),'等待截止確認');
+ host=false;await f.checkExpiredDeadline();assert.equal(reads,0);host=true;
+ await f.checkExpiredDeadline();assert.equal(reads,1);assert.equal(state.deadlineVerified,false);
+ mono=14999;await f.checkExpiredDeadline();assert.equal(reads,1);
+ mono=15000;expired=true;cache=true;await f.checkExpiredDeadline();assert.equal(state.deadlineVerified,false);
+ mono=30000;cache=false;await f.checkExpiredDeadline();assert.equal(state.deadlineVerified,true);assert.equal(f.roundNowMs(),1049000);assert.equal(writes,0);
+ await f.checkExpiredDeadline();assert.equal(reads,3);
+ state.deadlineVerified=false;state.deadlineProbeCount=6;mono=120000;await f.checkExpiredDeadline();assert.equal(reads,3);assert.equal(f.clockStatusText(),'時間暫不可用');
+});

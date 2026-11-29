@@ -70,6 +70,7 @@ async function main(){
   await page.goto(url,{waitUntil:'domcontentloaded'});
   await page.locator('[data-action="open-host"]').click();await page.locator('[data-action="choose-host-custom"]').click();await page.locator('[name="nickname"]').fill('測試主持');
   await page.locator('[data-action="host"]').click();await page.locator('.notice[role="alert"]').waitFor();
+  assert.match(await page.locator('.notice[role="alert"]').innerText(),/可能正在維護/);
   assert.equal(await page.locator('.code-digits').count(),0);assert.equal(await page.locator('[data-action="host"]').isDisabled(),false);
   assert.equal(await page.locator('[name="nickname"]').isDisabled(),false);
   assert.ok(!(await page.evaluate(()=>window.__hostMock.events)).includes('batch-ack'));

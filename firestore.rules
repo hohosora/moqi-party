@@ -361,6 +361,19 @@ service cloud.firestore {
           && pairedReceipt(code,voteId);
         allow update, delete: if false;
       }
+      // Virtual, read-only cutoff proof: no document is written or listed.
+      match /deadlineChecks/{checkId} {
+        function hostDeadlineReached() {
+          let room = get(roomPath(code)).data;
+          return signedIn() && isMember(code) && privateVoteRoom(code)
+            && room.hostUid == request.auth.uid && room.phase == 'voting'
+            && checkId == request.auth.uid + '_' + string(room.roundIndex)
+            && room.roundStartedAt is timestamp
+            && request.time >= room.roundStartedAt + duration.value(room.seconds,'s') + duration.value(4,'s');
+        }
+        allow get: if hostDeadlineReached() && resource == null;
+        allow list, create, update, delete: if false;
+      }
       // A bounded, private timestamp sample calibrates browser monotonic clocks.
       match /clockSamples/{uid} {
         function validSample() {

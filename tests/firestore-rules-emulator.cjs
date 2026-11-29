@@ -122,6 +122,10 @@ async function main(){
     await deny(setDoc(clockRef,{sampledAt:L.serverTimestamp(),roundIndex:0,count:1}),'Server denies count reset within a round');
     await deny(setDoc(doc(privateOutsider,privatePath+'/clockSamples/privateOutsider'),{sampledAt:L.serverTimestamp(),roundIndex:0,count:1}),'Outsider clock sample denied');
     await deny(updateDoc(privateRoom,{phase:'settling',settlingReason:'timeout'}),'Early automatic close blocked by server time');
+    const deadlineRef=(db,uid,round)=>doc(db,privatePath+'/deadlineChecks/'+uid+'_'+round);
+    await deny(getDoc(deadlineRef(host,'hostA',0)),'Early host deadline proof denied');
+    await deny(setDoc(deadlineRef(host,'hostA',0),{proof:true}),'Deadline marker write denied');
+    await deny(getDocs(collection(host,privatePath+'/deadlineChecks')),'Deadline marker list denied');
     const ballot=(db,uid,round=0)=>doc(db,privatePath+'/privateBallots/'+uid+'_'+round);
     const receipt=(db,uid,round=0)=>doc(db,privatePath+'/voteReceipts/'+uid+'_'+round);
     const pair=(db,uid,round=0,extra={})=>{
@@ -160,9 +164,15 @@ async function main(){
       await updateDoc(doc(ctx.firestore(),privatePath),{roundStartedAt:L.Timestamp.fromMillis(Date.now()-60000),deadline:Date.now()+3600000});
     });
     await deny(pair(host,'hostA',1),'Late vote denied even when client deadline is in the future');
+    const proof=await allowAndRead(getDoc(deadlineRef(host,'hostA',1)),'Expired host can verify cutoff without write');
+    assert.equal(proof.exists(),false);checks++;
+    await deny(getDoc(deadlineRef(host,'hostA',0)),'Old round deadline proof denied');
+    await deny(getDoc(deadlineRef(guest,'guestB',1)),'Guest deadline proof denied');
+    await deny(getDoc(deadlineRef(privateOutsider,'privateOutsider',1)),'Outsider deadline proof denied');
     await deny(getDocs(query(collection(host,privatePath+'/privateBallots'),where('roundIndex','==',1))),'Deadline alone does not unlock raw votes');
     await allow(updateDoc(privateRoom,{phase:'settling',settlingReason:'timeout'}),'Server permits timeout close after actual deadline');
     await deny(pair(host,'hostA',1),'Closed round rejects new vote');
+    await deny(getDoc(deadlineRef(host,'hostA',1)),'Settling denies deadline probe');
     await deny(setDoc(clockRef,{sampledAt:L.serverTimestamp(),roundIndex:1,count:2}),'Settling denies clock samples');
     await env.withSecurityRulesDisabled(ctx=>updateDoc(doc(ctx.firestore(),privatePath),{phase:'finished'}));
     await deny(setDoc(clockRef,{sampledAt:L.serverTimestamp(),roundIndex:1,count:2}),'Finished room denies clock samples');

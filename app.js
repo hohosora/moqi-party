@@ -155,7 +155,7 @@
   const EMOJIS = ['🦊','🐸','🐼','🐱','🐥','🦁','🐨','🐰','🐯','🦄','🐻','🐵','🐧','🦦','🐙','🦖'];
   const $app = document.getElementById('app');
   const state = {
-    mode:null, room:null, roomCode:'', player:null, players:[], votes:[], voteReceipts:[], namedVotes:null, namedVisible:false, serverClock:null, clockProbeAt:-Infinity, clockProbeCount:0, clockProbePending:false, clockEpoch:0, clockLastTick:null, nextAutoRevealAt:0, autoRevealAttempts:0, uid:null,
+    mode:null, room:null, roomCode:'', player:null, players:[], votes:[], voteReceipts:[], namedVotes:null, namedVisible:false, serverClock:null, clockProbeAt:-Infinity, clockProbeCount:0, clockProbePending:false, clockEpoch:0, clockLastTick:null, deadlineVerified:false, deadlineProbeAt:-Infinity, deadlineProbeCount:0, deadlineProbePending:false, nextAutoRevealAt:0, autoRevealAttempts:0, uid:null,
     choice:null, guess:null, double:false, nickname:localStorage.getItem('mqs_name') || '',
     codeInput:new URLSearchParams(location.search).get('room')?.toUpperCase() || '',
     rounds:8, seconds:45, busy:false, error:'', toast:'', createProgress:null,
@@ -306,8 +306,10 @@
   }
   state.heroImage=readSavedHero();
   // 讓玩家看到的錯誤訊息一律為台灣繁體中文；技術細節僅留在開發者主控台。
-  function friendlyError(err){
+  function friendlyError(err,action=''){
     const code=String(err?.code || '');
+    if(code==='permission-denied'&&action==='host')return '目前無法建立新房間，可能正在維護、新版尚未開放，或安全驗證未通過。請保留目前設定，從正式網址確認版本；若仍無法建立，稍後再試，不必反覆開房。';
+    if(code==='permission-denied'&&action==='join')return '目前無法加入房間，可能正在維護、房間限制新成員，或安全驗證未通過。已加入的玩家請使用原瀏覽器及原房號重新連線；新玩家請向主持人確認開放狀態。請勿反覆送出。';
     const map={
       'permission-denied':'暫時無法存取房間。請從正式遊戲網址重新開啟，允許網站安全驗證後再試；若仍失敗，請主持人檢查 Firebase App Check 與安全規則。',
       'unavailable':'目前無法連上遊戲資料庫，請檢查網路後再試一次。',
@@ -783,7 +785,7 @@
     state.clockLastTick={mono,wall};
   }
   async function sampleServerClock(){
-    if(state.mode!=='online'||state.room?.votePrivacy!==1||state.room.phase!=='voting'||state.serverClock||state.clockProbePending||state.clockProbeCount>=4||navigator.onLine===false||document.visibilityState==='hidden'||performance.now()-state.clockProbeAt<12000)return;
+    if(state.mode!=='online'||state.room?.votePrivacy!==1||state.room.phase!=='voting'||state.serverClock||state.deadlineVerified||state.clockProbePending||state.clockProbeCount>=4||navigator.onLine===false||document.visibilityState==='hidden'||performance.now()-state.clockProbeAt<12000)return;
     const code=state.roomCode,uid=state.uid,generation=state.sessionGeneration,epoch=state.clockEpoch,round=state.room.roundIndex,L=state.firebase.dbLib;
     const ref=L.doc(state.firebase.db,'rooms',code,'clockSamples',uid);
     const attempt=performance.now();
@@ -811,11 +813,43 @@
       console.warn('遊戲時鐘校正暫不可用：',err?.code||'unknown');
     }finally{clearTimeout(timer);if(current())state.clockProbePending=false;}
   }
+  // Exact server-only read of a nonexistent marker; no writes or client clock proof.
+  async function checkExpiredDeadline(){
+    if(state.mode!=='online'||state.room?.votePrivacy!==1||state.room.phase!=='voting'||!isHost()||!onlineReady(false)||state.busy||state.autoRevealing||state.serverClock||state.deadlineVerified||state.clockProbeCount<4||state.clockProbePending||state.deadlineProbePending||state.deadlineProbeCount>=6||navigator.onLine===false||document.visibilityState==='hidden'||performance.now()-state.deadlineProbeAt<15000)return;
+    const code=state.roomCode,uid=state.uid,round=state.room.roundIndex,generation=state.sessionGeneration,L=state.firebase.dbLib;
+    const attempt=performance.now();
+    const current=()=>state.sessionGeneration===generation&&state.roomCode===code&&state.uid===uid&&state.room?.roundIndex===round&&state.room.phase==='voting'&&isHost()&&state.deadlineProbeAt===attempt;
+    state.deadlineProbeAt=attempt;state.deadlineProbeCount++;state.deadlineProbePending=true;
+    let timer;
+    try{
+      const ref=L.doc(state.firebase.db,'rooms',code,'deadlineChecks',uid+'_'+round);
+      const snap=await Promise.race([L.getDocFromServer(ref),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('deadline check timeout')),8000);})]);
+      if(current()&&snap.metadata?.fromCache===false&&!snap.metadata?.hasPendingWrites&&snap.exists()===false)state.deadlineVerified=true;
+    }catch(err){
+      // Permission denied, before-cutoff, network and unknown all fail closed.
+    }finally{clearTimeout(timer);if(current())state.deadlineProbePending=false;}
+  }
+  function clockStatusText(){
+    if(!clockUnsynced())return '';
+    if(state.clockProbeCount<4||state.clockProbePending)return '時間同步中';
+    if(isHost()&&(state.deadlineProbeCount<6||state.deadlineProbePending))return '等待截止確認';
+    return '時間暫不可用';
+  }
+  function clockStatusNote(){
+    if(!clockUnsynced())return '';
+    const base='送票仍以伺服器截止為準。';
+    if(state.clockProbeCount<4||state.clockProbePending)return '正在校正時間。'+base;
+    if(isHost()&&(state.deadlineProbeCount<6||state.deadlineProbePending))return '本題校正額度已用完，正在向伺服器確認截止；確認後會自動開獎。'+base;
+    return '本題時間校正已暫停。'+base+(isHost()?'請確認活動進度，必要時手動開獎。':'請等待主持人開獎。');
+  }
   function clockUnsynced(){
     return state.mode==='online'&&state.room?.votePrivacy===1&&roundNowMs()===null;
   }
   function roundNowMs(){
-    return state.room?.votePrivacy===1?serverClockNow(state.serverClock,performance.now()):Date.now();
+    if(state.room?.votePrivacy!==1)return Date.now();
+    const deadline=roundDeadlineMs(state.room);
+    if(state.deadlineVerified&&deadline!==null)return deadline+4000;
+    return serverClockNow(state.serverClock,performance.now());
   }
   function remainingRoundSeconds(){
     const deadline=roundDeadlineMs(state.room),now=roundNowMs();
@@ -838,8 +872,8 @@
       <div class="sticky-submit"><button class="btn full" data-action="submit" ${state.guess===null||state.voteSubmitState==='sending'?'disabled':''}>${state.voteSubmitState==='sending'?'⏳ 正在送出…':state.guess===null?'請先選一個預測答案':'✅ 確認送出答案（完成作答）'}</button></div>`;
     }
     return surface(`${roundHeader()}<section class="space-top question-card voting-question"><div class="q-label">😈 靈魂拷問 • 第 ${state.room.roundIndex+1} 題</div><div class="question-text">${esc(q.q)}</div></section>
-      <div class="poll-status"><span id="vote-count" aria-live="polite">📬 已答 ${count} / ${n} 人 ${state.mode==='demo'?'（含虛擬玩家）':''}</span><span class="timer ${!unsynced&&remaining<=10?'urgent':''}" id="timer" role="timer" aria-label="${unsynced?'伺服器時間同步中':tutorialActive()&&state.tutorial.pausedAt!==null?'教學暫停':`倒數計時，剩餘 ${remaining} 秒`}"><span class="timer-caption" aria-hidden="true">倒數計時</span><strong class="timer-digits">${unsynced?'時間同步中':tutorialActive()&&state.tutorial.pausedAt!==null?'⏸ 教學暫停':`⏱ ${remaining} 秒`}</strong></span></div>
-      <div class="vote-sync-indicator" id="vote-sync-indicator" role="status">${voteSyncMessage()}</div><p class="fineprint" id="clock-sync-note" ${unsynced?'':'hidden'}>正在校正時間，送票仍以伺服器截止為準。${isHost()?'若無法同步，請確認活動進度後手動開獎。':''}</p>
+      <div class="poll-status"><span id="vote-count" aria-live="polite">📬 已答 ${count} / ${n} 人 ${state.mode==='demo'?'（含虛擬玩家）':''}</span><span class="timer ${!unsynced&&remaining<=10?'urgent':''}" id="timer" role="timer" aria-label="${unsynced?clockStatusText():tutorialActive()&&state.tutorial.pausedAt!==null?'教學暫停':`倒數計時，剩餘 ${remaining} 秒`}"><span class="timer-caption" aria-hidden="true">倒數計時</span><strong class="timer-digits">${unsynced?clockStatusText():tutorialActive()&&state.tutorial.pausedAt!==null?'⏸ 教學暫停':`⏱ ${remaining} 秒`}</strong></span></div>
+      <div class="vote-sync-indicator" id="vote-sync-indicator" role="status">${voteSyncMessage()}</div><p class="fineprint" id="clock-sync-note" ${unsynced?'':'hidden'}>${clockStatusNote()}</p>
       ${locked?waiting:task}
       <details class="score-lookup"><summary>📘 不清楚分數？查看計分規則</summary>${scoringRules()}</details>
       ${isHost()?`<details class="host-vote-tools"><summary>🎤 主持人控制（<span id="host-vote-count">已作答 ${count}/${n}</span>）</summary><p class="fineprint">所有人完成或時間結束即可開獎；主持人也可手動提前開獎。主持人網頁保持開啟，倒數結束會自動揭曉。</p><button class="btn secondary full" data-action="reveal" ${!canManualReveal(count)?'disabled':''}>🎊 現在開獎</button></details>`:v?'<p class="look-up-note">👀 抬頭看看大家，猜猜誰跟你選得一樣！</p>':''}
@@ -1100,7 +1134,7 @@
     state.votes=[];state.choice=null;state.guess=null;state.double=false;state.voteStep='choice';state.voteSubmitState='idle';history.replaceState(null,'',location.pathname);render();
   }
   function validateName(){const s=state.nickname.trim().slice(0,14);if(!s){state.error='先填入暱稱，這樣排行榜才知道誰是誰。';render();return null;}state.nickname=s;localStorage.setItem('mqs_name',s);state.error='';return s;}
-  function clearListeners(){state.sessionGeneration++;state.voteReceipts=[];state.namedVotes=null;state.namedVisible=false;state.serverClock=null;state.clockProbeAt=-Infinity;state.clockProbeCount=0;state.clockProbePending=false;state.clockEpoch++;state.clockLastTick=null;state.nextAutoRevealAt=0;state.autoRevealAttempts=0;state.autoRevealing=false;disposePendingVote();state.recovery?.dispose();state.recovery=null;state.hostVoteSync=null;for(const f of state.unsubs){try{f();}catch{}}state.unsubs=[];if(state.voteUnsub){state.voteUnsub();state.voteUnsub=null;}state.watchedRound=null;}
+  function clearListeners(){state.sessionGeneration++;state.voteReceipts=[];state.namedVotes=null;state.namedVisible=false;state.serverClock=null;state.clockProbeAt=-Infinity;state.clockProbeCount=0;state.clockProbePending=false;state.clockEpoch++;state.clockLastTick=null;state.deadlineVerified=false;state.deadlineProbeAt=-Infinity;state.deadlineProbeCount=0;state.deadlineProbePending=false;state.nextAutoRevealAt=0;state.autoRevealAttempts=0;state.autoRevealing=false;disposePendingVote();state.recovery?.dispose();state.recovery=null;state.hostVoteSync=null;for(const f of state.unsubs){try{f();}catch{}}state.unsubs=[];if(state.voteUnsub){state.voteUnsub();state.voteUnsub=null;}state.watchedRound=null;}
   function goHomeFromBrand(){
     // 標誌只負責導覽，絕不直接刪除 Firebase 房間、重置其他玩家或清空既有分數。
     if(state.room && state.mode){
@@ -1423,7 +1457,7 @@
       if(!snap.exists()){leave();state.error='房間已不存在。';render();return;}
       const prevRound=state.room?.roundIndex, prevPhase=state.room?.phase;
       state.room=snap.data();
-      if(state.room.roundIndex!==prevRound){state.clockEpoch++;state.clockProbeCount=0;state.clockProbeAt=-Infinity;state.clockProbePending=false;}
+      if(state.room.roundIndex!==prevRound){state.clockEpoch++;state.clockProbeCount=0;state.clockProbeAt=-Infinity;state.clockProbePending=false;state.deadlineVerified=false;state.deadlineProbeAt=-Infinity;state.deadlineProbeCount=0;state.deadlineProbePending=false;}
       if(state.room.roundIndex!==prevRound){disposePendingVote();state.choice=null;state.guess=null;state.double=false;state.voteStep='choice';state.votes=[];state.voteReceipts=[];state.namedVotes=null;state.namedVisible=false;state.nextAutoRevealAt=0;state.autoRevealAttempts=0;state.autoRevealing=false;state.voteSubmitState='idle';state.voteSyncFromCache=false;}
       if(state.room.roundIndex>=0&&state.watchedRound!==state.room.roundIndex)subscribeVotes(code,state.room.roundIndex);
       if(state.room.votePrivacy===1&&state.room.phase==='voting')void sampleServerClock();
@@ -1669,11 +1703,11 @@
     if(state.room?.phase!=='voting')return;
     // Host-only count aggregation is throttled independently from the timer.
     if(onlineReady(true))void refreshHostVoteCount();
-    if(state.room.votePrivacy===1){observeClockContinuity();void sampleServerClock();}
+    if(state.room.votePrivacy===1){observeClockContinuity();void sampleServerClock();void checkExpiredDeadline();}
     const deadline=roundDeadlineMs(state.room),now=roundNowMs(),remaining=remainingRoundSeconds(),unsynced=clockUnsynced();
-    const label=unsynced?'時間同步中':`⏱ ${remaining} 秒`;
-    const t=document.getElementById('timer');if(t){const digits=t.querySelector('.timer-digits');if(digits)digits.textContent=label;else t.textContent=label;t.classList.toggle('urgent',!unsynced&&remaining<=10);t.setAttribute('aria-label',unsynced?'伺服器時間同步中':`倒數計時，剩餘 ${remaining} 秒`);decorateVisibleEmoji(digits||t);}
-    const note=document.getElementById('clock-sync-note');if(note)note.hidden=!unsynced;
+    const label=unsynced?clockStatusText():`⏱ ${remaining} 秒`;
+    const t=document.getElementById('timer');if(t){const digits=t.querySelector('.timer-digits');if(digits)digits.textContent=label;else t.textContent=label;t.classList.toggle('urgent',!unsynced&&remaining<=10);t.setAttribute('aria-label',unsynced?clockStatusText():`倒數計時，剩餘 ${remaining} 秒`);decorateVisibleEmoji(digits||t);}
+    const note=document.getElementById('clock-sync-note');if(note){note.hidden=!unsynced;if(unsynced)note.textContent=clockStatusNote();}
     const reveal=document.querySelector('[data-action="reveal"]');
     if(reveal)reveal.disabled=!canManualReveal();
     if(deadline!==null&&now!==null&&remaining===0&&now>=deadline+3500)maybeAutoReveal();
@@ -1787,7 +1821,10 @@
       if(action==='join')await joinOnline();
       if(action==='start'||action==='next')await beginRound();
       if(action==='submit')await submitVote();
-      if(action==='reveal')await revealRound();
+      if(action==='reveal'){
+        const risky=state.mode==='online'&&state.room?.votePrivacy===1&&state.room.phase==='voting'&&(clockUnsynced()||displayVoteCount()===0);
+        if(!risky||window.confirm('目前尚未確認截止時間，或本題無已確認作答。確定現在開獎？開獎後本題不能再作答。'))await revealRound();
+      }
       if(action==='named-votes')await showNamedVotes();
       if(action==='anonymous-votes')state.namedVisible=false;
       if(action==='copy')await copyInvite();
@@ -1796,7 +1833,7 @@
       if(action==='preview-ai')previewAi();
       if(action==='confirm-ai')confirmAi();
       if(action==='export-bank')exportBank();
-    }catch(err){if(state.page==='manager'){state.managerError=err.message||friendlyError(err);state.managerNotice='';}else state.error=friendlyError(err);}
+    }catch(err){if(state.page==='manager'){state.managerError=err.message||friendlyError(err);state.managerNotice='';}else state.error=friendlyError(err,action);}
     finally{state.createProgress=null;state.busy=false;render();}
   });
   window.addEventListener('online',()=>{resumeOnline();if(state.room?.votePrivacy===1){invalidateRoundClock();void sampleServerClock();}});
