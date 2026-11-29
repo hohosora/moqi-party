@@ -155,7 +155,7 @@
   const EMOJIS = ['🦊','🐸','🐼','🐱','🐥','🦁','🐨','🐰','🐯','🦄','🐻','🐵','🐧','🦦','🐙','🦖'];
   const $app = document.getElementById('app');
   const state = {
-    mode:null, room:null, roomCode:'', player:null, players:[], votes:[], voteReceipts:[], namedVotes:null, namedVisible:false, serverClock:null, clockProbeAt:-Infinity, clockProbeCount:0, clockProbePending:false, nextAutoRevealAt:0, autoRevealAttempts:0, uid:null,
+    mode:null, room:null, roomCode:'', player:null, players:[], votes:[], voteReceipts:[], namedVotes:null, namedVisible:false, serverClock:null, clockProbeAt:-Infinity, clockProbeCount:0, clockProbePending:false, clockEpoch:0, clockLastTick:null, nextAutoRevealAt:0, autoRevealAttempts:0, uid:null,
     choice:null, guess:null, double:false, nickname:localStorage.getItem('mqs_name') || '',
     codeInput:new URLSearchParams(location.search).get('room')?.toUpperCase() || '',
     rounds:8, seconds:45, busy:false, error:'', toast:'', createProgress:null,
@@ -771,26 +771,43 @@
     return {serverMs:previous===null?serverMs:Math.max(previous,serverMs),mono};
   }
   // PRIVATE_ROUND_HELPERS_END
-  function observeRoundClock(){
-    if(state.room?.votePrivacy!==1)return;
-    const start=state.room.roundStartedAt?.toMillis?.();
-    state.serverClock=advanceServerClock(state.serverClock,start,performance.now());
+  // A round start timestamp is NOT a current server clock sample (late rejoin).
+  // Wall-clock changes only invalidate the estimate; they never grant more voting time.
+  function invalidateRoundClock(){
+    state.serverClock=null;state.clockLastTick=null;state.clockEpoch++;
+    state.clockProbePending=false;
+  }
+  function observeClockContinuity(){
+    const mono=performance.now(),wall=Date.now(),prev=state.clockLastTick;
+    if(prev&&(mono-prev.mono>15000||Math.abs((wall-prev.wall)-(mono-prev.mono))>5000))invalidateRoundClock();
+    state.clockLastTick={mono,wall};
   }
   async function sampleServerClock(){
-    if(state.mode!=='online'||state.room?.votePrivacy!==1||state.room.phase!=='voting'||state.clockProbePending||state.clockProbeCount>=4||navigator.onLine===false||document.visibilityState==='hidden'||performance.now()-state.clockProbeAt<15000)return;
-    const code=state.roomCode,uid=state.uid,generation=state.sessionGeneration,L=state.firebase.dbLib;
+    if(state.mode!=='online'||state.room?.votePrivacy!==1||state.room.phase!=='voting'||state.serverClock||state.clockProbePending||state.clockProbeCount>=4||navigator.onLine===false||document.visibilityState==='hidden'||performance.now()-state.clockProbeAt<12000)return;
+    const code=state.roomCode,uid=state.uid,generation=state.sessionGeneration,epoch=state.clockEpoch,round=state.room.roundIndex,L=state.firebase.dbLib;
     const ref=L.doc(state.firebase.db,'rooms',code,'clockSamples',uid);
+    const current=()=>state.sessionGeneration===generation&&state.clockEpoch===epoch&&state.roomCode===code&&state.uid===uid&&state.room?.roundIndex===round&&state.room.phase==='voting';
     state.clockProbeAt=performance.now();state.clockProbeCount++;state.clockProbePending=true;
     try{
-      await L.setDoc(ref,{sampledAt:L.serverTimestamp()});
+      const previous=await L.getDocFromServer(ref);
+      if(!current())return;
+      const data=previous.exists()?previous.data():null;
+      const count=data?.roundIndex===round?data.count+1:1;
+      if(!Number.isInteger(count)||count>3){state.clockProbeCount=4;return;}
+      await L.setDoc(ref,{sampledAt:L.serverTimestamp(),roundIndex:round,count});
       const snap=await L.getDocFromServer(ref);
-      if(state.sessionGeneration!==generation||state.roomCode!==code||state.uid!==uid||state.room?.votePrivacy!==1)return;
-      const serverMs=snap.data()?.sampledAt?.toMillis?.();
-      state.serverClock=advanceServerClock(state.serverClock,serverMs,performance.now());
+      if(!current())return;
+      const fresh=snap.data();
+      if(fresh?.roundIndex!==round||fresh?.count!==count)return;
+      const serverMs=fresh.sampledAt?.toMillis?.();
+      if(Number.isFinite(serverMs))state.serverClock=advanceServerClock(null,serverMs,performance.now());
     }catch(err){
-      // No insecure fallback to a client wall clock; use the conservative round anchor.
+      // Periodic tick retries boundedly, even without a connectivity event.
       console.warn('遊戲時鐘校正暫不可用：',err?.code||'unknown');
-    }finally{if(state.sessionGeneration===generation)state.clockProbePending=false;}
+    }finally{if(current())state.clockProbePending=false;}
+  }
+  function clockUnsynced(){
+    return state.mode==='online'&&state.room?.votePrivacy===1&&roundNowMs()===null;
   }
   function roundNowMs(){
     return state.room?.votePrivacy===1?serverClockNow(state.serverClock,performance.now()):Date.now();
@@ -800,10 +817,10 @@
     return deadline===null||now===null?0:Math.max(0,Math.ceil((deadline-now)/1000));
   }
   function canManualReveal(count=displayVoteCount()){
-    return count>0||(roundDeadlineMs(state.room)!==null&&roundNowMs()!==null&&remainingRoundSeconds()===0);
+    return count>0||clockUnsynced()||(roundDeadlineMs(state.room)!==null&&roundNowMs()!==null&&remainingRoundSeconds()===0);
   }
   function renderVote(){
-    const q=question(), v=myVote(), n=state.players.length, count=displayVoteCount(), remaining=tutorialActive()?tutorialRemaining():remainingRoundSeconds();
+    const q=question(), v=myVote(), n=state.players.length, count=displayVoteCount(), remaining=tutorialActive()?tutorialRemaining():remainingRoundSeconds(), unsynced=clockUnsynced();
     const step=state.choice===null?'choice':state.voteStep;
     const locked=voteInputLocked();
     const confirmedVote=v||(locked?{choice:state.choice,guess:state.guess}:null);
@@ -816,8 +833,8 @@
       <div class="sticky-submit"><button class="btn full" data-action="submit" ${state.guess===null||state.voteSubmitState==='sending'?'disabled':''}>${state.voteSubmitState==='sending'?'⏳ 正在送出…':state.guess===null?'請先選一個預測答案':'✅ 確認送出答案（完成作答）'}</button></div>`;
     }
     return surface(`${roundHeader()}<section class="space-top question-card voting-question"><div class="q-label">😈 靈魂拷問 • 第 ${state.room.roundIndex+1} 題</div><div class="question-text">${esc(q.q)}</div></section>
-      <div class="poll-status"><span id="vote-count" aria-live="polite">📬 已答 ${count} / ${n} 人 ${state.mode==='demo'?'（含虛擬玩家）':''}</span><span class="timer ${remaining<=10?'urgent':''}" id="timer" role="timer" aria-label="${tutorialActive()&&state.tutorial.pausedAt!==null?'教學暫停':`倒數計時，剩餘 ${remaining} 秒`}"><span class="timer-caption" aria-hidden="true">倒數計時</span><strong class="timer-digits">${tutorialActive()&&state.tutorial.pausedAt!==null?'⏸ 教學暫停':`⏱ ${remaining} 秒`}</strong></span></div>
-      <div class="vote-sync-indicator" id="vote-sync-indicator" role="status">${voteSyncMessage()}</div>
+      <div class="poll-status"><span id="vote-count" aria-live="polite">📬 已答 ${count} / ${n} 人 ${state.mode==='demo'?'（含虛擬玩家）':''}</span><span class="timer ${!unsynced&&remaining<=10?'urgent':''}" id="timer" role="timer" aria-label="${unsynced?'伺服器時間同步中':tutorialActive()&&state.tutorial.pausedAt!==null?'教學暫停':`倒數計時，剩餘 ${remaining} 秒`}"><span class="timer-caption" aria-hidden="true">倒數計時</span><strong class="timer-digits">${unsynced?'時間同步中':tutorialActive()&&state.tutorial.pausedAt!==null?'⏸ 教學暫停':`⏱ ${remaining} 秒`}</strong></span></div>
+      <div class="vote-sync-indicator" id="vote-sync-indicator" role="status">${voteSyncMessage()}</div><p class="fineprint" id="clock-sync-note" ${unsynced?'':'hidden'}>正在校正時間，送票仍以伺服器截止為準。${isHost()?'若無法同步，請確認活動進度後手動開獎。':''}</p>
       ${locked?waiting:task}
       <details class="score-lookup"><summary>📘 不清楚分數？查看計分規則</summary>${scoringRules()}</details>
       ${isHost()?`<details class="host-vote-tools"><summary>🎤 主持人控制（<span id="host-vote-count">已作答 ${count}/${n}</span>）</summary><p class="fineprint">所有人完成或時間結束即可開獎；主持人也可手動提前開獎。主持人網頁保持開啟，倒數結束會自動揭曉。</p><button class="btn secondary full" data-action="reveal" ${!canManualReveal(count)?'disabled':''}>🎊 現在開獎</button></details>`:v?'<p class="look-up-note">👀 抬頭看看大家，猜猜誰跟你選得一樣！</p>':''}
@@ -1078,7 +1095,7 @@
     state.votes=[];state.choice=null;state.guess=null;state.double=false;state.voteStep='choice';state.voteSubmitState='idle';history.replaceState(null,'',location.pathname);render();
   }
   function validateName(){const s=state.nickname.trim().slice(0,14);if(!s){state.error='先填入暱稱，這樣排行榜才知道誰是誰。';render();return null;}state.nickname=s;localStorage.setItem('mqs_name',s);state.error='';return s;}
-  function clearListeners(){state.sessionGeneration++;state.voteReceipts=[];state.namedVotes=null;state.namedVisible=false;state.serverClock=null;state.clockProbeAt=-Infinity;state.clockProbeCount=0;state.clockProbePending=false;state.nextAutoRevealAt=0;state.autoRevealAttempts=0;state.autoRevealing=false;disposePendingVote();state.recovery?.dispose();state.recovery=null;state.hostVoteSync=null;for(const f of state.unsubs){try{f();}catch{}}state.unsubs=[];if(state.voteUnsub){state.voteUnsub();state.voteUnsub=null;}state.watchedRound=null;}
+  function clearListeners(){state.sessionGeneration++;state.voteReceipts=[];state.namedVotes=null;state.namedVisible=false;state.serverClock=null;state.clockProbeAt=-Infinity;state.clockProbeCount=0;state.clockProbePending=false;state.clockEpoch++;state.clockLastTick=null;state.nextAutoRevealAt=0;state.autoRevealAttempts=0;state.autoRevealing=false;disposePendingVote();state.recovery?.dispose();state.recovery=null;state.hostVoteSync=null;for(const f of state.unsubs){try{f();}catch{}}state.unsubs=[];if(state.voteUnsub){state.voteUnsub();state.voteUnsub=null;}state.watchedRound=null;}
   function goHomeFromBrand(){
     // 標誌只負責導覽，絕不直接刪除 Firebase 房間、重置其他玩家或清空既有分數。
     if(state.room && state.mode){
@@ -1400,10 +1417,11 @@
       roomFirst('ok');
       if(!snap.exists()){leave();state.error='房間已不存在。';render();return;}
       const prevRound=state.room?.roundIndex, prevPhase=state.room?.phase;
-      state.room=snap.data();observeRoundClock();
-      if(state.room.votePrivacy===1&&state.room.phase==='voting'&&state.clockProbeCount===0)void sampleServerClock();
+      state.room=snap.data();
+      if(state.room.roundIndex!==prevRound){state.clockEpoch++;state.clockProbeCount=0;state.clockProbeAt=-Infinity;state.clockProbePending=false;}
       if(state.room.roundIndex!==prevRound){disposePendingVote();state.choice=null;state.guess=null;state.double=false;state.voteStep='choice';state.votes=[];state.voteReceipts=[];state.namedVotes=null;state.namedVisible=false;state.nextAutoRevealAt=0;state.autoRevealAttempts=0;state.autoRevealing=false;state.voteSubmitState='idle';state.voteSyncFromCache=false;}
       if(state.room.roundIndex>=0&&state.watchedRound!==state.room.roundIndex)subscribeVotes(code,state.room.roundIndex);
+      if(state.room.votePrivacy===1&&state.room.phase==='voting')void sampleServerClock();
       if(state.room.phase==='voting'&&prevPhase==='voting'&&prevRound===state.room.roundIndex&&document.getElementById('vote-count'))updateVoteStatusUI();
       else render();
     });
@@ -1646,8 +1664,11 @@
     if(state.room?.phase!=='voting')return;
     // Host-only count aggregation is throttled independently from the timer.
     if(onlineReady(true))void refreshHostVoteCount();
-    const deadline=roundDeadlineMs(state.room),now=roundNowMs(),remaining=remainingRoundSeconds();
-    const t=document.getElementById('timer');if(t){const digits=t.querySelector('.timer-digits');if(digits)digits.textContent=`⏱ ${remaining} 秒`;else t.textContent=`⏱ ${remaining} 秒`;t.classList.toggle('urgent',remaining<=10);t.setAttribute('aria-label',`倒數計時，剩餘 ${remaining} 秒`);decorateVisibleEmoji(digits||t);}
+    if(state.room.votePrivacy===1){observeClockContinuity();void sampleServerClock();}
+    const deadline=roundDeadlineMs(state.room),now=roundNowMs(),remaining=remainingRoundSeconds(),unsynced=clockUnsynced();
+    const label=unsynced?'時間同步中':`⏱ ${remaining} 秒`;
+    const t=document.getElementById('timer');if(t){const digits=t.querySelector('.timer-digits');if(digits)digits.textContent=label;else t.textContent=label;t.classList.toggle('urgent',!unsynced&&remaining<=10);t.setAttribute('aria-label',unsynced?'伺服器時間同步中':`倒數計時，剩餘 ${remaining} 秒`);decorateVisibleEmoji(digits||t);}
+    const note=document.getElementById('clock-sync-note');if(note)note.hidden=!unsynced;
     const reveal=document.querySelector('[data-action="reveal"]');
     if(reveal)reveal.disabled=!canManualReveal();
     if(deadline!==null&&now!==null&&remaining===0&&now>=deadline+3500)maybeAutoReveal();
@@ -1773,9 +1794,9 @@
     }catch(err){if(state.page==='manager'){state.managerError=err.message||friendlyError(err);state.managerNotice='';}else state.error=friendlyError(err);}
     finally{state.createProgress=null;state.busy=false;render();}
   });
-  window.addEventListener('online',()=>{resumeOnline();void sampleServerClock();});
+  window.addEventListener('online',()=>{resumeOnline();if(state.room?.votePrivacy===1){invalidateRoundClock();void sampleServerClock();}});
   window.addEventListener('offline',()=>{state.recovery?.offline();updateConnectionStatus();});
-  document.addEventListener('visibilitychange',()=>{resumeOnline();if(document.visibilityState==='visible')void sampleServerClock();});
+  document.addEventListener('visibilitychange',()=>{resumeOnline();if(state.room?.votePrivacy===1){invalidateRoundClock();if(document.visibilityState==='visible')void sampleServerClock();}});
   window.addEventListener('unhandledrejection',e=>{console.error('Unhandled game error:',e.reason);});
   window.setInterval(currentTimeTick,1000);
   window.__GAME_TEST__={QUESTIONS,evaluateRound,sampleQuestions,questionClean,parseAiQuestions,buildRoomQuestions,makeQuickQuestions,quickQuestionMeta,QUICK_SCENES,QUICK_CATEGORIES,safeHero,compressHero,getBank:()=>bank,getRoom:()=>state.room,getHero:()=>state.heroImage};

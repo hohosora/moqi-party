@@ -21,12 +21,12 @@ const modules={
   'export function where(...p){return p}',
   'export function query(ref,w){return {ref,round:w[2]}}',
   'export async function getDoc(ref){return m.roomSnap(false)}',
-  'export async function getDocFromServer(ref){if(ref.includes("/clockSamples/"))return {exists:()=>true,data:()=>({sampledAt:{toMillis:()=>m.realNow()}})};if(ref.startsWith("roomInvites/"))return {exists:()=>m.room.votePrivacy===1,data:()=>({count:20,phase:"voting"})};return m.roomSnap(false)}',
+  'export async function getDocFromServer(ref){if(ref.includes("/clockSamples/"))return {exists:()=>!!m.clockSample,data:()=>m.clockSample&&({...m.clockSample,sampledAt:{toMillis:()=>m.clockSample.sampledAt}})};if(ref.startsWith("roomInvites/"))return {exists:()=>m.room.votePrivacy===1,data:()=>({count:20,phase:"voting"})};return m.roomSnap(false)}',
   'export async function getDocs(ref){return m.listSnap(m.players,false)}',
   'export async function getDocsFromServer(ref){if(typeof ref==="string"&&ref.endsWith("/players"))return m.listSnap(m.players,false);if(m.room.votePrivacy===1){m.rawReads++;if(m.room.hostUid!=="p1"||!["settling","reveal","finished"].includes(m.room.phase))throw Object.assign(Error("raw ballot denied"),{code:"permission-denied"});}return m.listSnap(m.votes.filter(v=>v.roundIndex===ref.round),false)}',
   'export async function getCountFromServer(ref){if(m.room.votePrivacy===1&&!ref.ref.endsWith("/voteReceipts"))throw Error("raw aggregation denied");return {data:()=>({count:m.votes.filter(v=>v.roundIndex===ref.round).length})}}',
   'export async function updateDoc(ref,patch){m.updates.push({ref,patch});Object.assign(m.room,patch);m.send(m.live("room"))}',
-  'export function setDoc(ref,payload){if(ref.includes("/clockSamples/"))return Promise.resolve();return new Promise((resolve,reject)=>m.writes.push({ref,payload,resolve,reject}))}',
+  'export function setDoc(ref,payload){if(ref.includes("/clockSamples/")){m.clockSample={...payload,sampledAt:m.realNow()};return Promise.resolve();}return new Promise((resolve,reject)=>m.writes.push({ref,payload,resolve,reject}))}',
   'export function serverTimestamp(){return m.realNow()}',
   'export async function runTransaction(db,fn){const updates=[];const result=await fn({get:async ref=>ref.includes("/players/")?{exists:()=>true}:m.roomSnap(false),update:(ref,patch)=>updates.push({ref,patch})});for(const {ref,patch} of updates)await updateDoc(ref,patch);return result}',
   'export function writeBatch(){const entries=[];return {set:(ref,payload)=>entries.push({ref,payload}),commit:()=>new Promise((resolve,reject)=>m.writes.push({...entries[0],receipt:entries[1],resolve,reject}))}}',
@@ -61,7 +61,7 @@ async function main(){
    if(privateRoom){
     assert.equal(await page.locator('[data-action="named-votes"],.named-vote-entry').count(),0,'No named data during voting');
     assert.equal(await page.evaluate(()=>window.__recoveryMock.rawReads),0);
-    assert.ok(await page.locator('#timer').evaluate(el=>{const n=Number(el.textContent.match(/(\d+) 秒/)?.[1]);return n>=30&&n<=45;}),'Clock skew must not jump timer to zero or extra time');
+    await page.waitForFunction(()=>{const n=Number(document.getElementById('timer')?.textContent.match(/(\d+) 秒/)?.[1]);return n>=30&&n<=45;});
     if(host){
      await page.locator('.host-vote-tools summary').click();
      await page.locator('[data-action="reveal"]').click();
