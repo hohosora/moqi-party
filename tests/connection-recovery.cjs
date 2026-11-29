@@ -71,3 +71,16 @@ test('offline invalidates last known live status; healthy server event restores 
  x.setOnline(true);x.r.resume();assert.equal(x.r.ready(['room']),false);
  x.attempts[0].next(server);assert.equal(x.r.ready(['room']),true);x.t.advance(60000);x.r.resume();assert.equal(x.attempts.length,1);
 });
+test('a closed roster uses only verified session data and still requires a live room',()=>{
+ const x=watches();x.watch('room');x.watch('players');
+ const [room,players]=x.attempts;
+ players.next(cache);assert.equal(x.r.seal('players'),false);
+ players.next(server);room.next(server);assert.equal(x.r.seal('players'),true);
+ assert.equal(players.off,true);
+ const count=x.accepted.length;players.next(server);assert.equal(x.accepted.length,count);
+ x.setOnline(false);x.r.offline();assert.equal(x.r.ready(['room','players']),false);
+ x.setOnline(true);x.r.resume();assert.equal(x.r.ready(['room','players']),false);
+ room.next(server);assert.equal(x.r.ready(['room','players']),true);
+ x.watch('players');assert.equal(x.r.ready(['room','players']),false);
+ x.attempts.at(-1).next(server);assert.equal(x.r.ready(['room','players']),true);
+});

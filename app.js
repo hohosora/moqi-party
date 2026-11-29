@@ -1419,12 +1419,13 @@
     return {
       watch(key,subscribe,accept){this.remove(key);if(disposed)return;const s={key,subscribe,accept,status:'new',since:now(),attempts:0,generation:0,timer:null,off:null};slots.set(key,s);connect(s);},
       remove(key){const s=slots.get(key);if(s){slots.delete(key);detach(s);}},
+      seal(key){const s=slots.get(key);if(s?.status!=='live')return false;detach(s);status(s,'sealed');return true;},
       offline(){if(disposed)return;for(const s of slots.values())if(s.status==='live')status(s,'cached');},
       resume(){if(disposed||!isOnline())return;for(const s of slots.values()){
         if(s.status==='retrying'&&s.timer===null)retry(s);
         else if(['cached','connecting'].includes(s.status)&&now()-s.since>=12000){detach(s);retry(s);}
       }onState();},
-      ready(keys){return !disposed&&isOnline()&&keys.every(k=>slots.get(k)?.status==='live');},
+      ready(keys){return !disposed&&isOnline()&&keys.every(k=>['live','sealed'].includes(slots.get(k)?.status));},
       state(){return [...slots.values()].map(s=>s.status);},
       dispose(){disposed=true;for(const s of slots.values())detach(s);slots.clear();}
     };
@@ -1452,6 +1453,26 @@
     const recovery=makeSnapshotRecovery({isOnline:()=>navigator.onLine!==false,onState:updateConnectionStatus});
     state.recovery=recovery;
     const roomFirst=connectionDiagnostics.first('room-first'),rosterFirst=connectionDiagnostics.first('roster-first');
+    // Private admission closes at start. Player documents cannot change through the
+    // compatible Rules. Reuse only this session's confirmed, complete roster.
+    let sealedRoster=false;
+    function syncRosterWatch(){
+      const room=state.room;
+      const scores=room?.scores;
+      const matches=room?.protocol===3&&room.votePrivacy===1&&['voting','settling','reveal','finished'].includes(room.phase)
+        &&scores&&state.players.length>0&&Object.keys(scores).length===state.players.length
+        &&state.players.every(player=>Object.hasOwn(scores,player.uid));
+      if(!matches&&sealedRoster){sealedRoster=false;watchRoster();}
+      else if(matches&&!sealedRoster&&recovery.ready(['room','players']))sealedRoster=recovery.seal('players');
+    }
+    function watchRoster(){
+      recovery.watch('players',(next,fail)=>L.onSnapshot(L.collection(db,'rooms',code,'players'),{includeMetadataChanges:true},next,err=>{rosterFirst('error');fail(err);}),snap=>{
+        rosterFirst('ok');state.players=snap.docs.map(d=>d.data()).sort((a,b)=>a.joinedAt-b.joinedAt);
+        syncRosterWatch();
+        if(state.room?.phase==='voting'&&document.getElementById('vote-count'))updateVoteStatusUI();
+        else render();
+      });
+    }
     recovery.watch('room',(next,fail)=>L.onSnapshot(roomRef(code),{includeMetadataChanges:true},next,err=>{roomFirst('error');fail(err);}),snap=>{
       roomFirst('ok');
       if(!snap.exists()){leave();state.error='房間已不存在。';render();return;}
@@ -1459,16 +1480,15 @@
       state.room=snap.data();
       if(state.room.roundIndex!==prevRound){state.clockEpoch++;state.clockProbeCount=0;state.clockProbeAt=-Infinity;state.clockProbePending=false;state.deadlineVerified=false;state.deadlineProbeAt=-Infinity;state.deadlineProbeCount=0;state.deadlineProbePending=false;}
       if(state.room.roundIndex!==prevRound){disposePendingVote();state.choice=null;state.guess=null;state.double=false;state.voteStep='choice';state.votes=[];state.voteReceipts=[];state.namedVotes=null;state.namedVisible=false;state.nextAutoRevealAt=0;state.autoRevealAttempts=0;state.autoRevealing=false;state.voteSubmitState='idle';state.voteSyncFromCache=false;}
+      syncRosterWatch();
+      if(state.room.votePrivacy===1&&state.room.phase!=='voting')recovery.remove('votes');
+      if(state.room.votePrivacy===1&&state.room.phase==='finished')recovery.remove('own-vote');
       if(state.room.roundIndex>=0&&state.watchedRound!==state.room.roundIndex)subscribeVotes(code,state.room.roundIndex);
       if(state.room.votePrivacy===1&&state.room.phase==='voting')void sampleServerClock();
       if(state.room.phase==='voting'&&prevPhase==='voting'&&prevRound===state.room.roundIndex&&document.getElementById('vote-count'))updateVoteStatusUI();
       else render();
     });
-    recovery.watch('players',(next,fail)=>L.onSnapshot(L.collection(db,'rooms',code,'players'),{includeMetadataChanges:true},next,err=>{rosterFirst('error');fail(err);}),snap=>{
-      rosterFirst('ok');state.players=snap.docs.map(d=>d.data()).sort((a,b)=>a.joinedAt-b.joinedAt);
-      if(state.room?.phase==='voting'&&document.getElementById('vote-count'))updateVoteStatusUI();
-      else render();
-    });
+    watchRoster();
   }
   function subscribeVotes(code,ri){
     state.watchedRound=ri;state.hostVoteSync=null;
@@ -1476,7 +1496,8 @@
     state.recovery.remove('own-vote');
     if(state.room?.votePrivacy===1){
       // Presence-only records never contain choice or guess. Read your own vote by exact document.
-      state.recovery.watch('votes',(next,fail)=>L.onSnapshot(L.query(voteReceiptsCollection(code),L.where('roundIndex','==',ri)),{includeMetadataChanges:true},next,fail),snap=>{
+      if(state.room.phase==='finished')return;
+      if(state.room.phase==='voting')state.recovery.watch('votes',(next,fail)=>L.onSnapshot(L.query(voteReceiptsCollection(code),L.where('roundIndex','==',ri)),{includeMetadataChanges:true},next,fail),snap=>{
         votesFirst('ok');if(state.room?.roundIndex!==ri)return;
         state.voteReceipts=snap.docs.map(d=>d.data());
         state.voteSyncFromCache=false;
