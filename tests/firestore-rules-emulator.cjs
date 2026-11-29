@@ -164,6 +164,9 @@ async function main(){
     await allow(updateDoc(privateRoom,{phase:'settling',settlingReason:'timeout'}),'Server permits timeout close after actual deadline');
     await deny(pair(host,'hostA',1),'Closed round rejects new vote');
     await deny(setDoc(clockRef,{sampledAt:L.serverTimestamp(),roundIndex:1,count:2}),'Settling denies clock samples');
+    await env.withSecurityRulesDisabled(ctx=>updateDoc(doc(ctx.firestore(),privatePath),{phase:'finished'}));
+    await deny(setDoc(clockRef,{sampledAt:L.serverTimestamp(),roundIndex:1,count:2}),'Finished room denies clock samples');
+    await env.withSecurityRulesDisabled(ctx=>updateDoc(doc(ctx.firestore(),privatePath),{phase:'settling'}));
     await allow(getDocs(query(collection(host,privatePath+'/privateBallots'),where('roundIndex','==',1))),'Closed round permits settlement');
         await deny(setDoc(doc(host,privatePath+'/votes/hostA_1'),{...vote,roundIndex:1}),'Old vote namespace cannot accept private ballot');
     await deny(getDocs(collection(host,privatePath+'/votes')),'Private room never reads legacy vote namespace');
@@ -243,12 +246,16 @@ async function main(){
     await allow(updateDoc(ph.room,{phase:'reveal',scores:patch.scores,streaks:{hostA:0},usedDoubles:{},lastResult}),'V3 existing reveal');
     await allow(updateDoc(ph.room,{phase:'voting',roundIndex:1,deadline:Date.now()+30000,roundStartedAt:L.serverTimestamp(),settlingReason:null,lastResult:null}),'V3 next question');
     await deny(getDoc(po.room),'V3 outsider still denied');
+    const maintenanceLobby='WXZABC';
+    await allow(p3CreateRoom(L,host,maintenanceLobby,v3room,player('hostA')),'Prepare private lobby before maintenance');
     // Rolling back new creation must not strand an existing V3 game.
     await env.withSecurityRulesDisabled(async ctx=>{
       await setDoc(doc(ctx.firestore(),control),{createEnabled:false,legacyEnabled:false,maintenance:true});
     });
     const closedCode='TUVWXY';
     await deny(p3CreateRoom(L,host,closedCode,v3room,player('hostA')),'V3 creation disabled after rollback');
+    await deny(p3JoinRoom(L,guest,maintenanceLobby,player('guestB')),'Maintenance blocks new V3 membership');
+    await allow(p3JoinRoom(L,host,maintenanceLobby,player('hostA')),'Maintenance preserves existing V3 membership');
     assert.equal((await getDoc(p3Refs(L,host,closedCode,'hostA').gate)).exists(),false);checks++;
     await allow(p3JoinRoom(L,guest,code,player('guestB')),'V3 existing rejoin survives creation disable');
     await allow(v3pair(guest,'guestB',1),'V3 existing voting survives creation disable');

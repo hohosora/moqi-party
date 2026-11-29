@@ -786,17 +786,22 @@
     if(state.mode!=='online'||state.room?.votePrivacy!==1||state.room.phase!=='voting'||state.serverClock||state.clockProbePending||state.clockProbeCount>=4||navigator.onLine===false||document.visibilityState==='hidden'||performance.now()-state.clockProbeAt<12000)return;
     const code=state.roomCode,uid=state.uid,generation=state.sessionGeneration,epoch=state.clockEpoch,round=state.room.roundIndex,L=state.firebase.dbLib;
     const ref=L.doc(state.firebase.db,'rooms',code,'clockSamples',uid);
-    const current=()=>state.sessionGeneration===generation&&state.clockEpoch===epoch&&state.roomCode===code&&state.uid===uid&&state.room?.roundIndex===round&&state.room.phase==='voting';
-    state.clockProbeAt=performance.now();state.clockProbeCount++;state.clockProbePending=true;
+    const attempt=performance.now();
+    const current=()=>state.sessionGeneration===generation&&state.clockEpoch===epoch&&state.clockProbeAt===attempt&&state.roomCode===code&&state.uid===uid&&state.room?.roundIndex===round&&state.room.phase==='voting';
+    state.clockProbeAt=attempt;state.clockProbeCount++;state.clockProbePending=true;
+    let timer;let expired=false;
+    const bounded=promise=>Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>{expired=true;reject(new Error('clock sample timeout'));},8000);})]).finally(()=>clearTimeout(timer));
     try{
-      const previous=await L.getDocFromServer(ref);
+      const previous=await bounded(L.getDocFromServer(ref));
       if(!current())return;
       const data=previous.exists()?previous.data():null;
       const count=data?.roundIndex===round?data.count+1:1;
       if(!Number.isInteger(count)||count>3){state.clockProbeCount=4;return;}
-      await L.setDoc(ref,{sampledAt:L.serverTimestamp(),roundIndex:round,count});
-      const snap=await L.getDocFromServer(ref);
-      if(!current())return;
+      const writeStart=performance.now();
+      await bounded(L.setDoc(ref,{sampledAt:L.serverTimestamp(),roundIndex:round,count}));
+      if(!current()||expired)return;
+      const snap=await bounded(L.getDocFromServer(ref));
+      if(!current()||expired||performance.now()-writeStart>5000)return;
       const fresh=snap.data();
       if(fresh?.roundIndex!==round||fresh?.count!==count)return;
       const serverMs=fresh.sampledAt?.toMillis?.();
@@ -804,7 +809,7 @@
     }catch(err){
       // Periodic tick retries boundedly, even without a connectivity event.
       console.warn('遊戲時鐘校正暫不可用：',err?.code||'unknown');
-    }finally{if(current())state.clockProbePending=false;}
+    }finally{clearTimeout(timer);if(current())state.clockProbePending=false;}
   }
   function clockUnsynced(){
     return state.mode==='online'&&state.room?.votePrivacy===1&&roundNowMs()===null;

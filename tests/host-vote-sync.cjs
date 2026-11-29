@@ -58,3 +58,24 @@ test('automatic settlement attempts are bounded and old callbacks are ignored',a
   state.autoRevealAttempts=0;state.nextAutoRevealAt=0;run();state.sessionGeneration++;await Promise.resolve();
   assert.equal(calls,4);assert.equal(renders,3);
 });
+
+// Real production clock functions: late rejoin must never treat the round start as now.
+test('late rejoin, failed probe, periodic recovery, sleep and wall-clock skew',async()=>{
+ const helpers=src.split('// PRIVATE_ROUND_HELPERS_START')[1].split('// PRIVATE_ROUND_HELPERS_END')[0];
+ const start=src.indexOf('  function invalidateRoundClock()'),end=src.indexOf('  function renderVote()',start);
+ assert.ok(start>=0&&end>start);
+ let mono=0,wall=1120000,server=1060000,reads=0,writes=0,fail=true,record=null;
+ const state={mode:'online',room:{votePrivacy:1,phase:'voting',roundIndex:0,seconds:45,roundStartedAt:{toMillis:()=>1000000}},roomCode:'ABC234',uid:'p1',sessionGeneration:1,serverClock:null,clockEpoch:0,clockLastTick:null,clockProbeAt:-Infinity,clockProbeCount:0,clockProbePending:false};
+ const L={doc:()=>({}),serverTimestamp:()=>server,getDocFromServer:async()=>{reads++;if(fail){fail=false;throw Object.assign(Error('temporary'),{code:'unavailable'});}return {exists:()=>!!record,data:()=>record&&({...record,sampledAt:{toMillis:()=>record.sampledAt}})};},setDoc:async(_,data)=>{writes++;record=data;}};
+ state.firebase={dbLib:L,db:{}};
+ const f=new Function('state','performance','Date','navigator','document','console','setTimeout','clearTimeout',helpers+src.slice(start,end)+';return {sampleServerClock,roundNowMs,remainingRoundSeconds,clockUnsynced,observeClockContinuity,invalidateRoundClock,canManualReveal};')(state,{now:()=>mono},{now:()=>wall},{onLine:true},{visibilityState:'visible'},{warn:()=>{}},setTimeout,clearTimeout);
+ assert.equal(f.clockUnsynced(),true);assert.equal(f.roundNowMs(),null);assert.equal(f.canManualReveal(0),true);
+ await f.sampleServerClock();assert.equal(state.clockProbeCount,1);assert.equal(f.clockUnsynced(),true);assert.equal(writes,0);
+ mono=11000;await f.sampleServerClock();assert.equal(reads,1);
+ mono=12000;server+=12000;wall+=12000;await f.sampleServerClock();assert.equal(writes,1);assert.equal(f.roundNowMs(),1072000);assert.equal(f.remainingRoundSeconds(),0);assert.equal(f.clockUnsynced(),false);
+ f.observeClockContinuity();wall-=120000;mono+=1000;f.observeClockContinuity();assert.equal(f.clockUnsynced(),true);
+ mono=24000;server+=12000;await f.sampleServerClock();assert.equal(f.roundNowMs(),1084000);
+ f.observeClockContinuity();mono+=20000;wall+=20000;f.observeClockContinuity();assert.equal(f.clockUnsynced(),true);
+ state.clockProbeCount=4;await f.sampleServerClock();assert.equal(writes,2);
+ state.room.roundIndex=1;state.clockProbeCount=0;state.clockProbeAt=-Infinity;server+=20000;await f.sampleServerClock();assert.equal(writes,3);assert.equal(record.count,1);assert.equal(record.roundIndex,1);
+});

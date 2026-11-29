@@ -18,3 +18,5 @@ Reviewed against main d21900bd5dee528ea752987135b9714451d3310f. No production cr
 
 ## Review scope
 Final candidate must pass all same-version CI including default private V3 multi-round matrix, last seat contention, two host settlement, old Rules namespace denial, clock skew +/-60s, reconnect, and named toggles. No new cost authorization, no IAM elevation, no automatic deployment. Host is trusted for score calculation; Rules enforce shapes and access, not a server-side score recomputation.
+
+Fresh calibration rejects excessively delayed acknowledgements/reads, bounds each wait, and does not treat an earlier round timestamp as current time. If a pending operation may have reached the server, the next attempt reads the actual stored counter before attempting any write; server caps and same-round counters remain authoritative across reloads. After the bounded budget, the host sees an explicit manual recovery path, not a fake timer. No automatic early reveal based on local wall time.
