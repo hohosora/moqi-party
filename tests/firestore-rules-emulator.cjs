@@ -108,6 +108,13 @@ async function main(){
     await deny(p3StartRoom(L,host,privateCode,'hostA',{...startPatch,roundStartedAt:L.Timestamp.fromMillis(Date.now()+3600000),settlingReason:null}),'Forged future round start blocked');
     await allow(p3StartRoom(L,host,privateCode,'hostA',{...startPatch,roundStartedAt:L.serverTimestamp(),settlingReason:null}),'Private start anchored to server time');
     await deny(updateDoc(privateRoom,{roundStartedAt:L.serverTimestamp()}),'Host cannot extend an active round');
+    const clockRef=doc(guest,privatePath+'/clockSamples/guestB');
+    await deny(setDoc(clockRef,{sampledAt:L.Timestamp.fromMillis(Date.now()+60000)}),'Clock sample must be server generated');
+    await allow(setDoc(clockRef,{sampledAt:L.serverTimestamp()}),'Member own server clock sample');
+    await allow(getDoc(clockRef),'Member reads own clock sample');
+    await deny(getDoc(doc(host,privatePath+'/clockSamples/guestB')),'Other member clock sample denied');
+    await deny(setDoc(clockRef,{sampledAt:L.serverTimestamp()}),'Clock sample update rate limited');
+    await deny(setDoc(doc(privateOutsider,privatePath+'/clockSamples/privateOutsider'),{sampledAt:L.serverTimestamp()}),'Outsider clock sample denied');
     await deny(updateDoc(privateRoom,{phase:'settling',settlingReason:'timeout'}),'Early automatic close blocked by server time');
     const ballot=(db,uid,round=0)=>doc(db,privatePath+'/privateBallots/'+uid+'_'+round);
     const receipt=(db,uid,round=0)=>doc(db,privatePath+'/voteReceipts/'+uid+'_'+round);

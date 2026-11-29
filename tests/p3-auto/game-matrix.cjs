@@ -10,7 +10,14 @@ const {p3Refs,p3CreateRoom,p3JoinRoom,p3StartRoom}=new Function(helpers+';return
 const score=src.slice(src.indexOf('  function evaluateRound('),src.indexOf('  function simulateBots('));
 const evaluateRound=new Function(score+';return evaluateRound;')();
 const privateHelpers=src.split('// PRIVATE_ROUND_HELPERS_START')[1].split('// PRIVATE_ROUND_HELPERS_END')[0];
-const {roundDeadlineMs,roundTimePatch}=new Function(privateHelpers+';return {roundDeadlineMs,roundTimePatch};')();
+const {roundDeadlineMs,roundTimePatch,serverClockNow,advanceServerClock}=new Function(privateHelpers+';return {roundDeadlineMs,roundTimePatch,serverClockNow,advanceServerClock};')();
+for(const skew of [-60000,60000]){
+ const realStart=1000000,wall=realStart+skew,clock=advanceServerClock(null,realStart,500);
+ assert.notEqual(wall,realStart);assert.equal(serverClockNow(clock,500),realStart);
+ assert.equal(serverClockNow(clock,45500),realStart+45000);
+ assert.equal(serverClockNow(advanceServerClock(clock,realStart+10000,45500),45500),realStart+45000);
+}
+assert.equal(serverClockNow(null,500),null);
 assert.equal(roundDeadlineMs({votePrivacy:1,seconds:45,roundStartedAt:{toMillis:()=>1000},deadline:999999}),46000);
 assert.equal(roundDeadlineMs({votePrivacy:1,seconds:45,deadline:999999}),null);
 assert.equal(roundDeadlineMs({deadline:1234}),1234);

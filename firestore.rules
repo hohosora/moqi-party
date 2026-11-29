@@ -352,6 +352,19 @@ service cloud.firestore {
           && pairedReceipt(code,voteId);
         allow update, delete: if false;
       }
+      // A bounded, private timestamp sample calibrates browser monotonic clocks.
+      match /clockSamples/{uid} {
+        function validSample() {
+          return signedIn() && request.auth.uid == uid && privateVoteRoom(code) && isMember(code)
+            && request.resource.data.keys().hasOnly(['sampledAt'])
+            && request.resource.data.sampledAt == request.time;
+        }
+        allow get: if signedIn() && request.auth.uid == uid && privateVoteRoom(code) && isMember(code);
+        allow list: if false;
+        allow create: if validSample();
+        allow update: if validSample() && request.time >= resource.data.sampledAt + duration.value(10,'s');
+        allow delete: if false;
+      }
       match /voteReceipts/{voteId} {
         // Atomic counterpart of the immutable ballot; no choice, guess or score fields.
         allow read: if signedIn() && privateVoteRoom(code) && isMember(code);

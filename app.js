@@ -155,7 +155,7 @@
   const EMOJIS = ['🦊','🐸','🐼','🐱','🐥','🦁','🐨','🐰','🐯','🦄','🐻','🐵','🐧','🦦','🐙','🦖'];
   const $app = document.getElementById('app');
   const state = {
-    mode:null, room:null, roomCode:'', player:null, players:[], votes:[], voteReceipts:[], namedVotes:null, nextAutoRevealAt:0, autoRevealAttempts:0, uid:null,
+    mode:null, room:null, roomCode:'', player:null, players:[], votes:[], voteReceipts:[], namedVotes:null, namedVisible:false, serverClock:null, clockProbeAt:-Infinity, clockProbeCount:0, clockProbePending:false, nextAutoRevealAt:0, autoRevealAttempts:0, uid:null,
     choice:null, guess:null, double:false, nickname:localStorage.getItem('mqs_name') || '',
     codeInput:new URLSearchParams(location.search).get('room')?.toUpperCase() || '',
     rounds:8, seconds:45, busy:false, error:'', toast:'', createProgress:null,
@@ -643,7 +643,7 @@
         <ul>
           <li><b>平手：</b>並列最多票都算 +100；並列最少票都算 +40。若全部有票選項票數一樣，只算最多票。</li>
           <li><b>零票不算冷門：</b>冷門必須至少 1 票，而且票數低於最多票。只猜得到零票選項不加分。</li>
-          <li><b>連勝：</b>連續猜中熱門或冷門都能累積；第 2 次 +20、第 3 次 +40、第 4 次起 +60。猜錯重算。</li>
+          <li><b>連勝：</b>連續猜中熱門或冷門都能累積；第 2 次 +20、第 3 次 +40、第 4 次起 +60。猜錯或本題未作答，都會中斷連勝。</li>
           <li><b>雙倍王牌：</b>每人每場 1 次，猜中熱門 200 分、猜中冷門 80 分；只加倍猜中分數，不加倍連勝。猜錯也會消耗。</li>
           <li><b>選自己／猜大家相同：</b>完全可以，無特殊加減分。</li>
         </ul>
@@ -743,7 +743,7 @@
   function renderLobby(){
     if(tutorialActive())return renderTutorialLobby();
     const n=state.players.length, host=isHost();
-    return surface(`${title(state.mode==='demo'?'歡迎來到示範局！':'人都到齊了嗎？',state.mode==='demo'?'12 位虛擬玩家已到場。先試試荒謬投票和排行榜，正式活動再開多人房間。':'分享房間網址，讓大家用手機填入暱稱一起加入。')}<div class="card section-gap">${state.mode==='demo'?`<div class="info-box">🎭 <strong>這是單人示範模式</strong>，不能邀請朋友加入；正式多人遊戲請回首頁，選擇主持或加入遊戲。</div>`:`<div class="lobby-code"><div><div class="eyebrow">房間代碼</div><div class="code-digits">${esc(state.roomCode)}</div></div><button class="btn dark small-btn" data-action="copy">🔗 複製邀請</button></div><p class="share-link space-top">${esc(inviteUrl())}</p>`}<div class="split space-top"><h2 class="mini-heading tight">👋 已到場 ${n} 人</h2><span class="chip ${n>=10?'mint':'yellow'}">建議 10–20 人</span></div><div class="avatars space-top">${playerPills()||'<p class="empty">正在等待大家加入…</p>'}</div>${host?`${themePicker(true)}${heroControls(true)}`:`<p class="room-theme-label">🎨 本房間風格：${esc(THEME_NAMES[normalizeTheme(state.room.theme)])}</p>`}<div class="divider"></div><div class="split"><span class="muted">${state.room.totalRounds} 題 × 每題 ${state.room.seconds} 秒</span><span class="chip">${state.mode==='demo'?'🎭 示範模式':'🌐 即時連線'}</span></div><div class="space-top">${host?`${state.room.quickMode?'<p class="quick-host-tip">🎤 主持小提醒：先把邀請連結傳給大家，確認人數到齊，再按開始。遊戲會自動計時，開獎後記得邀請自願分享。</p>':''}<button class="btn full" data-action="start" ${n<2?'disabled':''}>🔥 開始荒謬挑戰（${n} 人）</button><p class="fineprint">主持人也能參賽。開始後不接受新玩家加入；玩家中途離開會保留原有分數。</p>`:`<div class="info-box">⏳ 房主正在準備中！先看看今天會與誰展開默契大戰。</div>`}</div></div><div class="space-top"><button class="btn tertiary full" data-action="leave">← 回首頁</button></div>`, `<span class="status-tag">${esc(state.roomCode)}</span>`);
+    return surface(`${title(state.mode==='demo'?'歡迎來到示範局！':'人都到齊了嗎？',state.mode==='demo'?'12 位虛擬玩家已到場。先試試荒謬投票和排行榜，正式活動再開多人房間。':'分享房間網址，讓大家用手機填入暱稱一起加入。')}<div class="card section-gap">${state.mode==='demo'?`<div class="info-box">🎭 <strong>這是單人示範模式</strong>，不能邀請朋友加入；正式多人遊戲請回首頁，選擇主持或加入遊戲。</div>`:`<div class="lobby-code"><div><div class="eyebrow">房間代碼</div><div class="code-digits">${esc(state.roomCode)}</div></div><button class="btn dark small-btn" data-action="copy">🔗 複製邀請</button></div><p class="share-link space-top">${esc(inviteUrl())}</p>`}<div class="split space-top"><h2 class="mini-heading tight">👋 已到場 ${n} 人</h2><span class="chip ${n>=10?'mint':'yellow'}">建議 10–20 人</span></div><div class="avatars space-top">${playerPills()||'<p class="empty">正在等待大家加入…</p>'}</div>${host?`${themePicker(true)}${heroControls(true)}`:`<p class="room-theme-label">🎨 本房間風格：${esc(THEME_NAMES[normalizeTheme(state.room.theme)])}</p>`}<div class="divider"></div><div class="split"><span class="muted">${state.room.totalRounds} 題 × 每題 ${state.room.seconds} 秒</span><span class="chip">${state.mode==='demo'?'🎭 示範模式':'🌐 即時連線'}</span></div><div class="space-top">${host?`${state.room.quickMode?'<p class="quick-host-tip">🎤 主持小提醒：先把邀請連結傳給大家，確認人數到齊，再按開始。遊戲會自動計時，開獎後記得邀請自願分享。</p>':''}<button class="btn full" data-action="start" ${n<2?'disabled':''}>🔥 開始荒謬挑戰（${n} 人）</button><p class="fineprint">主持人也能參賽。請所有玩家從邀請連結重新開啟最新版。開始後不接受新玩家加入；玩家中途離開會保留原有分數。</p>`:`<div class="info-box">⏳ 房主正在準備中！先看看今天會與誰展開默契大戰。</div>`}</div></div><div class="space-top"><button class="btn tertiary full" data-action="leave">← 回首頁</button></div>`, `<span class="status-tag">${esc(state.roomCode)}</span>`);
   }
   function choiceButtons(field,selected,q){return `<div class="option-grid">${q.a.map((a,i)=>`<button type="button" class="option ${selected===i?(field==='choice'?'selected':'guess-selected'):''}" data-${field}="${i}" aria-pressed="${selected===i}"><span class="option-letter">${'ABCD'[i]}</span><span>${esc(a)}</span></button>`).join('')}</div>`;}
   function roundHeader(){return `<div class="round-header"><span class="chip yellow">第 ${state.room.roundIndex+1}／${state.room.totalRounds} 題</span><span class="rank-pill">🏅 第 ${myRank()||'–'} 名 · ${myScore()} 分</span></div><div class="progress" aria-label="題目進度"><div style="width:${Math.round(100*(state.room.roundIndex+1)/state.room.totalRounds)}%"></div></div>`;}
@@ -760,13 +760,47 @@
     if(room.votePrivacy===1){patch.roundStartedAt=L.serverTimestamp();patch.settlingReason=null;}
     return patch;
   }
+  function serverClockNow(anchor,mono){
+    return anchor&&Number.isFinite(anchor.serverMs)&&Number.isFinite(anchor.mono)
+      ?anchor.serverMs+Math.max(0,mono-anchor.mono):null;
+  }
+  function advanceServerClock(anchor,serverMs,mono){
+    const previous=serverClockNow(anchor,mono);
+    if(!Number.isFinite(serverMs))return anchor;
+    // A confirmed server timestamp is a conservative lower bound at receipt.
+    return {serverMs:previous===null?serverMs:Math.max(previous,serverMs),mono};
+  }
   // PRIVATE_ROUND_HELPERS_END
+  function observeRoundClock(){
+    if(state.room?.votePrivacy!==1)return;
+    const start=state.room.roundStartedAt?.toMillis?.();
+    state.serverClock=advanceServerClock(state.serverClock,start,performance.now());
+  }
+  async function sampleServerClock(){
+    if(state.mode!=='online'||state.room?.votePrivacy!==1||state.room.phase!=='voting'||state.clockProbePending||state.clockProbeCount>=4||navigator.onLine===false||document.visibilityState==='hidden'||performance.now()-state.clockProbeAt<15000)return;
+    const code=state.roomCode,uid=state.uid,generation=state.sessionGeneration,L=state.firebase.dbLib;
+    const ref=L.doc(state.firebase.db,'rooms',code,'clockSamples',uid);
+    state.clockProbeAt=performance.now();state.clockProbeCount++;state.clockProbePending=true;
+    try{
+      await L.setDoc(ref,{sampledAt:L.serverTimestamp()});
+      const snap=await L.getDocFromServer(ref);
+      if(state.sessionGeneration!==generation||state.roomCode!==code||state.uid!==uid||state.room?.votePrivacy!==1)return;
+      const serverMs=snap.data()?.sampledAt?.toMillis?.();
+      state.serverClock=advanceServerClock(state.serverClock,serverMs,performance.now());
+    }catch(err){
+      // No insecure fallback to a client wall clock; use the conservative round anchor.
+      console.warn('遊戲時鐘校正暫不可用：',err?.code||'unknown');
+    }finally{if(state.sessionGeneration===generation)state.clockProbePending=false;}
+  }
+  function roundNowMs(){
+    return state.room?.votePrivacy===1?serverClockNow(state.serverClock,performance.now()):Date.now();
+  }
   function remainingRoundSeconds(){
-    const deadline=roundDeadlineMs(state.room);
-    return deadline===null?0:Math.max(0,Math.ceil((deadline-Date.now())/1000));
+    const deadline=roundDeadlineMs(state.room),now=roundNowMs();
+    return deadline===null||now===null?0:Math.max(0,Math.ceil((deadline-now)/1000));
   }
   function canManualReveal(count=displayVoteCount()){
-    return count>0||(roundDeadlineMs(state.room)!==null&&remainingRoundSeconds()===0);
+    return count>0||(roundDeadlineMs(state.room)!==null&&roundNowMs()!==null&&remainingRoundSeconds()===0);
   }
   function renderVote(){
     const q=question(), v=myVote(), n=state.players.length, count=displayVoteCount(), remaining=tutorialActive()?tutorialRemaining():remainingRoundSeconds();
@@ -831,7 +865,7 @@
   function renderNamedVotes(){
     if(state.mode!=='online'||!isHost()||state.room?.votePrivacy!==1||state.room.phase!=='reveal')return '';
     const q=question(), records=state.namedVotes;
-    if(records===null)return '<section class="card section-gap named-vote-panel"><h2 class="mini-heading">主持人專用 · 不記名結果</h2><p class="fineprint">僅在開獎計分後查看記名答案，邀請玩家自願分享。</p><button class="btn secondary full" data-action="named-votes">切換為記名結果</button></section>';
+    if(!state.namedVisible||records===null)return '<section class="card section-gap named-vote-panel"><h2 class="mini-heading">主持人專用 · 不記名結果</h2><p class="fineprint">僅在開獎計分後查看記名答案，邀請玩家自願分享。</p><button class="btn secondary full" data-action="named-votes">切換為記名結果</button></section>';
     const rows=state.players.map(p=>{
       const vote=records.find(v=>v.uid===p.uid);
       const details=vote?'<div class="named-vote-answer"><b>選自己</b><span>'+esc(q.a[vote.choice])+'</span></div><div class="named-vote-answer"><b>猜大家</b><span>'+esc(q.a[vote.guess])+'</span></div>':'<span class="named-vote-answer">未作答</span>';
@@ -841,10 +875,11 @@
   }
   async function showNamedVotes(){
     if(state.mode!=='online'||!isHost()||state.room?.votePrivacy!==1||state.room.phase!=='reveal')return;
+    if(state.namedVotes!==null){state.namedVisible=true;return;}
     const code=state.roomCode,round=state.room.roundIndex,generation=state.sessionGeneration,L=state.firebase.dbLib;
     const snap=await L.getDocsFromServer(L.query(votesCollection(code),L.where('roundIndex','==',round)));
     if(state.mode==='online'&&isHost()&&state.roomCode===code&&state.room?.roundIndex===round&&state.room.phase==='reveal'&&state.sessionGeneration===generation){
-      state.namedVotes=snap.docs.map(d=>d.data());
+      state.namedVotes=snap.docs.map(d=>d.data());state.namedVisible=true;
     }
   }
   function renderReveal(){
@@ -912,6 +947,8 @@
     const cold=minPositive>0&&minPositive<max
       ?counts.map((x,i)=>x===minPositive?i:null).filter(i=>i!==null):[];
     const scores={...room.scores},streaks={...room.streaks},usedDoubles={...room.usedDoubles},gains={};
+    const submitted=new Set(vots.map(v=>v.uid));
+    for(const p of players)if(!submitted.has(p.uid))streaks[p.uid]=0;
     for(const v of vots){
       const hitHot=top.includes(v.guess),hitCold=!hitHot&&cold.includes(v.guess);
       const correct=hitHot||hitCold;
@@ -941,7 +978,7 @@
     guess:{n:3,title:'猜大家的答案',body:'猜哪個選項會最多票或非零最少票。最多票 +100 分，非零最少票 +40 分；可以跟自己的答案不同。',target:'.vote-step-guess .option-grid'},
     double:{n:4,title:'雙倍王牌（選用）',body:'每場只能用一次。猜中熱門或冷門時加倍，猜錯也會消耗；不加倍連勝分。你可以勾選，也可以保留。',target:'.powerup'},
     submit:{n:5,title:'確認送出才算完成',body:'選好兩個答案後，按確認送出。畫面顯示答案已成功送達，才代表完成本題。',target:'.sticky-submit'},
-    wait:{n:6,title:'等其他玩家作答',body:'已送出你的答案。繼續後虛擬玩家會陸續完成，系統會在全員作答或倒數結束時開獎。',target:'.poll-status'},
+    wait:{n:6,title:'等其他玩家作答',body:'已送出你的答案。繼續後虛擬玩家會陸續完成，練習由系統在全員作答或倒數結束時開獎；正式場由主持人提前開獎，或等待倒數結束。',target:'.poll-status'},
     result:{n:7,title:'看開獎與得分',body:'票數圖顯示全場選擇；皇冠是熱門，冰塊是非零冷門。下方顯示你的得分明細及名次，連勝會另外加分。讀完再繼續。',target:'.score-highlight'},
     final:{n:8,title:'教學完成：看最終排名',body:'排行榜顯示整場總分。正式多人遊戲由主持人推進題目，你只需作答、等待、看結果及與朋友分享。',target:'.rank-list'}
   };
@@ -1041,7 +1078,7 @@
     state.votes=[];state.choice=null;state.guess=null;state.double=false;state.voteStep='choice';state.voteSubmitState='idle';history.replaceState(null,'',location.pathname);render();
   }
   function validateName(){const s=state.nickname.trim().slice(0,14);if(!s){state.error='先填入暱稱，這樣排行榜才知道誰是誰。';render();return null;}state.nickname=s;localStorage.setItem('mqs_name',s);state.error='';return s;}
-  function clearListeners(){state.sessionGeneration++;state.voteReceipts=[];state.namedVotes=null;state.nextAutoRevealAt=0;state.autoRevealAttempts=0;state.autoRevealing=false;disposePendingVote();state.recovery?.dispose();state.recovery=null;state.hostVoteSync=null;for(const f of state.unsubs){try{f();}catch{}}state.unsubs=[];if(state.voteUnsub){state.voteUnsub();state.voteUnsub=null;}state.watchedRound=null;}
+  function clearListeners(){state.sessionGeneration++;state.voteReceipts=[];state.namedVotes=null;state.namedVisible=false;state.serverClock=null;state.clockProbeAt=-Infinity;state.clockProbeCount=0;state.clockProbePending=false;state.nextAutoRevealAt=0;state.autoRevealAttempts=0;state.autoRevealing=false;disposePendingVote();state.recovery?.dispose();state.recovery=null;state.hostVoteSync=null;for(const f of state.unsubs){try{f();}catch{}}state.unsubs=[];if(state.voteUnsub){state.voteUnsub();state.voteUnsub=null;}state.watchedRound=null;}
   function goHomeFromBrand(){
     // 標誌只負責導覽，絕不直接刪除 Firebase 房間、重置其他玩家或清空既有分數。
     if(state.room && state.mode){
@@ -1363,8 +1400,9 @@
       roomFirst('ok');
       if(!snap.exists()){leave();state.error='房間已不存在。';render();return;}
       const prevRound=state.room?.roundIndex, prevPhase=state.room?.phase;
-      state.room=snap.data();
-      if(state.room.roundIndex!==prevRound){disposePendingVote();state.choice=null;state.guess=null;state.double=false;state.voteStep='choice';state.votes=[];state.voteReceipts=[];state.namedVotes=null;state.nextAutoRevealAt=0;state.autoRevealAttempts=0;state.autoRevealing=false;state.voteSubmitState='idle';state.voteSyncFromCache=false;}
+      state.room=snap.data();observeRoundClock();
+      if(state.room.votePrivacy===1&&state.room.phase==='voting'&&state.clockProbeCount===0)void sampleServerClock();
+      if(state.room.roundIndex!==prevRound){disposePendingVote();state.choice=null;state.guess=null;state.double=false;state.voteStep='choice';state.votes=[];state.voteReceipts=[];state.namedVotes=null;state.namedVisible=false;state.nextAutoRevealAt=0;state.autoRevealAttempts=0;state.autoRevealing=false;state.voteSubmitState='idle';state.voteSyncFromCache=false;}
       if(state.room.roundIndex>=0&&state.watchedRound!==state.room.roundIndex)subscribeVotes(code,state.room.roundIndex);
       if(state.room.phase==='voting'&&prevPhase==='voting'&&prevRound===state.room.roundIndex&&document.getElementById('vote-count'))updateVoteStatusUI();
       else render();
@@ -1568,6 +1606,7 @@
             if(!current()||!room||room.hostUid!==hostUid||room.roundIndex!==round||room.votePrivacy!==1||room.phase!=='settling')return;
             tx.update(ref,evaluateRound(room,players,votes));
           });
+          if(current())state.namedVotes=votes;
           return;
         }
       }
@@ -1598,11 +1637,11 @@
     if(state.room?.phase!=='voting')return;
     // Host-only count aggregation is throttled independently from the timer.
     if(onlineReady(true))void refreshHostVoteCount();
-    const deadline=roundDeadlineMs(state.room),remaining=remainingRoundSeconds();
+    const deadline=roundDeadlineMs(state.room),now=roundNowMs(),remaining=remainingRoundSeconds();
     const t=document.getElementById('timer');if(t){const digits=t.querySelector('.timer-digits');if(digits)digits.textContent=`⏱ ${remaining} 秒`;else t.textContent=`⏱ ${remaining} 秒`;t.classList.toggle('urgent',remaining<=10);t.setAttribute('aria-label',`倒數計時，剩餘 ${remaining} 秒`);decorateVisibleEmoji(digits||t);}
     const reveal=document.querySelector('[data-action="reveal"]');
     if(reveal)reveal.disabled=!canManualReveal();
-    if(deadline!==null&&remaining===0&&Date.now()>=deadline+3500)maybeAutoReveal();
+    if(deadline!==null&&now!==null&&remaining===0&&now>=deadline+3500)maybeAutoReveal();
   }
   async function copyInvite(){
     const link=inviteUrl();
@@ -1715,7 +1754,7 @@
       if(action==='submit')await submitVote();
       if(action==='reveal')await revealRound();
       if(action==='named-votes')await showNamedVotes();
-      if(action==='anonymous-votes')state.namedVotes=null;
+      if(action==='anonymous-votes')state.namedVisible=false;
       if(action==='copy')await copyInvite();
       if(action==='save-custom')saveCustom();
       if(action==='copy-prompt')await copyGeminiPrompt();
@@ -1725,9 +1764,9 @@
     }catch(err){if(state.page==='manager'){state.managerError=err.message||friendlyError(err);state.managerNotice='';}else state.error=friendlyError(err);}
     finally{state.createProgress=null;state.busy=false;render();}
   });
-  window.addEventListener('online',resumeOnline);
+  window.addEventListener('online',()=>{resumeOnline();void sampleServerClock();});
   window.addEventListener('offline',()=>{state.recovery?.offline();updateConnectionStatus();});
-  document.addEventListener('visibilitychange',resumeOnline);
+  document.addEventListener('visibilitychange',()=>{resumeOnline();if(document.visibilityState==='visible')void sampleServerClock();});
   window.addEventListener('unhandledrejection',e=>{console.error('Unhandled game error:',e.reason);});
   window.setInterval(currentTimeTick,1000);
   window.__GAME_TEST__={QUESTIONS,evaluateRound,sampleQuestions,questionClean,parseAiQuestions,buildRoomQuestions,makeQuickQuestions,quickQuestionMeta,QUICK_SCENES,QUICK_CATEGORIES,safeHero,compressHero,getBank:()=>bank,getRoom:()=>state.room,getHero:()=>state.heroImage};
