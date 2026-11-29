@@ -61,7 +61,7 @@ test('production wiring uses same vote ID, never awaits ACK in submitVote and ga
  assert.ok(start>=0&&end>start);const submit=src.slice(start,end);
  assert.match(submit,/uid\+'_' \+round|uid\+'_'\+round/);
  assert.doesNotMatch(submit,/await L\.setDoc/);assert.match(submit,/delivery\.start\(\)/);assert.match(submit,/writeBatch/);assert.match(submit,/voteReceipts/);assert.match(submit,/batch\.commit\(\)/);
- assert.match(src,/visibilitychange',resumeOnline/);assert.match(src,/disposePendingVote\(\);state\.choice=null/);
+ assert.match(src,/visibilitychange',\(\)=>\{resumeOnline\(\)/);assert.match(src,/disposePendingVote\(\);state\.choice=null/);
  assert.match(src,/if\(!onlineReady\(true\)\)throw new Error/);
 });
 

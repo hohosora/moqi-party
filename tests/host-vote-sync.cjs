@@ -37,7 +37,7 @@ test('count bounded and per-round attempts limited',async()=>{
   await x.refreshHostVoteCount();assert.equal(x.calls(),24);assert.equal(x.displayVoteCount(),0);
 });
 test('settlement continues to use server vote documents, not aggregate count',()=>{
-  const start=src.indexOf('async function revealRound('),end=src.indexOf('function maybeAutoReveal()',start);
+  const start=src.indexOf('// PRIVATE_SETTLEMENT_HELPERS_START'),end=src.indexOf('function maybeAutoReveal()',start);
   assert.ok(start>=0&&end>start);const reveal=src.slice(start,end);
   assert.match(reveal,/getDocsFromServer/);assert.match(reveal,/evaluateRound\(state.room,state.players,votes\)/);assert.match(reveal,/evaluateRound\(room,players,votes\)/);assert.match(reveal,/runTransaction/);assert.doesNotMatch(reveal,/displayVoteCount|getCountFromServer/);
 });

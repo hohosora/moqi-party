@@ -242,6 +242,20 @@ async function main(){
     await allow(setDoc(doc(guest,'rooms',code,'votes','guestB_1'),{...vote,uid:'guestB',roundIndex:1}),'V3 existing voting survives creation disable');
     await deny(getDocs(collection(outsider,'rooms',code,'votes')),'V3 outsider still denied after rollback');
     await allow(setDoc(doc(host,'rooms','UVWXYZ'),room()),'Legacy creation survives V3 disable');
+    await allow(p3JoinRoom(L,guest,privateCode,{...self,uid:'guestB'}),'Private member rejoin with rollout disabled');
+    await deny(getDoc(doc(guest,privatePath+'/privateBallots/hostA_0')),'Compatible rollback preserves private isolation');
+    await allow(getDocs(query(collection(host,privatePath+'/privateBallots'),where('roundIndex','==',1))),'Compatible rollback preserves host settlement');
+    // Emergency old Rules deny the new namespace outright. This is a privacy-only test,
+    // NOT a supported operational rollback: retain compatible Rules for active rooms.
+    const rollback=await initializeTestEnvironment({projectId:'demo-moqi-party-p1',firestore:{host:'127.0.0.1',port:8081,rules:fs.readFileSync('tests/fixtures/pre-private-firestore.rules','utf8')}});
+    try{
+      for(const uid of ['hostA','guestB','privateOutsider']){
+        const oldDb=rollback.authenticatedContext(uid).firestore();
+        await deny(getDoc(doc(oldDb,privatePath+'/privateBallots/hostA_0')),'Old Rules deny private ballot '+uid);
+        await deny(getDocs(collection(oldDb,privatePath+'/privateBallots')),'Old Rules deny private list '+uid);
+        await deny(getDocs(collection(oldDb,privatePath+'/voteReceipts')),'Old Rules deny private receipts '+uid);
+      }
+    }finally{await rollback.cleanup();}
     console.log('PASS: '+checks+' Firestore security emulator assertions');
   } finally{
     await env.cleanup();

@@ -9,6 +9,8 @@ const helpers=src.split('// P3_ADMISSION_HELPERS_START')[1].split('// P3_ADMISSI
 const {p3Refs,p3CreateRoom,p3JoinRoom,p3StartRoom}=new Function(helpers+';return {p3Refs,p3CreateRoom,p3JoinRoom,p3StartRoom};')();
 const score=src.slice(src.indexOf('  function evaluateRound('),src.indexOf('  function simulateBots('));
 const evaluateRound=new Function(score+';return evaluateRound;')();
+const settlementSrc=src.split('// PRIVATE_SETTLEMENT_HELPERS_START')[1].split('// PRIVATE_SETTLEMENT_HELPERS_END')[0];
+const {closePrivateRound,commitPrivateResult}=new Function('evaluateRound',settlementSrc+';return {closePrivateRound,commitPrivateResult};')(evaluateRound);
 const privateHelpers=src.split('// PRIVATE_ROUND_HELPERS_START')[1].split('// PRIVATE_ROUND_HELPERS_END')[0];
 const {roundDeadlineMs,roundTimePatch,serverClockNow,advanceServerClock}=new Function(privateHelpers+';return {roundDeadlineMs,roundTimePatch,serverClockNow,advanceServerClock};')();
 for(const skew of [-60000,60000]){
@@ -103,12 +105,20 @@ async function main(){
    const data={votePrivacy:1,hostUid:ids[0],phase:'lobby',roundIndex:-1,totalRounds:6,seconds:[30,45,60][k%3],questions:Array.from({length:6},(_,i)=>({q:'測試題 '+i,a:['A','B','C','D'],talk:'分享'})),scores:{},streaks:{},usedDoubles:{},lastResult:null,deadline:null,createdAt:Date.now(),theme:['party','panel','minimal'][k%3]};
    await p3CreateRoom(L,host,code,data,player(ids[0]));
    // Deterministic small waves limit contention while exercising concurrent joins.
-   for(let i=1;i<n;i+=3)await Promise.all(dbs.slice(i,i+3).map((db,j)=>p3JoinRoom(L,db,code,player(ids[i+j]))));
-   assert.equal((await L.getDocFromServer(hr.gate)).data().count,n);
+   const limit=n===20?19:n;
+   for(let i=1;i<limit;i+=3)await Promise.all(dbs.slice(i,Math.min(i+3,limit)).map((db,j)=>p3JoinRoom(L,db,code,player(ids[i+j]))));
    if(n===20){
-    const extra=env.authenticatedContext('matrix-overflow').firestore();
-    await assert.rejects(p3JoinRoom(L,extra,code,player('matrix-overflow')),/20 人/);
+    assert.equal((await L.getDocFromServer(hr.gate)).data().count,19);
+    const rival='matrix-last-rival',extra=env.authenticatedContext(rival).firestore();
+    const race=await Promise.allSettled([p3JoinRoom(L,dbs[19],code,player(ids[19])),p3JoinRoom(L,extra,code,player(rival))]);
+    assert.equal(race.filter(x=>x.status==='fulfilled').length,1);
+    assert.match(String(race.find(x=>x.status==='rejected').reason?.message),/20 人/);
+    if(race[1].status==='fulfilled'){ids[19]=rival;dbs[19]=extra;}
+    assert.equal((await L.getDocsFromServer(L.collection(host,'rooms',code,'players'))).size,20);
+    console.log('PASS private last-seat race: exactly one winner; game can start');
    }
+   assert.equal((await L.getDocFromServer(hr.gate)).data().count,n);
+   const alternate=n===20?env.authenticatedContext(ids[0]).firestore():null;
    const initialScores=Object.fromEntries(ids.map(uid=>[uid,0]));
    await p3StartRoom(L,host,code,ids[0],{phase:'voting',roundIndex:0,...roundTimePatch(L,data),scores:initialScores,streaks:{},usedDoubles:{},lastResult:null});
    let prior={scores:initialScores,streaks:{},usedDoubles:{}};
@@ -128,7 +138,10 @@ async function main(){
     await observed;times.push(Math.round(performance.now()-t));
     assert.equal((await L.getDocsFromServer(receiptQuery)).size,n);
     await assertFails(L.getDocsFromServer(q));
-    await L.updateDoc(hr.room,{phase:'settling',settlingReason:'manual'});
+    if(alternate&&round===1){
+     const closes=await Promise.all([closePrivateRound(L,host,hr.room,round,ids[0],'manual'),closePrivateRound(L,alternate,L.doc(alternate,'rooms',code),round,ids[0],'manual')]);
+     assert.deepEqual(closes,[true,true]);
+    }else assert.equal(await closePrivateRound(L,host,hr.room,round,ids[0],'manual'),true);
     const snap=await L.getDocsFromServer(q);
     assert.equal(snap.size,n);assert.equal(new Set(snap.docs.map(x=>x.data().uid)).size,n);
     await assertFails(L.setDoc(L.doc(dbs[1],'rooms',code,'privateBallots',ids[1]+'_'+round),{...votes[1],choice:(votes[1].choice+1)%4}));
@@ -142,7 +155,12 @@ async function main(){
     const result=evaluateRound(prior,ids.map(uid=>({uid})),snap.docs.map(x=>x.data()));
     assert.equal(result.lastResult.totalVotes,n);
     assert.deepEqual(result.lastResult.counts,votes.reduce((a,v)=>(a[v.choice]++,a),[0,0,0,0]));
-    await L.updateDoc(hr.room,result);
+    if(alternate&&round===1){
+     const roster=ids.map(uid=>({uid})),ballots=snap.docs.map(x=>x.data());
+     const settlements=await Promise.all([commitPrivateResult(L,host,hr.room,round,ids[0],roster,ballots),commitPrivateResult(L,alternate,L.doc(alternate,'rooms',code),round,ids[0],roster,ballots)]);
+     assert.equal(settlements.filter(Boolean).length,1);
+     console.log('PASS two host sessions: one settlement, no double scoring');
+    }else assert.equal(await commitPrivateResult(L,host,hr.room,round,ids[0],ids.map(uid=>({uid})),snap.docs.map(x=>x.data())),true);
     const remote=await Promise.all(dbs.map((db,i)=>L.getDocFromServer(p3Refs(L,db,code,ids[i]).room)));
     for(const s of remote){assert.equal(s.data().phase,'reveal');assert.deepEqual(s.data().scores,result.scores);}
     prior=result;voteTotal+=n;roundTotal++;
@@ -157,7 +175,7 @@ async function main(){
  // cleanup does not have to terminate both batches of transports at once.
  const legacy=await initializeTestEnvironment(config);
  try{await legacyRecovery(legacy);}finally{await cleanup(legacy,'legacy recovery');}
- console.log('PASS: '+roundTotal+' complete emulator rounds; '+voteTotal+' votes; 21st player denied; private 20/20 recovery; both environments cleaned; no production requests');
+ console.log('PASS: '+roundTotal+' complete private V3 emulator rounds; '+voteTotal+' votes; 21st player denied; private 20/20 recovery; both environments cleaned; no production requests');
 }
 // Once every assertion AND awaited cleanup succeeds, terminate this isolated
 // test child; gRPC SDK handles must not keep firebase emulators:exec alive.

@@ -1571,6 +1571,26 @@
       // Return immediately: the global UI busy lock is not held by network ACK.
     }
   }
+  // PRIVATE_SETTLEMENT_HELPERS_START
+  async function closePrivateRound(L,db,ref,round,hostUid,reason,current=()=>true){
+    return L.runTransaction(db,async tx=>{
+      const latest=await tx.get(ref),room=latest.data();
+      if(!current()||!room||room.hostUid!==hostUid||room.roundIndex!==round||room.votePrivacy!==1)return false;
+      if(room.phase==='settling')return true;
+      if(room.phase!=='voting')return false;
+      tx.update(ref,{phase:'settling',settlingReason:reason});
+      return true;
+    });
+  }
+  async function commitPrivateResult(L,db,ref,round,hostUid,players,votes,current=()=>true){
+    return L.runTransaction(db,async tx=>{
+      const latest=await tx.get(ref),room=latest.data();
+      if(!current()||!room||room.hostUid!==hostUid||room.roundIndex!==round||room.votePrivacy!==1||room.phase!=='settling')return false;
+      tx.update(ref,evaluateRound(room,players,votes));
+      return true;
+    });
+  }
+  // PRIVATE_SETTLEMENT_HELPERS_END
   async function revealRound(reason='manual'){
     if(state.autoRevealing||!isHost()||!['voting','settling'].includes(state.room.phase))return;
     if(!onlineReady(false))throw new Error('尚未同步房間與玩家名單，請稍候再開獎。');
@@ -1586,14 +1606,7 @@
         // Server checks the automatic cutoff. A manual reveal retains the existing host override.
         // Compare round and phase in a transaction: another host tab cannot close a later round.
         if(privateRoom){
-          const closed=await L.runTransaction(db,async tx=>{
-            const latest=await tx.get(ref),room=latest.data();
-            if(!current()||!room||room.hostUid!==hostUid||room.roundIndex!==round||room.votePrivacy!==1)return false;
-            if(room.phase==='settling')return true;
-            if(room.phase!=='voting')return false;
-            tx.update(ref,{phase:'settling',settlingReason:reason});
-            return true;
-          });
+          const closed=await closePrivateRound(L,db,ref,round,hostUid,reason,current);
           if(!closed||!current())return;
         }
         const snap=await L.getDocsFromServer(L.query(votesCollection(code),L.where('roundIndex','==',round)));
@@ -1601,11 +1614,7 @@
         votes=snap.docs.map(d=>d.data());
         if(privateRoom){
           const players=state.players.slice();
-          await L.runTransaction(db,async tx=>{
-            const latest=await tx.get(ref),room=latest.data();
-            if(!current()||!room||room.hostUid!==hostUid||room.roundIndex!==round||room.votePrivacy!==1||room.phase!=='settling')return;
-            tx.update(ref,evaluateRound(room,players,votes));
-          });
+          await commitPrivateResult(L,db,ref,round,hostUid,players,votes,current);
           if(current())state.namedVotes=votes;
           return;
         }
