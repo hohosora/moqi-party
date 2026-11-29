@@ -138,9 +138,27 @@ async function main(){
     await observed;times.push(Math.round(performance.now()-t));
     assert.equal((await L.getDocsFromServer(receiptQuery)).size,n);
     await assertFails(L.getDocsFromServer(q));
-    if(alternate&&round===1){
-     const closes=await Promise.all([closePrivateRound(L,host,hr.room,round,ids[0],'manual'),closePrivateRound(L,alternate,L.doc(alternate,'rooms',code),round,ids[0],'manual')]);
+    if(alternate&&(round===1||round===3)){
+     let reason='manual';
+     if(round===3){
+      // Both authenticated host sessions see exhausted persisted clock budget.
+      // Age only this emulator fixture AFTER all normal ballots have arrived.
+      const marker=db=>L.doc(db,'rooms',code,'deadlineChecks',ids[0]+'_'+round);
+      await assertFails(L.getDocFromServer(marker(host)));
+      await assertFails(L.getDocFromServer(marker(alternate)));
+      await env.withSecurityRulesDisabled(async ctx=>{
+       const admin=ctx.firestore();
+       await L.setDoc(L.doc(admin,'rooms',code,'clockSamples',ids[0]),{sampledAt:L.Timestamp.fromMillis(Date.now()-15000),roundIndex:round,count:3});
+       await L.updateDoc(L.doc(admin,'rooms',code),{roundStartedAt:L.Timestamp.fromMillis(Date.now()-(data.seconds+10)*1000)});
+      });
+      const proofs=await Promise.all([L.getDocFromServer(marker(host)),L.getDocFromServer(marker(alternate))]);
+      for(const p of proofs){assert.equal(p.exists(),false);assert.equal(p.metadata.fromCache,false);assert.equal(p.metadata.hasPendingWrites,false);}
+      const clock=await L.getDocFromServer(L.doc(host,'rooms',code,'clockSamples',ids[0]));assert.equal(clock.data().count,3);
+      reason='timeout';
+     }
+     const closes=await Promise.all([closePrivateRound(L,host,hr.room,round,ids[0],reason),closePrivateRound(L,alternate,L.doc(alternate,'rooms',code),round,ids[0],reason)]);
      assert.deepEqual(closes,[true,true]);
+     if(round===3)assert.equal((await L.getDocFromServer(hr.room)).data().settlingReason,'timeout');
     }else assert.equal(await closePrivateRound(L,host,hr.room,round,ids[0],'manual'),true);
     const snap=await L.getDocsFromServer(q);
     assert.equal(snap.size,n);assert.equal(new Set(snap.docs.map(x=>x.data().uid)).size,n);
@@ -155,11 +173,11 @@ async function main(){
     const result=evaluateRound(prior,ids.map(uid=>({uid})),snap.docs.map(x=>x.data()));
     assert.equal(result.lastResult.totalVotes,n);
     assert.deepEqual(result.lastResult.counts,votes.reduce((a,v)=>(a[v.choice]++,a),[0,0,0,0]));
-    if(alternate&&round===1){
+    if(alternate&&(round===1||round===3)){
      const roster=ids.map(uid=>({uid})),ballots=snap.docs.map(x=>x.data());
      const settlements=await Promise.all([commitPrivateResult(L,host,hr.room,round,ids[0],roster,ballots),commitPrivateResult(L,alternate,L.doc(alternate,'rooms',code),round,ids[0],roster,ballots)]);
      assert.equal(settlements.filter(Boolean).length,1);
-     console.log('PASS two host sessions: one settlement, no double scoring');
+     console.log(round===3?'PASS two host deadline proofs: exhausted clock, one timeout settlement, no double scoring':'PASS two host sessions: one settlement, no double scoring');
     }else assert.equal(await commitPrivateResult(L,host,hr.room,round,ids[0],ids.map(uid=>({uid})),snap.docs.map(x=>x.data())),true);
     const remote=await Promise.all(dbs.map((db,i)=>L.getDocFromServer(p3Refs(L,db,code,ids[i]).room)));
     for(const s of remote){assert.equal(s.data().phase,'reveal');assert.deepEqual(s.data().scores,result.scores);}

@@ -97,3 +97,22 @@ test('exhausted clock budget uses bounded read-only deadline proof, not early re
  await f.checkExpiredDeadline();assert.equal(reads,3);
  state.deadlineVerified=false;state.deadlineProbeCount=6;mono=120000;await f.checkExpiredDeadline();assert.equal(reads,3);assert.equal(f.clockStatusText(),'時間暫不可用');
 });
+
+test('deadline proof rejects pending/existing markers and ignores a delayed prior-round response',async()=>{
+ const helpers=src.split('// PRIVATE_ROUND_HELPERS_START')[1].split('// PRIVATE_ROUND_HELPERS_END')[0];
+ const start=src.indexOf('  function invalidateRoundClock()'),end=src.indexOf('  function renderVote()',start);
+ assert.ok(start>=0&&end>start);
+ let mono=0,reads=0,answer,release;
+ const state={mode:'online',room:{votePrivacy:1,phase:'voting',roundIndex:0,seconds:45,roundStartedAt:{toMillis:()=>1000000}},roomCode:'ABC234',uid:'p1',sessionGeneration:1,serverClock:null,clockProbeCount:4,clockProbePending:false,deadlineVerified:false,deadlineProbeAt:-Infinity,deadlineProbeCount:0,deadlineProbePending:false};
+ const L={doc:(db,...p)=>p.join('/'),getDocFromServer:async()=>{reads++;return answer;}};
+ state.firebase={dbLib:L,db:{}};
+ const f=new Function('state','performance','Date','navigator','document','console','setTimeout','clearTimeout','isHost','onlineReady',helpers+src.slice(start,end)+';return {checkExpiredDeadline,roundNowMs};')(state,{now:()=>mono},{now:()=>9999999},{onLine:true},{visibilityState:'visible'},{warn:()=>{}},setTimeout,clearTimeout,()=>true,()=>true);
+ const snap=(exists,pending)=>({exists:()=>exists,metadata:{fromCache:false,hasPendingWrites:pending}});
+ answer=snap(false,true);await f.checkExpiredDeadline();assert.equal(state.deadlineVerified,false);
+ mono=15000;answer=snap(true,false);await f.checkExpiredDeadline();assert.equal(state.deadlineVerified,false);
+ mono=30000;answer=new Promise(resolve=>{release=resolve;});const late=f.checkExpiredDeadline();
+ assert.equal(state.deadlineProbePending,true);
+ state.room={...state.room,roundIndex:1,roundStartedAt:{toMillis:()=>1100000}};state.deadlineProbeAt=-Infinity;state.deadlineProbeCount=0;state.deadlineProbePending=false;
+ release(snap(false,false));await late;assert.equal(state.deadlineVerified,false);assert.equal(f.roundNowMs(),null);assert.equal(state.deadlineProbePending,false);
+ answer=snap(false,false);await f.checkExpiredDeadline();assert.equal(state.deadlineVerified,true);assert.equal(f.roundNowMs(),1149000);assert.equal(reads,4);
+});
