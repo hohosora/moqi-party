@@ -13,7 +13,7 @@ const modules={
  'firebase-app.js':"export function getApps(){return []} export function initializeApp(){return {}}",
  'firebase-app-check.js':"export class ReCaptchaEnterpriseProvider{} export function initializeAppCheck(){window.__hostMock.events.push('appcheck-init');return {}} export async function getToken(){const m=window.__hostMock;m.events.push('appcheck-start');await m.token.promise;m.events.push('appcheck-done');return {token:'test'}}",
  'firebase-auth.js':"const auth={currentUser:null};export function getAuth(){window.__hostMock.events.push('auth');return auth} export function onAuthStateChanged(a,cb){queueMicrotask(cb);return ()=>{}} export async function signInAnonymously(a){window.__hostMock.events.push('signin');a.currentUser={uid:'test-host'};return {user:a.currentUser}}",
- 'firebase-firestore.js':"export function getFirestore(){return {}} export function doc(db,...parts){return parts.join('/')} export function collection(db,...parts){return parts.join('/')} export async function getDocFromServer(ref){window.__hostMock.events.push('code-read');return {exists:()=>false}} export async function setDoc(ref,data){const m=window.__hostMock;const player=ref.includes('/players/');m.events.push(player?'host-write':'room-write');if(m.failRoom&&!player)throw Object.assign(Error('mock denial'),{code:'permission-denied'});await (player?m.host:m.room).promise;m.events.push(player?'host-ack':'room-ack')} export function onSnapshot(){return ()=>{}}"
+ 'firebase-firestore.js':"export function getFirestore(){return {}} export function doc(db,...parts){return parts.join('/')} export function collection(db,...parts){return parts.join('/')} export async function getDocFromServer(ref){window.__hostMock.events.push('code-read');return {exists:()=>false}} export function writeBatch(){const entries=[];return {set:(ref,data)=>entries.push({ref,data}),commit:async()=>{const m=window.__hostMock;m.entries=entries;m.events.push('batch-write');if(m.failRoom)throw Object.assign(Error('mock denial'),{code:'permission-denied'});await m.room.promise;await m.host.promise;m.events.push('batch-ack')}}} export function onSnapshot(){return ()=>{}}"
 };
 function luminance(rgb){const v=rgb.match(/\d+(?:\.\d+)?/g).slice(0,3).map(Number).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2];}
 function contrast(f,b){const x=luminance(f),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
@@ -45,14 +45,14 @@ async function main(){
    assert.match(await stage.innerText(),/安全驗證/);assert.equal(await code.count(),0);
    assert.equal(await page.locator('[data-action="host"]').isDisabled(),true);
    assert.equal(await page.locator('[name="nickname"]').isDisabled(),true);
-   await resolve('token');await waitEvent('room-write');
-   assert.match(await stage.innerText(),/房間建立/);assert.equal(await code.count(),0);
-   await resolve('room');await waitEvent('host-write');
-   assert.match(await stage.innerText(),/主持人加入/);assert.equal(await code.count(),0);
+   await resolve('token');await waitEvent('batch-write');
+   assert.match(await stage.innerText(),/房間與主持人/);assert.equal(await code.count(),0);
+   await resolve('room');assert.equal(await code.count(),0);
    await resolve('host');await code.waitFor();
    assert.match(await code.innerText(),/^[A-HJ-NP-Z2-9]{6}$/);
    assert.equal(await page.locator('.host-create-progress').count(),0);
-   assert.deepEqual(await events(),['appcheck-init','appcheck-start','appcheck-done','auth','signin','code-read','room-write','room-ack','host-write','host-ack']);
+   assert.deepEqual(await events(),['appcheck-init','appcheck-start','appcheck-done','auth','signin','code-read','code-read','batch-write','batch-ack']);
+   const entries=await page.evaluate(()=>window.__hostMock.entries);assert.equal(entries.length,3);assert.equal(entries[0].data.count,1);assert.equal(entries[1].data.protocol,3);assert.equal(entries[1].data.votePrivacy,1);assert.equal(entries[2].data.seat,'1');
    for(const sel of ['.code-digits','.lobby-code .eyebrow','.header-room-status .status-tag']){
     const style=await page.locator(sel).evaluate(el=>{const c=getComputedStyle(el),b=el.getBoundingClientRect();return {color:c.color,bg:c.backgroundColor,left:b.left,right:b.right,scroll:el.scrollWidth,client:el.clientWidth,viewport:window.innerWidth}});
     assert.ok(contrast(style.color,style.bg)>=7,'AAA contrast '+sel+' '+JSON.stringify(style));
@@ -60,7 +60,7 @@ async function main(){
     assert.ok(style.scroll<=style.client+1,'no clipped code '+sel);
    }
    assert.deepEqual(errors,[]);
-   console.log('PASS '+width+'px: warm preparation, two server acknowledgements, room-code AAA contrast; no Firebase network');passed++;
+   console.log('PASS '+width+'px: warm preparation, atomic room, seat and host acknowledgement, room-code AAA contrast; no Firebase network');passed++;
    await ctx.close();
   }
   // Failure is not success: a rejected write must not expose a room code.
@@ -72,7 +72,7 @@ async function main(){
   await page.locator('[data-action="host"]').click();await page.locator('.notice[role="alert"]').waitFor();
   assert.equal(await page.locator('.code-digits').count(),0);assert.equal(await page.locator('[data-action="host"]').isDisabled(),false);
   assert.equal(await page.locator('[name="nickname"]').isDisabled(),false);
-  assert.ok(!(await page.evaluate(()=>window.__hostMock.events)).includes('host-write'));
+  assert.ok(!(await page.evaluate(()=>window.__hostMock.events)).includes('batch-ack'));
   await page.evaluate(()=>{window.__hostMock.failRoom=false});await page.locator('[data-action="host"]').click();await page.locator('.code-digits').waitFor();
   assert.equal(await page.evaluate(()=>window.__hostMock.events.filter(x=>x==='signin').length),1);
   await ctx.close();passed++;console.log('PASS denied room write never displays code; explicit retry succeeds without another sign-in');

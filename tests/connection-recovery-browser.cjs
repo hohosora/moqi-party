@@ -21,15 +21,16 @@ const modules={
   'export function where(...p){return p}',
   'export function query(ref,w){return {ref,round:w[2]}}',
   'export async function getDoc(ref){return m.roomSnap(false)}',
+  'export async function getDocFromServer(ref){if(ref.startsWith("roomInvites/"))return {exists:()=>m.room.votePrivacy===1,data:()=>({count:20,phase:"voting"})};return m.roomSnap(false)}',
   'export async function getDocs(ref){return m.listSnap(m.players,false)}',
-  'export async function getDocsFromServer(ref){if(m.room.votePrivacy===1){m.rawReads++;if(m.room.hostUid!=="p1"||!["settling","reveal","finished"].includes(m.room.phase))throw Object.assign(Error("raw ballot denied"),{code:"permission-denied"});}return m.listSnap(m.votes.filter(v=>v.roundIndex===ref.round),false)}',
+  'export async function getDocsFromServer(ref){if(typeof ref==="string"&&ref.endsWith("/players"))return m.listSnap(m.players,false);if(m.room.votePrivacy===1){m.rawReads++;if(m.room.hostUid!=="p1"||!["settling","reveal","finished"].includes(m.room.phase))throw Object.assign(Error("raw ballot denied"),{code:"permission-denied"});}return m.listSnap(m.votes.filter(v=>v.roundIndex===ref.round),false)}',
   'export async function getCountFromServer(ref){if(m.room.votePrivacy===1&&!ref.ref.endsWith("/voteReceipts"))throw Error("raw aggregation denied");return {data:()=>({count:m.votes.filter(v=>v.roundIndex===ref.round).length})}}',
   'export async function updateDoc(ref,patch){m.updates.push({ref,patch});Object.assign(m.room,patch);m.send(m.live("room"))}',
   'export function setDoc(ref,payload){return new Promise((resolve,reject)=>m.writes.push({ref,payload,resolve,reject}))}',
   'export function serverTimestamp(){return Date.now()}',
-  'export async function runTransaction(db,fn){const updates=[];const result=await fn({get:async()=>m.roomSnap(false),update:(ref,patch)=>updates.push({ref,patch})});for(const {ref,patch} of updates)await updateDoc(ref,patch);return result}',
+  'export async function runTransaction(db,fn){const updates=[];const result=await fn({get:async ref=>ref.includes("/players/")?{exists:()=>true}:m.roomSnap(false),update:(ref,patch)=>updates.push({ref,patch})});for(const {ref,patch} of updates)await updateDoc(ref,patch);return result}',
   'export function writeBatch(){const entries=[];return {set:(ref,payload)=>entries.push({ref,payload}),commit:()=>new Promise((resolve,reject)=>m.writes.push({...entries[0],receipt:entries[1],resolve,reject}))}}',
-  'export function onSnapshot(ref,opts,next,fail){const k=typeof ref==="object"?(ref.ref.endsWith("/voteReceipts")?"receipts":"votes"):ref.endsWith("/players")?"players":ref.includes("/votes/")?"own-vote":"room";const a={k,ref,next,fail,off:false};m.subs.push(a);queueMicrotask(()=>{if(!a.off)m.send(a)});return ()=>{a.off=true}}'
+  'export function onSnapshot(ref,opts,next,fail){const k=typeof ref==="object"?(ref.ref.endsWith("/voteReceipts")?"receipts":"votes"):ref.endsWith("/players")?"players":(ref.includes("/votes/")||ref.includes("/privateBallots/"))?"own-vote":"room";const a={k,ref,next,fail,off:false};m.subs.push(a);queueMicrotask(()=>{if(!a.off)m.send(a)});return ()=>{a.off=true}}'
  ].join('\n')
 };
 async function main(){
@@ -44,7 +45,7 @@ async function main(){
     const players=Array.from({length:20},(_,i)=>({uid:'p'+i,name:'玩家'+i,emoji:'😎',joinedAt:i}));
     if(privateRoom)players[0].name='測試長暱稱ABCDEFGHI';
     const m=window.__recoveryMock={players,writes:[],updates:[],subs:[],rawReads:0,votes:(host||privateRoom)?[{uid:'p0',roundIndex:0,choice:0,guess:0,double:false,at:Date.now()}]:[],room:{hostUid:host?'p1':'p0',phase:'voting',roundIndex:0,totalRounds:6,seconds:45,questions:Array.from({length:6},(_,i)=>({q:'測試題 '+i,a:['A','B','C','D'],talk:'分享'})),scores:Object.fromEntries(players.map(p=>[p.uid,0])),streaks:{},usedDoubles:{},lastResult:null,deadline:Date.now()+60000,theme}};
-    if(privateRoom){m.room.votePrivacy=1;m.room.roundStartedAt=Date.now();m.room.settlingReason=null;m.room.questions[0].a[0]='長答案'.repeat(16)+'ABCDEFGHIJKLMNOPQRSTUVWXYZ';}
+    if(privateRoom){m.room.protocol=3;m.room.votePrivacy=1;m.room.roundStartedAt=Date.now();m.room.settlingReason=null;m.room.questions[0].a[0]='長答案'.repeat(16)+'ABCDEFGHIJKLMNOPQRSTUVWXYZ';}
     m.meta=cache=>({fromCache:cache,hasPendingWrites:false});
     m.roomSnap=(cache,missing=false)=>({metadata:m.meta(cache),exists:()=>!missing,data:()=>{const room=structuredClone(m.room);if(room.votePrivacy===1){const start=room.roundStartedAt;room.roundStartedAt={toMillis:()=>start};}return room;}});
     m.listSnap=(arr,cache)=>({size:arr.length,metadata:m.meta(cache),docs:arr.map(v=>({id:v.uid,data:()=>structuredClone(v),metadata:m.meta(cache)}))});
@@ -87,6 +88,7 @@ async function main(){
      assert.match(await page.locator('#vote-count').innerText(),/1\s*\/\s*20/);
      await page.locator('[data-choice="1"]').click();await page.locator('[data-guess="2"]').click();await page.locator('[data-action="submit"]').click();
      await page.waitForFunction(()=>window.__recoveryMock.writes.length===1);
+     assert.equal(await page.evaluate(()=>window.__recoveryMock.writes[0].ref),'rooms/ABC234/privateBallots/p1_0');
      const receipt=await page.evaluate(()=>window.__recoveryMock.writes[0].receipt);
      assert.deepEqual(receipt,{ref:'rooms/ABC234/voteReceipts/p1_0',payload:{uid:'p1',roundIndex:0}});
      await page.evaluate(()=>{const m=window.__recoveryMock;m.votes.push(m.writes[0].payload);m.send(m.live('own-vote'));m.send(m.live('receipts'));m.writes[0].reject({code:'unavailable'});});

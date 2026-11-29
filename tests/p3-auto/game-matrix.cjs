@@ -36,10 +36,12 @@ function waitFor(ref,accept,ms=15000){
 async function legacyRecovery(env){
  const n=20,code='ABCDE7',ids=Array.from({length:n},(_,i)=>'legacy-recovery-'+i),dbs=ids.map(uid=>env.authenticatedContext(uid).firestore()),host=dbs[0];
  const rr=L.doc(host,'rooms',code),data={votePrivacy:1,hostUid:ids[0],phase:'lobby',roundIndex:-1,totalRounds:6,seconds:60,questions:Array.from({length:6},(_,i)=>({q:'測試題 '+i,a:['A','B','C','D'],talk:'分享'})),scores:{},streaks:{},usedDoubles:{},lastResult:null,deadline:null,createdAt:Date.now(),theme:'party'};
- await L.setDoc(rr,data);
- await Promise.all(dbs.map((db,i)=>L.setDoc(L.doc(db,'rooms',code,'players',ids[i]),{uid:ids[i],name:'測試',emoji:'😎',joinedAt:Date.now()})));
+ await env.withSecurityRulesDisabled(ctx=>L.setDoc(L.doc(ctx.firestore(),'rolloutControls/p3Admission'),{createEnabled:true}));
+ const player=uid=>({uid,name:'測試',emoji:'😎',joinedAt:Date.now()});
+ await p3CreateRoom(L,host,code,data,player(ids[0]));
+ for(let i=1;i<n;i+=3)await Promise.all(dbs.slice(i,i+3).map((db,j)=>p3JoinRoom(L,db,code,player(ids[i+j]))));
  const initialScores=Object.fromEntries(ids.map(uid=>[uid,0]));
- await L.updateDoc(rr,{phase:'voting',roundIndex:0,...roundTimePatch(L,data),scores:initialScores,streaks:{},usedDoubles:{},lastResult:null});
+ await p3StartRoom(L,host,code,ids[0],{phase:'voting',roundIndex:0,...roundTimePatch(L,data),scores:initialScores,streaks:{},usedDoubles:{},lastResult:null});
  const q=L.query(L.collection(host,'rooms',code,'voteReceipts'),L.where('roundIndex','==',0)),offline=dbs.slice(1,6);
  const recoverySrc=src.split('// RECOVERY_HELPERS_START')[1].split('// RECOVERY_HELPERS_END')[0];
  const makeVoteDelivery=new Function(recoverySrc+';return makeVoteDelivery;')();
@@ -48,7 +50,7 @@ async function legacyRecovery(env){
  const deliveryReports=Array.from({length:n},()=>[]);
  const writes=[];let resumed=false;
  const deliveries=dbs.map((db,i)=>makeVoteDelivery({timeout:250,active:()=>true,report:s=>deliveryReports[i].push(s),write:()=>{
-  const batch=L.writeBatch(db);batch.set(L.doc(db,'rooms',code,'votes',ids[i]+'_0'),votes[i]);batch.set(L.doc(db,'rooms',code,'voteReceipts',ids[i]+'_0'),{uid:ids[i],roundIndex:0});
+  const batch=L.writeBatch(db);batch.set(L.doc(db,'rooms',code,'privateBallots',ids[i]+'_0'),votes[i]);batch.set(L.doc(db,'rooms',code,'voteReceipts',ids[i]+'_0'),{uid:ids[i],roundIndex:0});
   const p=batch.commit();p.catch(()=>{});writes.push(p);return p;
  }}));
  try{
@@ -64,12 +66,12 @@ async function legacyRecovery(env){
   const presence=await L.getDocsFromServer(q);
   assert.equal(presence.size,n);assert.equal(new Set(presence.docs.map(d=>d.data().uid)).size,n);
   for(const d of presence.docs)assert.deepEqual(Object.keys(d.data()).sort(),['roundIndex','uid']);
-  await assertFails(L.getDocsFromServer(L.query(L.collection(host,'rooms',code,'votes'),L.where('roundIndex','==',0))));
+  await assertFails(L.getDocsFromServer(L.query(L.collection(host,'rooms',code,'privateBallots'),L.where('roundIndex','==',0))));
   await L.updateDoc(rr,{phase:'settling',settlingReason:'manual'});
-  const snap=await L.getDocsFromServer(L.query(L.collection(host,'rooms',code,'votes'),L.where('roundIndex','==',0)));
+  const snap=await L.getDocsFromServer(L.query(L.collection(host,'rooms',code,'privateBallots'),L.where('roundIndex','==',0)));
   assert.equal(snap.size,n);
   for(let i=0;i<n;i++)assert.equal(deliveryReports[i].at(-1),'sent');
-  for(let i=1;i<6;i++)await assertFails(L.setDoc(L.doc(dbs[i],'rooms',code,'votes',ids[i]+'_0'),votes[i]));
+  for(let i=1;i<6;i++)await assertFails(L.setDoc(L.doc(dbs[i],'rooms',code,'privateBallots',ids[i]+'_0'),votes[i]));
   const result=evaluateRound({scores:initialScores,streaks:{},usedDoubles:{}},ids.map(uid=>({uid})),snap.docs.map(d=>d.data()));
   assert.equal(result.lastResult.totalVotes,n);
   await L.updateDoc(rr,result);
@@ -77,7 +79,7 @@ async function legacyRecovery(env){
   for(const s of all){assert.equal(s.data().phase,'reveal');assert.deepEqual(s.data().scores,result.scores);}
   await L.updateDoc(rr,{phase:'voting',roundIndex:1,...roundTimePatch(L,data),lastResult:null});
   for(let i=1;i<6;i++){const s=await L.getDocFromServer(L.doc(dbs[i],'rooms',code,'players',ids[i]));assert.equal(s.exists(),true);}
-  console.log(JSON.stringify({protocol:'private-vote-legacy-admission',players:n,offlinePlayers:5,votes:snap.size,reconnectAndAckLocalMs:elapsed,status:'PASS'}));
+  console.log(JSON.stringify({protocol:'private-vote-v3-admission',players:n,offlinePlayers:5,votes:snap.size,reconnectAndAckLocalMs:elapsed,status:'PASS'}));
  }finally{deliveries.forEach(d=>d.dispose());if(!resumed)await bounded('restore offline clients',()=>Promise.all(offline.map(db=>L.enableNetwork(db))));}
 }
 
@@ -91,7 +93,7 @@ async function main(){
   for(let k=0;k<counts.length;k++){
    const n=counts[k],code=codes[k],ids=Array.from({length:n},(_,i)=>'matrix-'+k+'-'+i), dbs=ids.map(uid=>env.authenticatedContext(uid).firestore()), host=dbs[0],hr=p3Refs(L,host,code,ids[0]);
    const player=uid=>({uid,name:'測試',emoji:'😎',joinedAt:Date.now()});
-   const data={hostUid:ids[0],phase:'lobby',roundIndex:-1,totalRounds:6,seconds:[30,45,60][k%3],questions:Array.from({length:6},(_,i)=>({q:'測試題 '+i,a:['A','B','C','D'],talk:'分享'})),scores:{},streaks:{},usedDoubles:{},lastResult:null,deadline:null,createdAt:Date.now(),theme:['party','panel','minimal'][k%3]};
+   const data={votePrivacy:1,hostUid:ids[0],phase:'lobby',roundIndex:-1,totalRounds:6,seconds:[30,45,60][k%3],questions:Array.from({length:6},(_,i)=>({q:'測試題 '+i,a:['A','B','C','D'],talk:'分享'})),scores:{},streaks:{},usedDoubles:{},lastResult:null,deadline:null,createdAt:Date.now(),theme:['party','panel','minimal'][k%3]};
    await p3CreateRoom(L,host,code,data,player(ids[0]));
    // Deterministic small waves limit contention while exercising concurrent joins.
    for(let i=1;i<n;i+=3)await Promise.all(dbs.slice(i,i+3).map((db,j)=>p3JoinRoom(L,db,code,player(ids[i+j]))));
@@ -101,29 +103,33 @@ async function main(){
     await assert.rejects(p3JoinRoom(L,extra,code,player('matrix-overflow')),/20 人/);
    }
    const initialScores=Object.fromEntries(ids.map(uid=>[uid,0]));
-   await p3StartRoom(L,host,code,ids[0],{phase:'voting',roundIndex:0,deadline:Date.now()+data.seconds*1000,scores:initialScores,streaks:{},usedDoubles:{},lastResult:null});
+   await p3StartRoom(L,host,code,ids[0],{phase:'voting',roundIndex:0,...roundTimePatch(L,data),scores:initialScores,streaks:{},usedDoubles:{},lastResult:null});
    let prior={scores:initialScores,streaks:{},usedDoubles:{}};
    const times=[];
    for(let round=0;round<6;round++){
-    const col=L.collection(host,'rooms',code,'votes'),q=L.query(col,L.where('roundIndex','==',round));
-    const observed=waitFor(q,s=>s.size===n&&!s.metadata.hasPendingWrites);
+    const col=L.collection(host,'rooms',code,'privateBallots'),q=L.query(col,L.where('roundIndex','==',round));
+    const receiptQuery=L.query(L.collection(host,'rooms',code,'voteReceipts'),L.where('roundIndex','==',round));
+    const observed=waitFor(receiptQuery,s=>s.size===n&&!s.metadata.hasPendingWrites);
     // Attach a rejection handler immediately; the awaited promise still propagates.
     observed.catch(()=>{});
     const t=performance.now();
     const votes=ids.map((uid,i)=>({uid,roundIndex:round,choice:(i+round)%4,guess:round%4,double:round===1,at:Date.now()}));
     await Promise.all(dbs.map(async(db,i)=>{
      await sleep((i%4)*15);
-     await L.setDoc(L.doc(db,'rooms',code,'votes',ids[i]+'_'+round),votes[i]);
+     const batch=L.writeBatch(db);batch.set(L.doc(db,'rooms',code,'privateBallots',ids[i]+'_'+round),votes[i]);batch.set(L.doc(db,'rooms',code,'voteReceipts',ids[i]+'_'+round),{uid:ids[i],roundIndex:round});await batch.commit();
     }));
     await observed;times.push(Math.round(performance.now()-t));
+    assert.equal((await L.getDocsFromServer(receiptQuery)).size,n);
+    await assertFails(L.getDocsFromServer(q));
+    await L.updateDoc(hr.room,{phase:'settling',settlingReason:'manual'});
     const snap=await L.getDocsFromServer(q);
     assert.equal(snap.size,n);assert.equal(new Set(snap.docs.map(x=>x.data().uid)).size,n);
-    await assertFails(L.setDoc(L.doc(dbs[1],'rooms',code,'votes',ids[1]+'_'+round),{...votes[1],choice:(votes[1].choice+1)%4}));
+    await assertFails(L.setDoc(L.doc(dbs[1],'rooms',code,'privateBallots',ids[1]+'_'+round),{...votes[1],choice:(votes[1].choice+1)%4}));
     if(round===2){
      // Offline then online: recreate the read path using same anonymous identity.
      await L.disableNetwork(dbs[1]);await sleep(80);await L.enableNetwork(dbs[1]);
      await p3JoinRoom(L,dbs[1],code,player(ids[1]));
-     assert.equal((await L.getDocFromServer(L.doc(dbs[1],'rooms',code,'votes',ids[1]+'_'+round))).exists(),true);
+     assert.equal((await L.getDocFromServer(L.doc(dbs[1],'rooms',code,'privateBallots',ids[1]+'_'+round))).exists(),true);
      assert.equal((await L.getDocFromServer(hr.gate)).data().count,n);
     }
     const result=evaluateRound(prior,ids.map(uid=>({uid})),snap.docs.map(x=>x.data()));
@@ -133,7 +139,7 @@ async function main(){
     const remote=await Promise.all(dbs.map((db,i)=>L.getDocFromServer(p3Refs(L,db,code,ids[i]).room)));
     for(const s of remote){assert.equal(s.data().phase,'reveal');assert.deepEqual(s.data().scores,result.scores);}
     prior=result;voteTotal+=n;roundTotal++;
-    if(round<5)await L.updateDoc(hr.room,{phase:'voting',roundIndex:round+1,deadline:Date.now()+data.seconds*1000,lastResult:null});
+    if(round<5)await L.updateDoc(hr.room,{phase:'voting',roundIndex:round+1,...roundTimePatch(L,data),lastResult:null});
     else await L.updateDoc(hr.room,{phase:'finished',deadline:null});
    }
    const finished=await L.getDocFromServer(hr.room);assert.equal(finished.data().phase,'finished');assert.equal(Object.keys(finished.data().scores).length,n);

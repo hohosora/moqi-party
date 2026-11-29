@@ -617,7 +617,7 @@
     return Array.from(bytes,byte=>alphabet[byte&31]).join('');
   }
   function emojiFor(uid){let v=0;for(const ch of uid)v+=ch.charCodeAt(0);return EMOJIS[v % EMOJIS.length];}
-  function inviteUrl(){let u = new URL(location.href);u.searchParams.set('room',state.roomCode);u.hash='';return u.toString();}
+  function inviteUrl(){let u = new URL(location.href);u.searchParams.set('room',state.roomCode);if(state.room?.protocol===3)u.searchParams.set('v','3');u.hash='';return u.toString();}
   const me=()=>state.players.find(p=>p.uid===state.uid);
   const isHost=()=>!!state.room && state.room.hostUid===state.uid;
   const question=()=>state.room && state.room.roundIndex>=0 ? (state.room.questions?.[state.room.roundIndex] || QUESTIONS[state.room.questionIds?.[state.room.roundIndex]]):null;
@@ -665,7 +665,7 @@
   function renderJoin(){
     const hasInvite=/^[A-Z2-9]{6}$/.test(state.codeInput);
     return surface(`<div class="entry-heading"><button class="btn tertiary small-btn" data-action="open-home">← 回到首頁</button><div class="eyebrow">玩家入口・簡單兩步</div><h1 class="page-title">🙋 加入朋友的遊戲</h1><p class="subhead">輸入暱稱就能玩；收到邀請連結時，房號會自動填好。</p></div>
-      <section class="card entry-card"><label class="field"><span>① 你的遊戲暱稱</span><input name="nickname" maxlength="14" autocomplete="nickname" placeholder="例如：火鍋教主" value="${esc(state.nickname)}"></label><label class="field space-top"><span>② 六碼房間代碼</span><input name="codeInput" maxlength="6" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="例如：AB3P8K" value="${esc(state.codeInput)}"></label>${hasInvite?'<p class="fineprint mint-text">✓ 已從邀請連結帶入房號</p>':''}<p class="fineprint vote-privacy-notice">開獎後主持人可查看記名答案；不記名是結果顯示方式，並非完全匿名投票。請自願分享。</p><button class="btn full space-top" data-action="join">🎉 加入遊戲</button><p class="fineprint">玩家不需要設定題庫、照片或答題秒數，這些都由主持人準備。</p></section>
+      <section class="card entry-card"><label class="field"><span>① 你的遊戲暱稱</span><input name="nickname" maxlength="14" autocomplete="nickname" placeholder="例如：火鍋教主" value="${esc(state.nickname)}"></label><label class="field space-top"><span>② 六碼房間代碼</span><input name="codeInput" maxlength="6" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="例如：AB3P8K" value="${esc(state.codeInput)}"></label>${hasInvite?'<p class="fineprint mint-text">✓ 已從邀請連結帶入房號</p>':''}<p class="fineprint vote-privacy-notice">新版房間：作答期間其他玩家不能讀取你的答案；開獎後主持人可查看記名答案，並非完全匿名投票。舊版房間沿用舊權限，其他玩家可能讀取個人答案。請使用最新版並自願分享。</p><button class="btn full space-top" data-action="join">🎉 加入遊戲</button><p class="fineprint">玩家不需要設定題庫、照片或答題秒數，這些都由主持人準備。</p></section>
     `);
   }
 
@@ -1154,12 +1154,14 @@
   // FIREBASE_PREPARE_END
   const roomRef=code=>state.firebase.dbLib.doc(state.firebase.db,'rooms',code);
   const playerRef=(code,uid)=>state.firebase.dbLib.doc(state.firebase.db,'rooms',code,'players',uid);
-  const votesCollection=code=>state.firebase.dbLib.collection(state.firebase.db,'rooms',code,'votes');
+  // Separate namespace: old Rules have no grant for privateBallots.
+  const ballotCollectionName=room=>room?.votePrivacy===1?'privateBallots':'votes';
+  const votesCollection=code=>state.firebase.dbLib.collection(state.firebase.db,'rooms',code,ballotCollectionName(state.room));
   const voteReceiptsCollection=code=>state.firebase.dbLib.collection(state.firebase.db,'rooms',code,'voteReceipts');
   // P3_ADMISSION_HELPERS_START
   // Enable only after compatible Rules and controlled cloud validation.
-  const P3_ADMISSION_READS_ENABLED=false;
-  const P3_ADMISSION_CREATE_ENABLED=false;
+  const P3_ADMISSION_READS_ENABLED=true;
+  const P3_ADMISSION_CREATE_ENABLED=true;
   function p3Refs(L,db,code,uid){
     return {gate:L.doc(db,'roomInvites',code),room:L.doc(db,'rooms',code),self:L.doc(db,'rooms',code,'players',uid)};
   }
@@ -1243,23 +1245,13 @@
     if(!code)throw new Error('房間代碼產生失敗，請再試一次。');
     data.hostUid=state.uid;data.createdAt=Date.now();
     const player={uid:state.uid,name,emoji:emojiFor(state.uid),joinedAt:Date.now()};
-    if(P3_ADMISSION_CREATE_ENABLED){
-      if(!P3_ADMISSION_READS_ENABLED)throw new Error('新版房間尚未啟用。');
-      setCreateStage('batch');
-      await connectionDiagnostics.measure('create-v3-write',()=>p3CreateRoom(L,f.db,code,data,player));
-      data.protocol=3;
-    }else{
-      // Production legacy Rules require the parent to already exist; do
-      // not batch these two writes or weaken rules. Never render a room
-      // code before both server acknowledgements.
-      setCreateStage('room');
-      await connectionDiagnostics.measure('create-room-write',()=>L.setDoc(roomRef(code),data));
-      setCreateStage('player');
-      await connectionDiagnostics.measure('create-host-write',()=>L.setDoc(playerRef(code,state.uid),player));
-    }
+    if(!P3_ADMISSION_CREATE_ENABLED||!P3_ADMISSION_READS_ENABLED)throw new Error('新版房間尚未開放，請稍候再建立。');
+    setCreateStage('batch');
+    await connectionDiagnostics.measure('create-v3-write',()=>p3CreateRoom(L,f.db,code,data,player));
+    data.protocol=3;
     saveQuickHistory(preparedQuestions);
     state.mode='online';state.roomCode=code;state.room=data;state.player=state.uid;
-    state.players=[player];state.votes=[];state.watchedRound=null;
+    state.players=[{...player,seat:'1'}];state.votes=[];state.watchedRound=null;
     state.createProgress=null;
     history.replaceState(null,'',onlineRoomUrl(code));
     render();
@@ -1275,14 +1267,14 @@
     const gate=P3_ADMISSION_READS_ENABLED?await connectionDiagnostics.measure('invite-read',()=>L.getDocFromServer(p3Refs(L,f.db,code,state.uid).gate)):null;
     if(gate?.exists())snap=await connectionDiagnostics.measure('v3-join',()=>p3JoinRoom(L,f.db,code,player));
     else{
-      snap=await connectionDiagnostics.measure('room-read',()=>L.getDoc(roomRef(code)));
+      snap=await connectionDiagnostics.measure('room-read',()=>L.getDocFromServer(roomRef(code)));
       if(!snap.exists())throw new Error('找不到這個房間，請再確認代碼。');
       if(snap.data().protocol===3)throw new Error('請重新整理至最新版再加入房間。');
-      const current=await connectionDiagnostics.measure('roster-read',()=>L.getDocs(L.collection(f.db,'rooms',code,'players')));
+      const current=await connectionDiagnostics.measure('roster-read',()=>L.getDocsFromServer(L.collection(f.db,'rooms',code,'players')));
       const selfExists=current.docs.some(d=>d.id===state.uid);
       if(snap.data().phase!=='lobby'&&!selfExists)throw new Error('這場已經開始，請向主持人索取新房間代碼。');
       if(current.size>=20&&!selfExists)throw new Error('這個房間已滿 20 人，請主持人另開一局。');
-      if(!selfExists)await connectionDiagnostics.measure('player-write',()=>L.setDoc(playerRef(code,state.uid),player));
+      if(!selfExists)throw new Error('這是舊版房間，為避免超收與隱私問題，請主持人使用最新版另開房間；已加入的玩家仍可回到原房。');
     }
     if(!snap.exists())throw new Error('找不到這個房間，請再確認代碼。');
     state.mode='online';state.roomCode=code;state.room=snap.data();state.player=state.uid;history.replaceState(null,'',onlineRoomUrl(code));
@@ -1395,7 +1387,7 @@
         state.voteSyncFromCache=false;
         updateVoteStatusUI();
       });
-      const own=L.doc(state.firebase.db,'rooms',code,'votes',state.uid+'_'+ri);
+      const own=L.doc(state.firebase.db,'rooms',code,ballotCollectionName(state.room),state.uid+'_'+ri);
       state.recovery.watch('own-vote',(next,fail)=>L.onSnapshot(own,{includeMetadataChanges:true},next,fail),snap=>{
         if(state.room?.roundIndex!==ri)return;
         const wasSubmitted=Boolean(myVote());
@@ -1520,7 +1512,7 @@
     else{
       const L=state.firebase.dbLib;
       const code=state.roomCode,round=state.room.roundIndex,uid=state.uid,generation=state.sessionGeneration;
-      const ref=L.doc(state.firebase.db,'rooms',code,'votes',uid+'_'+round);
+      const ref=L.doc(state.firebase.db,'rooms',code,ballotCollectionName(state.room),uid+'_'+round);
       const active=()=>state.mode==='online'&&state.roomCode===code&&state.uid===uid&&state.room?.roundIndex===round&&state.sessionGeneration===generation;
       disposePendingVote();
       const privateRoom=state.room.votePrivacy===1;
