@@ -1,6 +1,6 @@
 # PR #59 coordinated release / rollback plan — candidate, NOT deployed
 
-Reviewed against main d21900bd5dee528ea752987135b9714451d3310f. No production credentials or live changes. Final SHA, independent GPT re-review and Gemini review must be recorded before release. Human approval required for Rules, rollout control, and Pages merge/deployment.
+Reviewed against main d21900bd5dee528ea752987135b9714451d3310f. No production credentials or live changes. Record the final SHA, its independent GPT review and matching CI before release, per the [owner’s Plan B decision for PR #59](https://github.com/hohosora/moqi-party/pull/59#issuecomment-7256147922). This decision waives the Gemini review for this release. Human approval required for Rules, rollout control, and Pages merge/deployment.
 
 ## Compatibility and sequence
 1. Verify deployed Rules fingerprint, active room phases/counts and rollout control with authorized read-only access, using only sanitized aggregate evidence. In particular verify no earlier unpublished privacy candidate wrote identifiable ballots in legacy /votes; if such data exists, stop and plan protected migration. Never read actual answers for release checks.
