@@ -89,6 +89,14 @@ for(const [i,guess] of [0,3,0,3,0,1,3].entries()){
   room={scores:result.scores,streaks:result.streaks,usedDoubles:result.usedDoubles};
 }
 eq(room.scores.p0,600,'accumulate mixed streak + reset after miss');
+const roster=[{uid:'p0'},{uid:'p1'}];
+const first=evaluateRound({scores:{},streaks:{},usedDoubles:{}},roster,[{uid:'p0',choice:0,guess:0},{uid:'p1',choice:0,guess:0}]);
+const skipped=evaluateRound(first,roster,[{uid:'p1',choice:0,guess:0}]);
+eq(skipped.streaks.p0,0,'missing answer interrupts streak');
+eq(skipped.scores.p0,100,'missing answer does not remove prior score');
+eq(skipped.usedDoubles.p0,undefined,'missing answer does not consume double');
+const resumed=evaluateRound(skipped,roster,[{uid:'p0',choice:0,guess:0},{uid:'p1',choice:0,guess:0}]);
+eq(resumed.scores.p0,200,'correct, missed, correct earns 200 without continuity bonus');
 const none=evaluateRound({scores:{},streaks:{},usedDoubles:{}},[],[]);
 eq(none.lastResult.top,[],'no votes => no hot');
 eq(none.lastResult.cold,[],'no votes => no cold');

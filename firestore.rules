@@ -8,7 +8,11 @@ service cloud.firestore {
       return /databases/$(database)/documents/rooms/$(code);
     }
     function roomIsVoting(code) {
-      return get(roomPath(code)).data.phase == 'voting';
+      let room = get(roomPath(code)).data;
+      return room.phase == 'voting'
+        && (!('votePrivacy' in room) || (
+          room.roundStartedAt is timestamp
+          && request.time < room.roundStartedAt + duration.value(room.seconds,'s')));
     }
     function playerExists(code, uid) {
       return exists(/databases/$(database)/documents/rooms/$(code)/players/$(uid));
@@ -22,9 +26,18 @@ service cloud.firestore {
     function validSeat(seat) { return seat is string && seat.matches('^([1-9]|1[0-9]|20)$'); }
     // Admin-only rollout control. Missing, false or invalid values fail closed.
     // Client rules intentionally grant no access to rolloutControls.
+    function rolloutPath() {
+      return /databases/$(database)/documents/rolloutControls/p3Admission;
+    }
     function v3CreationEnabled() {
-      let control = /databases/$(database)/documents/rolloutControls/p3Admission;
-      return exists(control) && get(control).data.createEnabled == true;
+      let p = rolloutPath();
+      return exists(p) && get(p).data.maintenance == false
+        && get(p).data.createEnabled == true && get(p).data.legacyEnabled == false;
+    }
+    function legacyCreationEnabled() {
+      let p = rolloutPath();
+      return exists(p) && get(p).data.maintenance == false
+        && get(p).data.createEnabled == false && get(p).data.legacyEnabled == true;
     }
     function validGate(g) {
       return g.keys().hasOnly(['phase','count','seats'])
@@ -56,6 +69,26 @@ service cloud.firestore {
       return before.phase == 'lobby' && before.count >= 2
         && after.phase == 'voting' && after.diff(before).affectedKeys().hasOnly(['phase'])
         && data.scores.size() == before.count;
+    }
+    function privateVoteRoom(code) {
+      let room = get(roomPath(code)).data;
+      return 'votePrivacy' in room && room.votePrivacy == 1;
+    }
+    function ballotPath(code,id) {
+      return /databases/$(database)/documents/rooms/$(code)/privateBallots/$(id);
+    }
+    function receiptPath(code,id) {
+      return /databases/$(database)/documents/rooms/$(code)/voteReceipts/$(id);
+    }
+    function hostCanReadBallots(code) {
+      let room = get(roomPath(code)).data;
+      return room.hostUid == request.auth.uid && isMember(code)
+        && room.phase in ['settling','reveal','finished'];
+    }
+    function pairedReceipt(code,id) {
+      return !exists(receiptPath(code,id)) && existsAfter(receiptPath(code,id))
+        && getAfter(receiptPath(code,id)).data.uid == request.auth.uid
+        && getAfter(receiptPath(code,id)).data.roundIndex == request.resource.data.roundIndex;
     }
     function readableRoomChildren(code) {
       return !isV3(get(roomPath(code)).data) || isMember(code);
@@ -125,7 +158,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'hostUid', 'phase', 'roundIndex', 'totalRounds', 'seconds', 'questions',
           'scores', 'streaks', 'usedDoubles', 'lastResult', 'deadline', 'createdAt',
-          'heroImage', 'theme', 'minimalHue', 'quickMode', 'quickScene', 'protocol'
+          'heroImage', 'theme', 'minimalHue', 'quickMode', 'quickScene', 'protocol', 'votePrivacy'
         ])
         && data.keys().hasAll([
           'hostUid', 'phase', 'roundIndex', 'totalRounds', 'seconds', 'questions',
@@ -135,7 +168,7 @@ service cloud.firestore {
         && data.phase == 'lobby'
         && data.roundIndex == -1
         && data.totalRounds in [6, 8, 10, 12]
-        && data.seconds in [15, 30, 45]
+        && data.seconds in [15, 30, 45, 60]
         && data.createdAt is int && data.createdAt > 0
         && (isV3(data) ? validV3QuestionsFirst(data.questions,data.totalRounds)
           : validQuestions(data.questions,data.totalRounds))
@@ -143,10 +176,14 @@ service cloud.firestore {
         && data.streaks is map && data.streaks.size() == 0
         && data.usedDoubles is map && data.usedDoubles.size() == 0
         && data.lastResult == null && data.deadline == null
-        && validAppearance(data) && validQuickSettings(data);
+        && validAppearance(data) && validQuickSettings(data)
+        && (!('votePrivacy' in data) || (isV3(data) && data.votePrivacy is int && data.votePrivacy == 1));
     }
     function validDeadline(data) {
-      return data.deadline is int && data.deadline > 0;
+      return data.deadline is int && data.deadline > 0
+        && (('votePrivacy' in data)
+          ? (data.roundStartedAt is timestamp && data.roundStartedAt == request.time && data.settlingReason == null)
+          : !('roundStartedAt' in data) && !('settlingReason' in data));
     }
     function validRoundResult(data) {
       return data.scores is map && data.scores.size() <= 20
@@ -183,9 +220,17 @@ service cloud.firestore {
             && request.resource.data.streaks is map
             && request.resource.data.usedDoubles is map
             && request.resource.data.lastResult == null
-            && onlyUpdated(['phase', 'roundIndex', 'deadline', 'scores', 'streaks', 'usedDoubles', 'lastResult']))
-          // Host's scoreboard is settled only at reveal.
-          || (resource.data.phase == 'voting' && request.resource.data.phase == 'reveal'
+            && onlyUpdated(['phase', 'roundIndex', 'deadline', 'roundStartedAt', 'settlingReason', 'scores', 'streaks', 'usedDoubles', 'lastResult']))
+          // Private rooms close voting before reading or settling ballots.
+          || (privateVoteRoom(code) && resource.data.phase == 'voting'
+            && request.resource.data.phase == 'settling'
+            && request.resource.data.settlingReason in ['manual','timeout']
+            && (request.resource.data.settlingReason == 'manual'
+              || request.time >= resource.data.roundStartedAt + duration.value(resource.data.seconds,'s'))
+            && onlyUpdated(['phase','settlingReason']))
+          // Legacy rooms retain old transition until migration; private rooms must close first.
+          || (((!privateVoteRoom(code) && resource.data.phase == 'voting')
+              || (privateVoteRoom(code) && resource.data.phase == 'settling')) && request.resource.data.phase == 'reveal'
             && request.resource.data.roundIndex == resource.data.roundIndex
             && validRoundResult(request.resource.data)
             && onlyUpdated(['phase', 'scores', 'streaks', 'usedDoubles', 'lastResult']))
@@ -195,7 +240,7 @@ service cloud.firestore {
             && request.resource.data.roundIndex < resource.data.totalRounds
             && validDeadline(request.resource.data)
             && request.resource.data.lastResult == null
-            && onlyUpdated(['phase', 'roundIndex', 'deadline', 'lastResult']))
+            && onlyUpdated(['phase', 'roundIndex', 'deadline', 'roundStartedAt', 'settlingReason', 'lastResult']))
           // Finish only after the configured final question.
           || (resource.data.phase == 'reveal' && request.resource.data.phase == 'finished'
             && request.resource.data.roundIndex + 1 == resource.data.totalRounds
@@ -217,7 +262,7 @@ service cloud.firestore {
         && validV3QuestionsRest(getAfter(roomPath(code)).data.questions)
         && getAfter(playerPath(code,request.auth.uid)).data.seat == '1';
       allow update: if signedIn() && isV3(get(roomPath(code)).data) && (
-        (!isMember(code) && get(roomPath(code)).data.phase == 'lobby'
+        (!isMember(code) && v3CreationEnabled() && get(roomPath(code)).data.phase == 'lobby'
           && getAfter(roomPath(code)).data.phase == 'lobby'
           && validJoin(resource.data,request.resource.data,
             getAfter(playerPath(code,request.auth.uid)).data.seat))
@@ -235,8 +280,8 @@ service cloud.firestore {
       allow get: if signedIn() && (resource == null || !isV3(resource.data) || isMember(code));
       allow list: if false;
       allow create: if signedIn() && validRoomCreate(request.resource.data, code)
-        && ((!('protocol' in request.resource.data) && !exists(gatePath(code)))
-          || validV3Create(code,request.resource.data));
+        && ((!('protocol' in request.resource.data) && !exists(gatePath(code)) && legacyCreationEnabled())
+          || (v3CreationEnabled() && request.resource.data.votePrivacy == 1 && validV3Create(code,request.resource.data)));
       allow update: if signedIn() && validRoomUpdate(code);
       allow delete: if false;
 
@@ -250,7 +295,7 @@ service cloud.firestore {
           && request.resource.data.uid == uid
           && (
             (exists(roomPath(code)) && !isV3(get(roomPath(code)).data)
-              && !('seat' in request.resource.data) && get(roomPath(code)).data.phase == 'lobby')
+              && !('seat' in request.resource.data) && legacyCreationEnabled() && get(roomPath(code)).data.phase == 'lobby')
             || (validSeat(request.resource.data.seat)
               && isV3(getAfter(roomPath(code)).data)
               && getAfter(roomPath(code)).data.phase == 'lobby'
@@ -259,7 +304,7 @@ service cloud.firestore {
                     && request.resource.data.seat == '1'
                     && initialGate(getAfter(gatePath(code)).data))
                 || (exists(roomPath(code)) && isV3(get(roomPath(code)).data)
-                    && get(roomPath(code)).data.phase == 'lobby'
+                    && v3CreationEnabled() && get(roomPath(code)).data.phase == 'lobby'
                     && validJoin(get(gatePath(code)).data,getAfter(gatePath(code)).data,request.resource.data.seat))))
           )
           && request.resource.data.name is string
@@ -274,9 +319,10 @@ service cloud.firestore {
       }
 
       match /votes/{voteId} {
-        // V3 excludes outsiders, but members retain existing vote reads until P3-4.
-        allow read: if signedIn() && readableRoomChildren(code);
-        allow create: if signedIn()
+        // Existing legacy rooms retain compatibility. New private rooms use exact own-document reads
+        // and host settlement reads only after the round is closed.
+        allow read: if signedIn() && !privateVoteRoom(code) && readableRoomChildren(code);
+        allow create: if signedIn() && !privateVoteRoom(code)
           && playerExists(code, request.auth.uid)
           && roomIsVoting(code)
           && request.resource.data.uid == request.auth.uid
@@ -290,6 +336,80 @@ service cloud.firestore {
           && request.resource.data.guess >= 0 && request.resource.data.guess <= 3
           && request.resource.data.double is bool
           && request.resource.data.at is int && request.resource.data.at > 0;
+        allow update, delete: if false;
+      }
+      match /privateBallots/{voteId} {
+        // Existing legacy rooms retain compatibility. New private rooms use exact own-document reads
+        // and host settlement reads only after the round is closed.
+        allow get: if signedIn() && privateVoteRoom(code) && isMember(code)
+          && (voteId == request.auth.uid + '_' + string(get(roomPath(code)).data.roundIndex) || hostCanReadBallots(code));
+        allow list: if signedIn() && privateVoteRoom(code) && hostCanReadBallots(code);
+        allow create: if signedIn() && privateVoteRoom(code)
+          && playerExists(code, request.auth.uid)
+          && roomIsVoting(code)
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.roundIndex == get(roomPath(code)).data.roundIndex
+          && voteId == request.auth.uid + '_' + string(request.resource.data.roundIndex)
+          && request.resource.data.keys().hasOnly(['uid', 'roundIndex', 'choice', 'guess', 'double', 'at'])
+          && request.resource.data.keys().hasAll(['uid', 'roundIndex', 'choice', 'guess', 'double', 'at'])
+          && request.resource.data.choice is int
+          && request.resource.data.guess is int
+          && request.resource.data.choice >= 0 && request.resource.data.choice <= 3
+          && request.resource.data.guess >= 0 && request.resource.data.guess <= 3
+          && request.resource.data.double is bool
+          && request.resource.data.at is int && request.resource.data.at > 0
+          && pairedReceipt(code,voteId);
+        allow update, delete: if false;
+      }
+      // Virtual, read-only cutoff proof: no document is written or listed.
+      match /deadlineChecks/{checkId} {
+        function hostDeadlineReached() {
+          let room = get(roomPath(code)).data;
+          return signedIn() && isMember(code) && privateVoteRoom(code)
+            && room.hostUid == request.auth.uid && room.phase == 'voting'
+            && checkId == request.auth.uid + '_' + string(room.roundIndex)
+            && room.roundStartedAt is timestamp
+            && request.time >= room.roundStartedAt + duration.value(room.seconds,'s') + duration.value(4,'s');
+        }
+        allow get: if hostDeadlineReached() && resource == null;
+        allow list, create, update, delete: if false;
+      }
+      // A bounded, private timestamp sample calibrates browser monotonic clocks.
+      match /clockSamples/{uid} {
+        function validSample() {
+          let room = get(roomPath(code)).data;
+          return signedIn() && request.auth.uid == uid && privateVoteRoom(code) && isMember(code)
+            && room.phase == 'voting'
+            && request.resource.data.keys().hasOnly(['sampledAt','roundIndex','count'])
+            && request.resource.data.keys().hasAll(['sampledAt','roundIndex','count'])
+            && request.resource.data.roundIndex == room.roundIndex
+            && request.resource.data.count is int && request.resource.data.count >= 1
+            && request.resource.data.count <= 3
+            && request.resource.data.sampledAt == request.time;
+        }
+        allow get: if signedIn() && request.auth.uid == uid && privateVoteRoom(code) && isMember(code);
+        allow list: if false;
+        allow create: if validSample() && request.resource.data.count == 1;
+        allow update: if validSample() && (
+          (request.resource.data.roundIndex > resource.data.roundIndex && request.resource.data.count == 1)
+          || (request.resource.data.roundIndex == resource.data.roundIndex
+            && request.resource.data.count == resource.data.count + 1
+            && request.time >= resource.data.sampledAt + duration.value(10,'s')));
+        allow delete: if false;
+      }
+      match /voteReceipts/{voteId} {
+        // Atomic counterpart of the immutable ballot; no choice, guess or score fields.
+        allow read: if signedIn() && privateVoteRoom(code) && isMember(code);
+        allow create: if signedIn() && privateVoteRoom(code) && isMember(code)
+          && roomIsVoting(code)
+          && request.resource.data.keys().hasOnly(['uid','roundIndex'])
+          && request.resource.data.keys().hasAll(['uid','roundIndex'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.roundIndex == get(roomPath(code)).data.roundIndex
+          && voteId == request.auth.uid + '_' + string(request.resource.data.roundIndex)
+          && !exists(ballotPath(code,voteId)) && existsAfter(ballotPath(code,voteId))
+          && getAfter(ballotPath(code,voteId)).data.uid == request.auth.uid
+          && getAfter(ballotPath(code,voteId)).data.roundIndex == request.resource.data.roundIndex;
         allow update, delete: if false;
       }
     }

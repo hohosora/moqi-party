@@ -9,8 +9,8 @@ const assert=require('node:assert/strict');
 const source=fs.readFileSync('app.js','utf8');
 const helpers=source.split('// P3_ADMISSION_HELPERS_START')[1].split('// P3_ADMISSION_HELPERS_END')[0];
 const {p3Refs,p3CreateRoom,p3JoinRoom,p3StartRoom,P3_ADMISSION_READS_ENABLED,P3_ADMISSION_CREATE_ENABLED}=new Function(helpers+';return {p3Refs,p3CreateRoom,p3JoinRoom,p3StartRoom,P3_ADMISSION_READS_ENABLED,P3_ADMISSION_CREATE_ENABLED};')();
-assert.equal(P3_ADMISSION_READS_ENABLED,false);
-assert.equal(P3_ADMISSION_CREATE_ENABLED,false);
+assert.equal(P3_ADMISSION_READS_ENABLED,true);
+assert.equal(P3_ADMISSION_CREATE_ENABLED,true);
 
 async function main(){
   const env=await initializeTestEnvironment({
@@ -20,6 +20,7 @@ async function main(){
   let checks=0;
   const allow=async(p,label)=>{await assertSucceeds(p);checks++;console.log('ALLOW '+label)};
   const deny=async(p,label)=>{await assertFails(p);checks++;console.log('DENY  '+label)};
+  const allowAndRead=async(p,label)=>{const result=await assertSucceeds(p);checks++;console.log('ALLOW '+label);return result;};
   try{
     const host=env.authenticatedContext('hostA').firestore();
     const guest=env.authenticatedContext('guestB').firestore();
@@ -36,9 +37,19 @@ async function main(){
       questions,scores:{},streaks:{},usedDoubles:{},lastResult:null,deadline:null,
       createdAt:Date.now(),heroImage:'',theme:'party',minimalHue:20,quickMode:true,quickScene:'general'
     });
+    const rollout='rolloutControls/p3Admission';
+    await deny(setDoc(doc(host,'rooms/ZJKLMN'),room()),'Missing control blocks all creation');
+    await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),rollout),{createEnabled:false,legacyEnabled:true,maintenance:false}));
     await deny(getDoc(doc(nobody,path)),'Anonymous cannot read room');
     await deny(setDoc(doc(nobody,'rooms/BCDEFG'),room()),'Anonymous cannot create room');
     await allow(setDoc(ref,room()),'Host creates valid quick-mode room');
+    for(const [roomCode,seconds] of [['ZABCDE',15],['ZBCDEF',45],['ZCDEFG',60]]){
+      await allow(setDoc(doc(host,'rooms/'+roomCode),{...room(),seconds}),'Compatible room duration '+seconds);
+      assert.equal((await getDoc(doc(host,'rooms/'+roomCode))).data().seconds,seconds);checks++;
+    }
+    for(const [roomCode,seconds] of [['ZDEFGH',20],['ZEFGHJ',61],['ZFGHJK',0],['ZGHJKL','60']]){
+      await deny(setDoc(doc(host,'rooms/'+roomCode),{...room(),seconds}),'Invalid room duration '+String(seconds));
+    }
     await allow(getDoc(doc(guest,path)),'Signed-in guest may look up invited room');
     await deny(getDocs(collection(host,'rooms')),'Room codes cannot be enumerated');
     // Explicitly cover every supported custom-host round count, not only quick start.
@@ -84,27 +95,113 @@ async function main(){
       await setDoc(doc(ctx.firestore(),path),{...room(),phase:'reveal',roundIndex:5,deadline:Date.now(),lastResult});
     });
     await allow(updateDoc(ref,{phase:'finished',deadline:null}),'Final reveal can finish game');
+    // Private-vote rollout: both legacy admission and V3 can use an immutable privacy flag.
+    const privateCode='PRVTAA',privatePath='rooms/'+privateCode,privateRoom=doc(host,privatePath);
+    const privateOutsider=env.authenticatedContext('privateOutsider').firestore();
+    await deny(setDoc(privateRoom,{...room(),votePrivacy:1}),'Private room requires atomic V3 admission');
+    await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),'rolloutControls/p3Admission'),{createEnabled:true,legacyEnabled:false,maintenance:false}));
+    await allow(p3CreateRoom(L,host,privateCode,{...room(),votePrivacy:1},self),'Create private V3 room atomically');
+    await deny(setDoc(doc(host,'rooms/PRVTAB'),{...room(),votePrivacy:2}),'Unknown privacy version blocked');
+    await deny(updateDoc(privateRoom,{votePrivacy:0}),'Privacy cannot be disabled by host');
+    await deny(setDoc(doc(guest,privatePath+'/players/guestB'),{...self,uid:'guestB'}),'Old client cannot join private room');
+    await deny(getDoc(doc(guest,privatePath)),'Old client cannot read private room before admission');
+    await allow(p3JoinRoom(L,guest,privateCode,{...self,uid:'guestB'}),'Private guest atomic admission');
+    const startPatch={phase:'voting',roundIndex:0,deadline:Date.now()+30000,scores:{hostA:0,guestB:0},streaks:{},usedDoubles:{},lastResult:null};
+    await deny(p3StartRoom(L,host,privateCode,'hostA',startPatch),'Private start requires server time');
+    await deny(p3StartRoom(L,host,privateCode,'hostA',{...startPatch,roundStartedAt:L.Timestamp.fromMillis(Date.now()+3600000),settlingReason:null}),'Forged future round start blocked');
+    await allow(p3StartRoom(L,host,privateCode,'hostA',{...startPatch,roundStartedAt:L.serverTimestamp(),settlingReason:null}),'Private start anchored to server time');
+    await deny(updateDoc(privateRoom,{roundStartedAt:L.serverTimestamp()}),'Host cannot extend an active round');
+    const clockRef=doc(guest,privatePath+'/clockSamples/guestB');
+    await deny(setDoc(clockRef,{sampledAt:L.Timestamp.fromMillis(Date.now()+60000),roundIndex:0,count:1}),'Clock sample must be server generated');
+    await allow(setDoc(clockRef,{sampledAt:L.serverTimestamp(),roundIndex:0,count:1}),'Member own server clock sample');
+    await allow(getDoc(clockRef),'Member reads own clock sample');
+    await deny(getDoc(doc(host,privatePath+'/clockSamples/guestB')),'Other member clock sample denied');
+    await deny(setDoc(clockRef,{sampledAt:L.serverTimestamp(),roundIndex:0,count:2}),'Clock sample update rate limited');
+    await env.withSecurityRulesDisabled(ctx=>updateDoc(doc(ctx.firestore(),privatePath+'/clockSamples/guestB'),{sampledAt:L.Timestamp.fromMillis(Date.now()-11000),count:3}));
+    await deny(setDoc(clockRef,{sampledAt:L.serverTimestamp(),roundIndex:0,count:4}),'Server denies fourth sample in a round');
+    await deny(setDoc(clockRef,{sampledAt:L.serverTimestamp(),roundIndex:0,count:1}),'Server denies count reset within a round');
+    await deny(setDoc(doc(privateOutsider,privatePath+'/clockSamples/privateOutsider'),{sampledAt:L.serverTimestamp(),roundIndex:0,count:1}),'Outsider clock sample denied');
+    await deny(updateDoc(privateRoom,{phase:'settling',settlingReason:'timeout'}),'Early automatic close blocked by server time');
+    const deadlineRef=(db,uid,round)=>doc(db,privatePath+'/deadlineChecks/'+uid+'_'+round);
+    await deny(getDoc(deadlineRef(host,'hostA',0)),'Early host deadline proof denied');
+    await deny(setDoc(deadlineRef(host,'hostA',0),{proof:true}),'Deadline marker write denied');
+    await deny(getDocs(collection(host,privatePath+'/deadlineChecks')),'Deadline marker list denied');
+    const ballot=(db,uid,round=0)=>doc(db,privatePath+'/privateBallots/'+uid+'_'+round);
+    const receipt=(db,uid,round=0)=>doc(db,privatePath+'/voteReceipts/'+uid+'_'+round);
+    const pair=(db,uid,round=0,extra={})=>{
+      const b=L.writeBatch(db);
+      b.set(ballot(db,uid,round),{...vote,uid,roundIndex:round});
+      b.set(receipt(db,uid,round),{uid,roundIndex:round,...extra});
+      return b.commit();
+    };
+    await allow(getDoc(ballot(guest,'guestB')),'Own missing ballot may be watched');
+    await deny(setDoc(ballot(host,'hostA'),vote),'Unpaired private ballot blocked');
+    await deny(setDoc(receipt(guest,'guestB'),{uid:'guestB',roundIndex:0}),'Forged standalone receipt blocked');
+    await deny(pair(guest,'guestB',0,{choice:1}),'Receipt cannot expose ballot');
+    await allow(pair(host,'hostA'),'Atomic private host ballot and receipt');
+    await allow(pair(guest,'guestB'),'Atomic private guest ballot and receipt');
+    await allow(getDoc(ballot(guest,'guestB')),'Player can recover own ballot');
+    await deny(getDoc(ballot(guest,'hostA')),'Player cannot read other ballot while voting');
+    await deny(getDocs(query(collection(host,privatePath+'/privateBallots'),where('roundIndex','==',0))),'Host cannot query raw ballots before closing');
+    await deny(getDocs(collection(guest,privatePath+'/privateBallots')),'Guest cannot list private ballots');
+    await deny(getDocs(collection(privateOutsider,privatePath+'/voteReceipts')),'Outsider cannot read private presence');
+    const presence=await allowAndRead(getDocs(query(collection(guest,privatePath+'/voteReceipts'),where('roundIndex','==',0))),'Member reads presence only');
+    assert.equal(presence.size,2);for(const d of presence.docs)assert.deepEqual(Object.keys(d.data()).sort(),['roundIndex','uid']);checks++;
+    await deny(updateDoc(doc(guest,privatePath),{phase:'settling'}),'Guest cannot close voting');
+    await deny(updateDoc(privateRoom,{phase:'reveal',lastResult}),'Host cannot bypass close before reveal');
+    await allow(updateDoc(privateRoom,{phase:'settling',settlingReason:'manual'}),'Host manually closes voting before raw settlement');
+    await allow(getDocs(query(collection(host,privatePath+'/privateBallots'),where('roundIndex','==',0))),'Host may settle closed ballots');
+    await deny(getDoc(ballot(guest,'hostA')),'Other ballot still private after close');
+    await deny(pair(guest,'guestB'),'Closed ballot cannot be changed');
+    await allow(updateDoc(privateRoom,{phase:'reveal',lastResult}),'Private host reveals closed result');
+    await deny(getDocs(collection(guest,privatePath+'/privateBallots')),'Guest cannot read named results after reveal');
+    await allow(updateDoc(privateRoom,{phase:'voting',roundIndex:1,deadline:Date.now()+30000,roundStartedAt:L.serverTimestamp(),settlingReason:null,lastResult:null}),'Private next round');
+    await deny(getDocs(query(collection(host,privatePath+'/privateBallots'),where('roundIndex','==',1))),'Next round raw host query blocked');
+    await allow(pair(guest,'guestB',1),'Private next-round atomic vote');
+    await allow(setDoc(clockRef,{sampledAt:L.serverTimestamp(),roundIndex:1,count:1}),'Next round resets bounded server clock budget');
+    // Only the emulator admin ages a round; no timing-dependent wait or production writes.
+    await env.withSecurityRulesDisabled(async ctx=>{
+      await updateDoc(doc(ctx.firestore(),privatePath),{roundStartedAt:L.Timestamp.fromMillis(Date.now()-60000),deadline:Date.now()+3600000});
+    });
+    await deny(pair(host,'hostA',1),'Late vote denied even when client deadline is in the future');
+    const proof=await allowAndRead(getDoc(deadlineRef(host,'hostA',1)),'Expired host can verify cutoff without write');
+    assert.equal(proof.exists(),false);checks++;
+    await deny(getDoc(deadlineRef(host,'hostA',0)),'Old round deadline proof denied');
+    await deny(getDoc(deadlineRef(guest,'guestB',1)),'Guest deadline proof denied');
+    await deny(getDoc(deadlineRef(privateOutsider,'privateOutsider',1)),'Outsider deadline proof denied');
+    await deny(getDocs(query(collection(host,privatePath+'/privateBallots'),where('roundIndex','==',1))),'Deadline alone does not unlock raw votes');
+    await allow(updateDoc(privateRoom,{phase:'settling',settlingReason:'timeout'}),'Server permits timeout close after actual deadline');
+    await deny(pair(host,'hostA',1),'Closed round rejects new vote');
+    await deny(getDoc(deadlineRef(host,'hostA',1)),'Settling denies deadline probe');
+    await deny(setDoc(clockRef,{sampledAt:L.serverTimestamp(),roundIndex:1,count:2}),'Settling denies clock samples');
+    await env.withSecurityRulesDisabled(ctx=>updateDoc(doc(ctx.firestore(),privatePath),{phase:'finished'}));
+    await deny(setDoc(clockRef,{sampledAt:L.serverTimestamp(),roundIndex:1,count:2}),'Finished room denies clock samples');
+    await env.withSecurityRulesDisabled(ctx=>updateDoc(doc(ctx.firestore(),privatePath),{phase:'settling'}));
+    await allow(getDocs(query(collection(host,privatePath+'/privateBallots'),where('roundIndex','==',1))),'Closed round permits settlement');
+        await deny(setDoc(doc(host,privatePath+'/votes/hostA_1'),{...vote,roundIndex:1}),'Old vote namespace cannot accept private ballot');
+    await deny(getDocs(collection(host,privatePath+'/votes')),'Private room never reads legacy vote namespace');
+    await env.withSecurityRulesDisabled(ctx=>deleteDoc(doc(ctx.firestore(),'rolloutControls/p3Admission')));
     // Exercise the actual browser helpers with integrated candidate rules.
     const code='PQRSTU',ph=p3Refs(L,host,code,'hostA');
     const outsider=env.authenticatedContext('outsider').firestore(),po=p3Refs(L,outsider,code,'outsider');
     const player=uid=>({uid,name:'玩家',emoji:'😎',joinedAt:Date.now()});
-    const v3room={...room(),questions:Array.from({length:12},()=>questions[0]),totalRounds:12};
+    const v3room={...room(),votePrivacy:1,questions:Array.from({length:12},()=>questions[0]),totalRounds:12};
     // Only a privileged test setup can enable new V3 rooms. The control
     // document must not be accessible through authenticated client SDKs.
     const control='rolloutControls/p3Admission';
-    await deny(setDoc(doc(host,control),{createEnabled:true}),'V3 rollout control cannot be written by host');
+    await deny(setDoc(doc(host,control),{createEnabled:true,legacyEnabled:false,maintenance:false}),'V3 rollout control cannot be written by host');
     await deny(getDoc(doc(guest,control)),'V3 rollout control cannot be read by guest');
     await deny(p3CreateRoom(L,host,code,v3room,player('hostA')),'V3 disabled by default without control');
     assert.equal((await getDoc(ph.gate)).exists(),false);checks++;
     assert.equal((await getDoc(ph.self)).exists(),false);checks++;
     await env.withSecurityRulesDisabled(async ctx=>{
-      await setDoc(doc(ctx.firestore(),control),{createEnabled:'true'});
+      await setDoc(doc(ctx.firestore(),control),{createEnabled:'true',legacyEnabled:false,maintenance:false});
     });
     await deny(p3CreateRoom(L,host,code,v3room,player('hostA')),'V3 string flag cannot enable creation');
     await env.withSecurityRulesDisabled(async ctx=>{
-      await setDoc(doc(ctx.firestore(),control),{createEnabled:true});
+      await setDoc(doc(ctx.firestore(),control),{createEnabled:true,legacyEnabled:false,maintenance:false});
     });
-    await deny(updateDoc(doc(guest,control),{createEnabled:false}),'V3 rollout control cannot be changed by guest');
+    await deny(updateDoc(doc(guest,control),{createEnabled:false,legacyEnabled:false,maintenance:true}),'V3 rollout control cannot be changed by guest');
     await deny(setDoc(ph.room,{...v3room,protocol:3}),'V3 room without gate/host denied');
     await deny(setDoc(ph.gate,{phase:'lobby',count:1,seats:{'1':true}}),'V3 gate alone denied');
     // Both halves remain mandatory: invalid first or last question must reject
@@ -116,6 +213,7 @@ async function main(){
       assert.equal((await getDoc(badRefs.gate)).exists(),false);checks++;
       assert.equal((await getDoc(badRefs.self)).exists(),false);checks++;
     }
+    await deny(p3CreateRoom(L,host,'VWXZAB',{...v3room,votePrivacy:0},player('hostA')),'Private rollout rejects nonprivate V3');
     await allow(p3CreateRoom(L,host,code,v3room,player('hostA')),'V3 browser creates 12-question room atomically');
     await allow(getDoc(po.gate),'V3 outsider exact invite lookup');
     await deny(getDoc(po.room),'V3 outsider private room denied');
@@ -143,29 +241,58 @@ async function main(){
     bad.update(po.gate,{count:21,seats:{...gate.seats,'21':true}});
     bad.set(po.self,{...player('outsider'),seat:'21'});
     await deny(bad.commit(),'V3 direct 21st seat denied');
-    const patch={phase:'voting',roundIndex:0,deadline:Date.now()+30000,scores:Object.fromEntries(ids.map(uid=>[uid,0])),streaks:{},usedDoubles:{},lastResult:null};
+    const patch={phase:'voting',roundIndex:0,deadline:Date.now()+30000,roundStartedAt:L.serverTimestamp(),settlingReason:null,scores:Object.fromEntries(ids.map(uid=>[uid,0])),streaks:{},usedDoubles:{},lastResult:null};
     await deny(updateDoc(ph.room,patch),'V3 start without gate denied');
     await deny(updateDoc(ph.gate,{phase:'voting'}),'V3 gate close without start denied');
     await allow(p3StartRoom(L,host,code,'hostA',patch),'V3 browser starts game atomically');
     await allow(p3JoinRoom(L,guest,code,player('guestB')),'V3 existing player rejoin during voting');
-    await allow(setDoc(doc(host,'rooms',code,'votes','hostA_0'),vote),'V3 host vote');
-    await allow(setDoc(doc(guest,'rooms',code,'votes','guestB_0'),{...vote,uid:'guestB'}),'V3 member vote');
-    await allow(getDocs(query(collection(host,'rooms',code,'votes'),where('roundIndex','==',0))),'V3 settlement query');
+    const v3pair=(db,uid,round)=>{const b=L.writeBatch(db);b.set(doc(db,'rooms',code,'privateBallots',uid+'_'+round),{...vote,uid,roundIndex:round});b.set(doc(db,'rooms',code,'voteReceipts',uid+'_'+round),{uid,roundIndex:round});return b.commit();};
+    await allow(v3pair(host,'hostA',0),'V3 private host vote');
+    await allow(v3pair(guest,'guestB',0),'V3 private member vote');
+    await deny(getDocs(query(collection(host,'rooms',code,'privateBallots'),where('roundIndex','==',0))),'V3 raw ballots denied before close');
+    await allow(updateDoc(ph.room,{phase:'settling',settlingReason:'manual'}),'V3 closes private voting');
+    await allow(getDocs(query(collection(host,'rooms',code,'privateBallots'),where('roundIndex','==',0))),'V3 settlement query');
     await deny(getDocs(collection(outsider,'rooms',code,'votes')),'V3 outsider votes denied during voting');
     await allow(updateDoc(ph.room,{phase:'reveal',scores:patch.scores,streaks:{hostA:0},usedDoubles:{},lastResult}),'V3 existing reveal');
-    await allow(updateDoc(ph.room,{phase:'voting',roundIndex:1,deadline:Date.now()+30000,lastResult:null}),'V3 next question');
+    await allow(updateDoc(ph.room,{phase:'voting',roundIndex:1,deadline:Date.now()+30000,roundStartedAt:L.serverTimestamp(),settlingReason:null,lastResult:null}),'V3 next question');
     await deny(getDoc(po.room),'V3 outsider still denied');
+    const maintenanceLobby='WXZABC';
+    await allow(p3CreateRoom(L,host,maintenanceLobby,v3room,player('hostA')),'Prepare private lobby before maintenance');
     // Rolling back new creation must not strand an existing V3 game.
     await env.withSecurityRulesDisabled(async ctx=>{
-      await setDoc(doc(ctx.firestore(),control),{createEnabled:false});
+      await setDoc(doc(ctx.firestore(),control),{createEnabled:false,legacyEnabled:false,maintenance:true});
     });
     const closedCode='TUVWXY';
     await deny(p3CreateRoom(L,host,closedCode,v3room,player('hostA')),'V3 creation disabled after rollback');
+    await deny(p3JoinRoom(L,guest,maintenanceLobby,player('guestB')),'Maintenance blocks new V3 membership');
+    await allow(p3JoinRoom(L,host,maintenanceLobby,player('hostA')),'Maintenance preserves existing V3 membership');
     assert.equal((await getDoc(p3Refs(L,host,closedCode,'hostA').gate)).exists(),false);checks++;
     await allow(p3JoinRoom(L,guest,code,player('guestB')),'V3 existing rejoin survives creation disable');
-    await allow(setDoc(doc(guest,'rooms',code,'votes','guestB_1'),{...vote,uid:'guestB',roundIndex:1}),'V3 existing voting survives creation disable');
+    await allow(v3pair(guest,'guestB',1),'V3 existing voting survives creation disable');
     await deny(getDocs(collection(outsider,'rooms',code,'votes')),'V3 outsider still denied after rollback');
-    await allow(setDoc(doc(host,'rooms','UVWXYZ'),room()),'Legacy creation survives V3 disable');
+    await deny(setDoc(doc(host,'rooms','UVWXYZ'),room()),'Maintenance does not reopen legacy creation');
+    await deny(setDoc(doc(guest,'rooms','BCDEFG','players','guestB'),{...self,uid:'guestB'}),'Maintenance blocks new legacy membership');
+    await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),control),{createEnabled:false,legacyEnabled:false,maintenance:false}));
+    await deny(setDoc(doc(host,'rooms','UVWXYZ'),room()),'Disabled control does not reopen legacy creation');
+    await deny(p3CreateRoom(L,host,'UVWXYZ',v3room,player('hostA')),'Disabled control denies private creation');
+    await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),control),{createEnabled:true,legacyEnabled:true,maintenance:false}));
+    await deny(p3CreateRoom(L,host,'UVWXYZ',v3room,player('hostA')),'Conflicting control denies private creation');
+    await deny(setDoc(doc(host,'rooms','UVWXYZ'),room()),'Conflicting control denies legacy creation');
+    await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),control),{createEnabled:false,legacyEnabled:false,maintenance:true}));
+    await allow(p3JoinRoom(L,guest,privateCode,{...self,uid:'guestB'}),'Private member rejoin with rollout disabled');
+    await deny(getDoc(doc(guest,privatePath+'/privateBallots/hostA_0')),'Compatible rollback preserves private isolation');
+    await allow(getDocs(query(collection(host,privatePath+'/privateBallots'),where('roundIndex','==',1))),'Compatible rollback preserves host settlement');
+    // Emergency old Rules deny the new namespace outright. This is a privacy-only test,
+    // NOT a supported operational rollback: retain compatible Rules for active rooms.
+    const rollback=await initializeTestEnvironment({projectId:'demo-moqi-party-p1',firestore:{host:'127.0.0.1',port:8081,rules:fs.readFileSync('tests/fixtures/pre-private-firestore.rules','utf8')}});
+    try{
+      for(const uid of ['hostA','guestB','privateOutsider']){
+        const oldDb=rollback.authenticatedContext(uid).firestore();
+        await deny(getDoc(doc(oldDb,privatePath+'/privateBallots/hostA_0')),'Old Rules deny private ballot '+uid);
+        await deny(getDocs(collection(oldDb,privatePath+'/privateBallots')),'Old Rules deny private list '+uid);
+        await deny(getDocs(collection(oldDb,privatePath+'/voteReceipts')),'Old Rules deny private receipts '+uid);
+      }
+    }finally{await rollback.cleanup();}
     console.log('PASS: '+checks+' Firestore security emulator assertions');
   } finally{
     await env.cleanup();

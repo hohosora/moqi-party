@@ -57,10 +57,11 @@ test('stale cached foreground watch refreshes without duplicating listeners',()=
  x.attempts[1].next(server);assert.equal(x.accepted.length,1);
 });
 test('production wiring uses same vote ID, never awaits ACK in submitVote and gates settlement',()=>{
- const submit=src.split('async function submitVote(){')[1].split('async function revealRound(){')[0];
+ const start=src.indexOf('async function submitVote(){'),end=src.indexOf('async function revealRound(',start);
+ assert.ok(start>=0&&end>start);const submit=src.slice(start,end);
  assert.match(submit,/uid\+'_' \+round|uid\+'_'\+round/);
- assert.doesNotMatch(submit,/await L\.setDoc/);assert.match(submit,/delivery\.start\(\)/);
- assert.match(src,/visibilitychange',resumeOnline/);assert.match(src,/disposePendingVote\(\);state\.choice=null/);
+ assert.doesNotMatch(submit,/await L\.setDoc/);assert.match(submit,/delivery\.start\(\)/);assert.match(submit,/writeBatch/);assert.match(submit,/voteReceipts/);assert.match(submit,/batch\.commit\(\)/);
+ assert.match(src,/visibilitychange',\(\)=>\{resumeOnline\(\)/);assert.match(src,/disposePendingVote\(\);state\.choice=null/);
  assert.match(src,/if\(!onlineReady\(true\)\)throw new Error/);
 });
 
@@ -69,4 +70,17 @@ test('offline invalidates last known live status; healthy server event restores 
  x.setOnline(false);x.r.offline();assert.equal(x.r.ready(['room']),false);
  x.setOnline(true);x.r.resume();assert.equal(x.r.ready(['room']),false);
  x.attempts[0].next(server);assert.equal(x.r.ready(['room']),true);x.t.advance(60000);x.r.resume();assert.equal(x.attempts.length,1);
+});
+test('a closed roster uses only verified session data and still requires a live room',()=>{
+ const x=watches();x.watch('room');x.watch('players');
+ const [room,players]=x.attempts;
+ players.next(cache);assert.equal(x.r.seal('players'),false);
+ players.next(server);room.next(server);assert.equal(x.r.seal('players'),true);
+ assert.equal(players.off,true);
+ const count=x.accepted.length;players.next(server);assert.equal(x.accepted.length,count);
+ x.setOnline(false);x.r.offline();assert.equal(x.r.ready(['room','players']),false);
+ x.setOnline(true);x.r.resume();assert.equal(x.r.ready(['room','players']),false);
+ room.next(server);assert.equal(x.r.ready(['room','players']),true);
+ x.watch('players');assert.equal(x.r.ready(['room','players']),false);
+ x.attempts.at(-1).next(server);assert.equal(x.r.ready(['room','players']),true);
 });
