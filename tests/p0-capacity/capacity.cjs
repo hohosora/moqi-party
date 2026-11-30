@@ -194,7 +194,7 @@ async function coverage(path) {
   const r = await fetch(
     "http://127.0.0.1:18081/emulator/v1/projects/demo-moqi-accept:ruleCoverage",
   );
-  assert(r.ok);
+  assert(r.ok,`Rules coverage HTTP ${r.status} ${r.statusText}`);
   await require("node:stream/promises").pipeline(
     require("node:stream").Readable.fromWeb(r.body),
     fs.createWriteStream(path),
@@ -268,7 +268,12 @@ async function net(p, on) {
   const snapshots=await Promise.all(group.map(p=>p.evaluate(()=>({...capacity}))));
   for (const snapshot of snapshots) for(const [k,n] of Object.entries(snapshot))totals[k]=(totals[k]||0)+n;
   // Rules cutoff before owner-only verification queries; clocks are not a billing meter.
-  await coverage(mode + "-after.json");
+  stage="final coverage";
+  // Preserve both independent game evidence and the failure status even
+  // if the emulator coverage endpoint cannot serialize its full report.
+  let coverageFailure=null;
+  try{await coverage(mode + "-after.json");}catch(e){coverageFailure=e;console.log("COVERAGE_FAIL",e.message);}
+  stage="final owner counts";
   for (const coll of ["privateBallots", "voteReceipts", "players"]) {
     const r = await fetch(db + "rooms/" + code + ":runAggregationQuery", {
       method: "POST",
@@ -292,10 +297,13 @@ async function net(p, on) {
   assert.equal((totals.confirmedOwnAtBarrier||0)+(totals.confirmedAckAtBarrier||0),expectedVotes,"each vote must have authoritative delivery evidence");
   fs.writeFileSync(mode + "-result.json", JSON.stringify(totals));
   console.log(JSON.stringify(totals));
+  if(coverageFailure)throw coverageFailure;
+  stage="meter integrity";
   assert(
     totals.listenDocument > 0 &&
       totals.writeStreamACK > 0 &&
       totals.commitACK > 0,
+    'missing listen/write/commit counters',
   );
 })()
   .catch((e) => {

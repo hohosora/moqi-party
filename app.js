@@ -1289,7 +1289,8 @@
     // SDK observes its optimistic transaction precondition. Retry ONLY if a
     // fresh server read proves another admission actually changed the count.
     // Rules remain authoritative; a genuine unchanged-state denial is final.
-    const maxAttempts=5;
+    let maxAttempts=5;
+    const retryStarted=Date.now();
     let joined=false;
     for(let attempt=0;attempt<maxAttempts;attempt++){
       let observedCount=null;
@@ -1302,6 +1303,8 @@
           const g=gate.data();
           if(g.phase!=='lobby')throw new Error('這場已經開始，請向主持人索取新房間代碼。');
           const cap=p3Capacity(g);
+          // Only larger rooms receive a bigger bounded contention budget.
+          if(cap>20)maxAttempts=16;
           if(g.count>=cap)throw new Error('這個房間已滿 '+cap+' 人，請主持人另開一局。');
           const seat=Array.from({length:cap},(_,i)=>String(i+1)).find(x=>!g.seats[x]);
           if(!seat)throw new Error('房間名額同步異常，請稍後重試。');
@@ -1319,8 +1322,13 @@
         if(g.phase!=='lobby')throw new Error('這場已經開始，請向主持人索取新房間代碼。');
         const cap=p3Capacity(g);
         if(g.count>=cap)throw new Error('這個房間已滿 '+cap+' 人，請主持人另開一局。');
-        if(!Number.isInteger(g.count)||g.count<=observedCount||attempt===maxAttempts-1)throw err;
-        await new Promise(resolve=>setTimeout(resolve,40*(attempt+1)));
+        if(!Number.isInteger(g.count)||g.count<=observedCount)throw err;
+        if(attempt===maxAttempts-1||(cap>20&&Date.now()-retryStarted>=30000))
+          throw new Error('多人同時加入，房間名額仍在同步，請稍後重試。');
+        // Avoid synchronized retry waves. No retry on unchanged denial; the
+        // original UID and atomic gate/player transaction remain unchanged.
+        const delay=cap>20?100+Math.floor(Math.random()*Math.min(1800,100*2**attempt)):40*(attempt+1);
+        await new Promise(resolve=>setTimeout(resolve,delay));
       }
     }
     if(!joined)throw new Error('房間名額同步異常，請稍後重試。');

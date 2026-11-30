@@ -89,3 +89,11 @@ joins individually and submits in batches of five. This tests SDK network
 reconnects, not physical devices or real mobile coverage. Large cases may
 fail if the standard runner lacks memory/CPU; report rather than lower
 safety checks. No paid runner or cloud service.
+
+### Final-stage diagnostics
+The first 50-player stress run completed twelve rounds but failed before
+its aggregate results were printed. The exact failing endpoint was not
+recorded. Report coverage HTTP status, then independently verify player,
+ballot and receipt counts even if coverage fails; the overall job still
+fails and cannot publish a capacity PASS. The cutoff remains before admin
+verification. Do not treat partial counts as a complete measurement.
