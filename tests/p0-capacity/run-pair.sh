@@ -40,7 +40,13 @@ for version in "${versions[@]}"; do
     python3 prepare-sdk.py
     node --check capacity.cjs
     node --check meter.js
-    "$repo/node_modules/.bin/firebase" emulators:exec --config firebase.json --project demo-moqi-accept --only auth,firestore "node capacity.cjs $mode"
+    if ! "$repo/node_modules/.bin/firebase" emulators:exec --config firebase.json --project demo-moqi-accept --only auth,firestore "node capacity.cjs $mode"; then
+      # Keep failures fail-closed, but report only relevant local JVM exception classes.
+      if [[ -f firestore-debug.log ]]; then
+        grep -Eo 'java\.lang\.(OutOfMemoryError|StackOverflowError|IllegalArgumentException|IllegalStateException)|com\.google\.protobuf\.[[:alnum:]_]+Exception|RESOURCE_EXHAUSTED|GC overhead limit exceeded|Java heap space' firestore-debug.log | sort | uniq -c || true
+      fi
+      exit 1
+    fi
     python3 coverage-count.py "$mode-before.json" "$mode-after.json" > "$mode-rules.json"
     printf 'P0_CASE %s %s %s\n' "$version" "$sha" "$mode"
     cat "$mode-result.json" "$mode-rules.json"

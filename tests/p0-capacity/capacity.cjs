@@ -191,14 +191,19 @@ async function vote(p,round,index) {
 const mode = process.argv[2];
 assert(["normal", "stress"].includes(mode));
 async function coverage(path) {
-  const r = await fetch(
-    "http://127.0.0.1:18081/emulator/v1/projects/demo-moqi-accept:ruleCoverage",
-  );
-  assert(r.ok,`Rules coverage HTTP ${r.status} ${r.statusText}`);
-  await require("node:stream/promises").pipeline(
-    require("node:stream").Readable.fromWeb(r.body),
-    fs.createWriteStream(path),
-  );
+  // Retry only the local coverage endpoint; do not change gameplay or
+  // substitute incomplete reports. Preserve the original cutoff before owner reads.
+  for(let attempt=1;attempt<=3;attempt++){
+    const r=await fetch("http://127.0.0.1:18081/emulator/v1/projects/demo-moqi-accept:ruleCoverage",{signal:AbortSignal.timeout(60000)});
+    if(r.ok){
+      await require("node:stream/promises").pipeline(require("node:stream").Readable.fromWeb(r.body),fs.createWriteStream(path));
+      return;
+    }
+    const details=(await r.text()).slice(0,500).replace(/[^\x20-\x7e]/g," ");
+    console.log("COVERAGE_HTTP",attempt,r.status,details);
+    if(r.status<500||attempt===3)throw Error(`Rules coverage HTTP ${r.status} ${r.statusText}`);
+    await new Promise(resolve=>setTimeout(resolve,1500*attempt));
+  }
 }
 async function net(p, on) {
   return p.evaluate(async (on) => {

@@ -97,3 +97,16 @@ recorded. Report coverage HTTP status, then independently verify player,
 ballot and receipt counts even if coverage fails; the overall job still
 fails and cannot publish a capacity PASS. The cutoff remains before admin
 verification. Do not treat partial counts as a complete measurement.
+
+### Follow-up diagnostics
+50-player stress at a3c9104 reached 600 confirmed ballots/receipts and all
+50 finished; coverage HTTP 500 was the sole recorded final failure.
+Bounded retries of the local endpoint (three attempts, 60s request timeout)
+and redacted JVM exception classes help distinguish transient errors from
+serialization/resource limits. No substitute for a valid coverage report.
+Large-room admission uses an atomic batch fallback only after an observed
+transaction collision. Rules still require count+1, unique seat and paired
+player. Every batch retry requires fresh evidence of advancing occupancy;
+unchanged denial stops, with at most capacity-1 attempts and a 45s soft
+retry budget (not an SDK operation timeout). The existing 20-player
+transaction path is unchanged. The new path requires independent review.

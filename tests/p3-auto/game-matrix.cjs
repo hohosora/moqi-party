@@ -128,7 +128,14 @@ async function checkRoster(host,hr,code,expected){
 async function admissionEdge(env,n,code,ids,dbs,hr,player,data){
  const host=dbs[0],join=(db,uid)=>p3JoinRoom(L,db,code,player(uid));
  if(edge==='burst'){
-  const attempts=await Promise.allSettled(dbs.slice(1).map((db,i)=>join(db,ids[i+1])));
+  const traces=[],began=performance.now();
+  const attempts=await Promise.allSettled(dbs.slice(1).map(async(db,i)=>{
+   const start=performance.now(),events={};
+   try{return await p3JoinRoom(L,db,code,player(ids[i+1]),(kind)=>{events[kind]=(events[kind]||0)+1;});}
+   finally{traces.push({elapsedMs:Math.round(performance.now()-start),events});}
+  }));
+  const totals={};for(const t of traces)for(const [k,v] of Object.entries(t.events))totals[k]=(totals[k]||0)+v;
+  console.log(JSON.stringify({edge:'burst',capacity:n,accepted:attempts.filter(x=>x.status==='fulfilled').length,rejected:attempts.filter(x=>x.status==='rejected').length,elapsedMs:Math.round(performance.now()-began),maxJoinMs:Math.max(...traces.map(t=>t.elapsedMs)),events:totals}));
   const accepted=[ids[0]],failures=[];
   attempts.forEach((entry,i)=>{
    if(entry.status==='fulfilled')accepted.push(ids[i+1]);
