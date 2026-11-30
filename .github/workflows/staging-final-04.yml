@@ -3,6 +3,9 @@ name: Staging FINAL-04 read-only preflight
 # Read-only management metadata and aggregate monitoring; never deploy or read game documents.
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/staging-final-04.yml'
 
 permissions: {}
 
@@ -117,7 +120,7 @@ jobs:
               require(bool(TOKEN), "Missing short-lived identity token")
               report("## Staging read-only preflight")
               report("Scope: staging only; no Firestore documents or deployments; no automatic quota approval.")
-              project = call("Project identity", BASE + PROJECT)
+              project = call("Project identity", BASE + NUMBER)
               require(project.get("projectId") == PROJECT and project.get("name") == "projects/" + NUMBER,
                       "Project identity mismatch")
               report("- Project identity: PASS")
@@ -126,9 +129,10 @@ jobs:
               report("- Cloud Billing: disabled")
               iam = call("IAM capability test", BASE + PROJECT + ":testIamPermissions", iam_test=ALLOWED | DENIED)
               granted = set(iam.get("permissions", []))
-              report("- Expected IAM permissions confirmed: " + str(len(granted & ALLOWED)) + "/10")
+              report("- Project-level IAM permission samples returned: " + str(len(granted & ALLOWED)) + "/10")
               report("- Forbidden permission samples granted: " + str(len(granted & DENIED)) + "/" + str(len(DENIED)))
               require(ALLOWED <= granted and not (granted & DENIED), "IAM capability test did not match expected scope")
+              report("- Permission samples are not a complete IAM audit or proof of resource-level access.")
               fb = call("Firebase project", "https://firebase.googleapis.com/v1beta1/projects/" + PROJECT)
               require(fb.get("projectId") == PROJECT and str(fb.get("projectNumber")) == NUMBER,
                       "Firebase project identity mismatch")
@@ -161,7 +165,8 @@ jobs:
               report("- Rules source SHA-256 (sorted name/content JSON, LF): " + hashlib.sha256(canonical.encode()).hexdigest())
               appcheck = call("App Check", "https://firebaseappcheck.googleapis.com/v1beta/projects/" + NUMBER +
                               "/services/firestore.googleapis.com")
-              require(appcheck.get("enforcementMode") == "ENFORCED", "Firestore App Check not enforced or unknown")
+              require(appcheck.get("name") == "projects/" + NUMBER + "/services/firestore.googleapis.com"
+                      and appcheck.get("enforcementMode") == "ENFORCED", "Firestore App Check identity or enforcement unknown")
               report("- Firestore App Check: ENFORCED")
               now = dt.datetime.now(dt.timezone.utc)
               local = now.astimezone(ZoneInfo("America/Los_Angeles"))
@@ -204,12 +209,153 @@ jobs:
               report("Cloud telemetry is delayed and is not the quota ledger. Production billing, exact remaining quota,")
               report("existing room safety, original lease release, rollback and deployment permissions are not verified.")
           
-          try:
-              main()
-          except Stop as e:
-              report("## HOLD: " + str(e))
-              sys.exit(1)
-          except Exception:
-              report("## HOLD: unexpected response or local processing error")
-              sys.exit(1)
+          if __name__ == "__main__":
+              try:
+                  main()
+              except Stop as e:
+                  report("## HOLD: " + str(e))
+                  sys.exit(1)
+              except Exception:
+                  report("## HOLD: unexpected response or local processing error")
+                  sys.exit(1)
           PY
+  offline-preflight-check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compile exact embedded preflight and exercise offline fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'TEST'
+          import io
+          import json
+          import os
+          import pathlib
+          import tempfile
+          import textwrap
+          import unittest
+          import urllib.error
+          from unittest.mock import patch
+          
+          path = pathlib.Path(".github/workflows/staging-final-04.yml")
+          source = path.read_text(encoding="utf-8")
+          payload = textwrap.dedent(source.split("          python3 - <<'PY'\n", 1)[1].split("\n          PY\n", 1)[0])
+          code = compile(payload, str(path) + ":preflight", "exec")
+          project = "moqi-party-staging"
+          number = "608129531009"
+          
+          class FakeResponse(io.BytesIO):
+              pass
+          
+          class ProbeTests(unittest.TestCase):
+              def setUp(self):
+                  self.tmp = tempfile.TemporaryDirectory()
+                  self.addCleanup(self.tmp.cleanup)
+                  self.summary = pathlib.Path(self.tmp.name) / "summary"
+                  self.ns = {"__name__": "offline_probe"}
+                  with patch.dict(os.environ, {"PROBE_TOKEN": "fake-test-token", "GITHUB_STEP_SUMMARY": str(self.summary)}):
+                      exec(code, self.ns)
+                  self.mode = "normal"
+                  self.calls = []
+                  self.ns["call"] = self.fake_call
+          
+              def fake_call(self, label, url, params=None, iam_test=None):
+                  self.calls.append(label)
+                  self.assertNotIn("projects/moqi-party/", url)
+                  if label == "Project identity":
+                      self.assertTrue(url.endswith(number))
+                      return {"projectId": project if self.mode != "wrong_project" else "wrong", "name": "projects/" + number}
+                  if label == "Billing":
+                      return {} if self.mode == "unknown_billing" else {"billingEnabled": self.mode == "billing"}
+                  if label == "IAM capability test":
+                      self.assertEqual(iam_test, self.ns["ALLOWED"] | self.ns["DENIED"])
+                      granted = set(self.ns["ALLOWED"])
+                      if self.mode == "extra_permission":
+                          granted.add("datastore.entities.get")
+                      if self.mode == "missing_permission":
+                          granted.remove("firebase.projects.get")
+                      return {"permissions": sorted(granted)}
+                  if label == "Firebase project":
+                      return {"projectId": project, "projectNumber": number}
+                  if label == "Hosting sites":
+                      return {"sites": [{"name": "projects/" + number + "/sites/" + project}]}
+                  if label == "Hosting site":
+                      return {"name": "projects/" + number + "/sites/" + project}
+                  if label == "Hosting live channel":
+                      if self.mode == "hosting_denied":
+                          raise self.ns["Stop"]("Hosting live channel: HTTP 403")
+                      return {"release": {"version": {"name": "sites/" + project + "/versions/fixture"}}}
+                  if label == "Rules release":
+                      return {"rulesetName": "projects/" + (number if self.mode != "foreign_rules" else "999") + "/rulesets/fixture"}
+                  if label == "Rules source":
+                      return {"source": {"files": [{"name": "firestore.rules", "content": "fixture"}]}}
+                  if label == "App Check":
+                      return {"name": "projects/" + number + "/services/firestore.googleapis.com",
+                              "enforcementMode": "UNENFORCED" if self.mode == "appcheck_off" else "ENFORCED"}
+                  if label.startswith("Monitoring descriptor "):
+                      return {"type": url.split("metricDescriptors/")[1], "metricKind": "DELTA", "valueType": "INT64"}
+                  if label.startswith("Monitoring "):
+                      self.assertIn('project = "' + project + '"', params["filter"])
+                      if self.mode == "partial_metrics":
+                          return {"nextPageToken": "fixture"}
+                      if self.mode == "no_metrics":
+                          return {}
+                      return {"timeSeries": [{"resource": {"labels": {"resource_container": number, "database_id": "(default)"}},
+                          "points": [{"interval": {"endTime": "2026-11-30T10:00:00Z"}, "value": {"int64Value": "2"}}]}]}
+                  self.fail("Unexpected fixture request: " + label)
+          
+              def output(self):
+                  return self.summary.read_text(encoding="utf-8")
+          
+              def test_normal(self):
+                  self.ns["main"]()
+                  self.assertIn("Observed read operations: 2", self.output())
+                  self.assertIn("deployment remains HOLD", self.output())
+                  self.assertNotIn("fake-test-token", self.output())
+          
+              def test_missing_metrics_not_zero(self):
+                  self.mode = "no_metrics"
+                  self.ns["main"]()
+                  self.assertEqual(self.output().count("UNKNOWN (no data points)"), 3)
+          
+              def test_fail_closed_cases(self):
+                  for mode, last in [
+                      ("wrong_project", "Project identity"), ("billing", "Billing"),
+                      ("unknown_billing", "Billing"), ("extra_permission", "IAM capability test"),
+                      ("missing_permission", "IAM capability test"), ("hosting_denied", "Hosting live channel"),
+                      ("foreign_rules", "Rules release"), ("appcheck_off", "App Check"),
+                      ("partial_metrics", "Monitoring read"),
+                  ]:
+                      with self.subTest(mode=mode):
+                          self.mode, self.calls = mode, []
+                          with self.assertRaises(self.ns["Stop"]):
+                              self.ns["main"]()
+                          self.assertEqual(self.calls[-1], last)
+          
+              def test_request_boundary(self):
+                  ns = {"__name__": "offline_probe"}
+                  with patch.dict(os.environ, {"PROBE_TOKEN": "fake-test-token", "GITHUB_STEP_SUMMARY": str(self.summary)}):
+                      exec(code, ns)
+                  class Opener:
+                      def open(self, req, timeout):
+                          self.request = req
+                          return FakeResponse(b"{}")
+                  opener = Opener()
+                  ns["opener"] = opener
+                  ns["call"]("fixture", ns["BASE"] + number)
+                  self.assertEqual(opener.request.get_method(), "GET")
+                  with self.assertRaises(ns["Stop"]):
+                      ns["call"]("fixture", "https://example.invalid", iam_test={"fixture"})
+                  ns["call"]("fixture", ns["BASE"] + project + ":testIamPermissions", iam_test={"firebase.projects.get"})
+                  self.assertEqual(opener.request.get_method(), "POST")
+                  self.assertEqual(json.loads(opener.request.data), {"permissions": ["firebase.projects.get"]})
+          
+          unittest.main(verbosity=2)
+          TEST
