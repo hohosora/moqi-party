@@ -204,19 +204,19 @@ service cloud.firestore {
     // Constant-size checks: four answer counts; no per-member reads.
     // Host still supplies scores; this is shape consistency, not trusted scoring.
     function validCount(v,n) { return v is int && v >= 0 && v <= n; }
-    function validResultIndex(c,i,top,cold) {
-      let v = c[i];
-      let hot = v > 0 && v >= c[0] && v >= c[1] && v >= c[2] && v >= c[3];
-      let low = v > 0 && !hot
-        && (c[0] == 0 || v <= c[0]) && (c[1] == 0 || v <= c[1])
-        && (c[2] == 0 || v <= c[2]) && (c[3] == 0 || v <= c[3]);
-      return (i in top) == hot && (i in cold) == low;
+    function maxPair(a,b) { return a >= b ? a : b; }
+    function minPositivePair(a,b) { return a == 0 ? b : b == 0 ? a : a <= b ? a : b; }
+    function validResultIndex(v,i,hi,lo,top,cold) {
+      return (i in top) == (hi > 0 && v == hi)
+        && (i in cold) == (lo > 0 && lo < hi && v == lo);
     }
     function validV3Result(data) {
       let roster = resource.data.scores.keys();
       let n = roster.size();
       let r = data.lastResult;
       let c = r.counts;
+      let hi = maxPair(maxPair(c[0],c[1]),maxPair(c[2],c[3]));
+      let lo = minPositivePair(minPositivePair(c[0],c[1]),minPositivePair(c[2],c[3]));
       return roster.hasAll(data.scores.keys()) && data.scores.keys().hasAll(roster)
         && roster.hasAll(data.streaks.keys()) && roster.hasAll(data.usedDoubles.keys())
         && roster.hasAll(r.gains.keys())
@@ -225,8 +225,8 @@ service cloud.firestore {
         && c[0]+c[1]+c[2]+c[3] == r.totalVotes
         && r.top.hasOnly([0,1,2,3]) && r.cold.hasOnly([0,1,2,3])
         && r.top.size() == r.top.toSet().size() && r.cold.size() == r.cold.toSet().size()
-        && validResultIndex(c,0,r.top,r.cold) && validResultIndex(c,1,r.top,r.cold)
-        && validResultIndex(c,2,r.top,r.cold) && validResultIndex(c,3,r.top,r.cold);
+        && validResultIndex(c[0],0,hi,lo,r.top,r.cold) && validResultIndex(c[1],1,hi,lo,r.top,r.cold)
+        && validResultIndex(c[2],2,hi,lo,r.top,r.cold) && validResultIndex(c[3],3,hi,lo,r.top,r.cold);
     }
     function validRoundResult(data) {
       let cap = capacityOf(resource.data);
