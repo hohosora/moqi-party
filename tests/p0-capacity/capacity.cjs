@@ -8,6 +8,10 @@ const project = "demo-moqi-accept",
     "http://127.0.0.1:18081/v1/projects/" +
     project +
     "/databases/(default)/documents/";
+// Only this isolated loopback harness may request larger rooms.
+const players = Number(process.env.MOQI_BROWSER_CAPACITY ?? "20");
+assert([20,30,50].includes(players));
+const rounds=12, expectedVotes=players*rounds;
 const server = http.createServer((q, r) => {
   const path = new URL(q.url, base).pathname;
   if (!/^\/(old|new)\/[\w./-]*$/.test(path) || path.includes("..")) {
@@ -37,7 +41,13 @@ const server = http.createServer((q, r) => {
   // Test-only probe, applied identically to archived baseline and candidate.
   // Never deploy or write this hook into the product source.
   if (path.endsWith("/app.js")) {
-    const source=fs.readFileSync(f,"utf8"), marker="window.__GAME_TEST__={";
+    let source=fs.readFileSync(f,"utf8");
+    const marker="window.__GAME_TEST__={";
+    if(players>20){
+      const capMarker="const P3_PUBLIC_CAPACITY=20;";
+      assert.equal(source.split(capMarker).length,2,"isolated large-capacity build marker");
+      source=source.replace(capMarker,"const P3_PUBLIC_CAPACITY="+players+";");
+    }
     assert.equal(source.split(marker).length,2);
     return r.end(source.replace(marker,marker+
       "capacityState:()=>({round:state.room?.roundIndex,phase:state.room?.phase,ready:onlineReady(true),baseReady:onlineReady(false),receiptReady:state.recovery?.ready(['votes'])===true,ownReady:state.recovery?.ready(['own-vote'])===true,ownConfirmed:Boolean(myVote()),delivery:state.voteSubmitState,receiptCount:currentVoteCount(),slots:state.recovery?.state()||[]}),capacityOffline:()=>state.recovery?.offline(),"));
@@ -56,6 +66,7 @@ async function gate(mode) {
     maintenance: mode === "maintenance",
   }))
     fields[k] = { booleanValue: v };
+  if(players>20)fields.maxPlayers={integerValue:String(players)};
   let r = await fetch(db + "rolloutControls/p3Admission", {
     method: "PATCH",
     headers: {
@@ -119,6 +130,7 @@ async function host(v, ok) {
   await click(p, "choose-host-custom");
   await p.locator("[name=rounds]").selectOption("12");
   await p.locator("[name=seconds]").selectOption("60");
+  if(players>20)await p.locator("[name=maxPlayers]").selectOption(String(players));
   await p.locator("[name=nickname]").fill("Host");
   await click(p, "host");
   return outcome(p, ok);
@@ -207,8 +219,8 @@ async function net(p, on) {
   const group = [h];
   await h.evaluate(()=>{if(typeof window.__GAME_TEST__?.capacityState!=="function")throw Error("missing isolated probe");});
   stage = "join";
-  for (let j = 1; j < 20; ) {
-    const n = Math.min(mode === "stress" ? 3 : 1, 20 - j);
+  for (let j = 1; j < players; ) {
+    const n = Math.min(mode === "stress" ? 3 : 1, players - j);
     group.push(
       ...(await Promise.all(
         Array.from({ length: n }, () => join("new", code, true)),
@@ -217,13 +229,13 @@ async function net(p, on) {
     j += n;
   }
   await click(h, "start");
-  for (let round = 0; round < 12; round++) {
+  for (let round = 0; round < rounds; round++) {
     stage = "vote " + (round + 1);
     await Promise.all(
       group.map((p) => p.locator("[data-choice]").first().waitFor()),
     );
     if (mode === "stress") {
-      const cycle = group.slice(1, 6);
+      const cycle = group.slice(1, 1+Math.ceil(players/4));
       await Promise.all(cycle.map(p=>p.evaluate(()=>window.__GAME_TEST__.capacityOffline())));
       await Promise.all(cycle.map((p) => net(p, false)));
       await new Promise(r=>setTimeout(r,250)); // fixed offline dwell, not a readiness guess
@@ -232,13 +244,13 @@ async function net(p, on) {
     stage = "readiness " + (round + 1);
     await Promise.all(group.map((p,i)=>ready(p,round,i)));
     stage = "delivery " + (round + 1);
-    for (let j = 0; j < 20; ) {
-      const n = mode === "stress" ? 20 : 5;
+    for (let j = 0; j < players; ) {
+      const n = mode === "stress" ? players : 5;
       await Promise.all(group.slice(j, j + n).map((p,i)=>vote(p,round,j+i)));
       j += n;
     }
     stage = "host receipts " + (round + 1);
-    await waitProbe(h,s=>s.phase==="voting"&&s.round===round&&s.receiptReady&&s.receiptCount===20,"host confirmed receipt roster "+(round+1));
+    await waitProbe(h,s=>s.phase==="voting"&&s.round===round&&s.receiptReady&&s.receiptCount===players,"host confirmed receipt roster "+(round+1));
     stage = "settle " + (round + 1);
     if (!(await h.locator("[data-action=next]").count())) {
       await h
@@ -250,9 +262,8 @@ async function net(p, on) {
     await click(h, "next");
     console.log(mode, "settled", round + 1);
   }
-  await Promise.all(
-    group.map((p) => p.locator("[data-action=leave]").first().waitFor()),
-  );
+  stage="finished";
+  await Promise.all(group.map((p,i)=>waitProbe(p,s=>s.phase==="finished"&&s.round===rounds-1,"finished client "+i)));
   const totals = {};
   const snapshots=await Promise.all(group.map(p=>p.evaluate(()=>({...capacity}))));
   for (const snapshot of snapshots) for(const [k,n] of Object.entries(snapshot))totals[k]=(totals[k]||0)+n;
@@ -276,12 +287,11 @@ async function net(p, on) {
     totals["confirmed_" + coll] = Number(
       (await r.json())[0].result.aggregateFields.n.integerValue,
     );
-    assert.equal(totals["confirmed_" + coll], coll === "players" ? 20 : 240);
+    assert.equal(totals["confirmed_" + coll], coll === "players" ? players : expectedVotes);
   }
-  assert.equal((totals.confirmedOwnAtBarrier||0)+(totals.confirmedAckAtBarrier||0),240,"each vote must have authoritative delivery evidence");
+  assert.equal((totals.confirmedOwnAtBarrier||0)+(totals.confirmedAckAtBarrier||0),expectedVotes,"each vote must have authoritative delivery evidence");
   fs.writeFileSync(mode + "-result.json", JSON.stringify(totals));
   console.log(JSON.stringify(totals));
-  fs.writeFileSync(mode + "-result.json", JSON.stringify(totals));
   assert(
     totals.listenDocument > 0 &&
       totals.writeStreamACK > 0 &&

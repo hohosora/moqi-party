@@ -20,6 +20,8 @@ jobs:
       fail-fast: false
       matrix:
         scenario: [normal, stress]
+        players: [20, 30, 50]
+      max-parallel: 2
     steps:
       - uses: actions/checkout@v7
         with:
@@ -47,4 +49,5 @@ jobs:
           BASELINE_SHA: '0ce9081d694709a48a7e1317e4ef81e2a185ab4f'
           CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
           SCENARIO: ${{ matrix.scenario }}
-        run: bash tests/p0-capacity/run-pair.sh "$BASELINE_SHA" "$CANDIDATE_SHA" "$SCENARIO"
+          PLAYERS: ${{ matrix.players }}
+        run: bash tests/p0-capacity/run-pair.sh "$BASELINE_SHA" "$CANDIDATE_SHA" "$SCENARIO" "$PLAYERS"

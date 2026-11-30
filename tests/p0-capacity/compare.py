@@ -6,11 +6,11 @@ from pathlib import Path
 def read(p):
     return json.loads(Path(p).read_text())
 
-def extract(path, mode):
+def extract(path, mode, players=20):
     p = Path(path)
     m = read(p / (mode + "-result.json"))
     c = read(p / (mode + "-rules.json"))
-    for key, expected in (("confirmed_players",20),("confirmed_privateBallots",240),("confirmed_voteReceipts",240)):
+    for key, expected in (("confirmed_players",players),("confirmed_privateBallots",players*12),("confirmed_voteReceipts",players*12)):
         if m.get(key) != expected:
             raise ValueError(f"incomplete game: {key}={m.get(key)}")
     for key in ("listenDocument", "distinctWithinSubscription", "listenOpen"):
@@ -40,6 +40,14 @@ def extract(path, mode):
     return out
 
 if __name__ == "__main__":
+    if sys.argv[1] == "--candidate-only":
+        _, candidate, mode, raw_players = sys.argv[1:]
+        players=int(raw_players)
+        if players not in (30,50) or mode not in ("normal","stress"):
+            raise ValueError("invalid isolated capacity scenario")
+        metrics=extract(candidate,mode,players)
+        print(json.dumps({"schema":"moqi-p0-coverage-v2","scenario":mode,"players":players,"rounds":12,"candidate":metrics,"baseline":None,"billing":"not measured","registerLookup":"not measured"},ensure_ascii=False,sort_keys=True))
+        sys.exit(0)
     baseline, candidate, mode = sys.argv[1:]
     if mode not in ("normal","stress"):
         raise ValueError("invalid scenario")

@@ -6,6 +6,9 @@ tools="$repo/tests/p0-capacity"
 baseline="${1:?baseline SHA}"
 candidate="${2:?candidate SHA}"
 mode="${3:?normal or stress}"
+players="${4:-20}"
+[[ "$players" == 20 || "$players" == 30 || "$players" == 50 ]]
+export MOQI_BROWSER_CAPACITY="$players"
 [[ "$baseline" =~ ^[0-9a-f]{40}$ && "$candidate" =~ ^[0-9a-f]{40}$ ]]
 [[ "$mode" == normal || "$mode" == stress ]]
 git -C "$repo" cat-file -e "$baseline^{commit}"
@@ -23,7 +26,10 @@ node --test "$tools/meter.test.cjs"
 python3 "$tools/coverage-count.test.py"
 unset GOOGLE_APPLICATION_CREDENTIALS FIREBASE_TOKEN
 # Each case starts a fresh emulator process with identical settings.
-for version in baseline candidate; do
+versions=(baseline candidate)
+# The baseline does not support 30/50. Never fabricate a large-room baseline.
+if [[ "$players" != 20 ]]; then versions=(candidate); fi
+for version in "${versions[@]}"; do
   if [[ "$version" == baseline ]]; then sha="$baseline"; else sha="$candidate"; fi
   case_dir="$work/$version"
   mkdir -p "$case_dir/new"
@@ -41,11 +47,20 @@ for version in baseline candidate; do
     printf '\n'
   )
 done
-comparison="$(python3 "$tools/compare.py" "$work/baseline" "$work/candidate" "$mode")"
-printf 'P0_PAIR baseline=%s candidate=%s mode=%s\n%s\n' "$baseline" "$candidate" "$mode" "$comparison"
+if [[ "$players" == 20 ]]; then
+  comparison="$(python3 "$tools/compare.py" "$work/baseline" "$work/candidate" "$mode")"
+  printf 'P0_PAIR baseline=%s candidate=%s mode=%s\n%s\n' "$baseline" "$candidate" "$mode" "$comparison"
+else
+  comparison="$(python3 "$tools/compare.py" --candidate-only "$work/candidate" "$mode" "$players")"
+  printf 'P0_LARGE candidate=%s players=%s mode=%s\n%s\n' "$candidate" "$players" "$mode" "$comparison"
+fi
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
   {
-    printf '### P0 capacity comparison: %s\n\nBaseline: `%s` · Candidate: `%s`\n\n' "$mode" "$baseline" "$candidate"
+    if [[ "$players" == 20 ]]; then
+      printf '### P0 capacity comparison: %s\n\nBaseline: `%s` · Candidate: `%s`\n\n' "$mode" "$baseline" "$candidate"
+    else
+      printf '### P0 candidate-only capacity: %s players · %s\n\nCandidate: `%s`\n\n' "$players" "$mode" "$candidate"
+    fi
     printf '```json\n%s\n```\n' "$comparison"
   } >> "$GITHUB_STEP_SUMMARY"
 fi

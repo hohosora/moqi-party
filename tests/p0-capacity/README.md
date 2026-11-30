@@ -74,3 +74,18 @@ both paths separately, require all 20 authoritative host receipts each
 round before reveal, and verify 240 delivery confirmations plus independent
 owner counts. No relaxation of product Rules or production readiness.
 This is a test-harness correction, not a proven root-cause diagnosis.
+
+### Isolated 30/50 browser capacity
+20 players retains same-tool baseline/candidate pairs. 30 and 50 use
+candidate-only absolute V2 counters: the baseline cannot create those
+rooms. The loopback test server changes the public-capacity constant in
+its served copy only, then uses the actual host dropdown and an explicit
+local emulator admin cap. No production build or control is changed.
+Twelve rounds, all N participants confirm each vote, host confirms N
+receipts per round, all clients observe finished, and independent owner
+counts confirm N players and 12*N ballots/receipts. Stress reconnects
+ceil(N/4) guests each round and submits N votes concurrently; normal
+joins individually and submits in batches of five. This tests SDK network
+reconnects, not physical devices or real mobile coverage. Large cases may
+fail if the standard runner lacks memory/CPU; report rather than lower
+safety checks. No paid runner or cloud service.
