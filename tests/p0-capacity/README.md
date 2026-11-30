@@ -61,3 +61,16 @@ proxy is also retained. Neither is a billing estimate. All counters
 initialize explicitly; incomplete classifications fail comparison.
 Meter fixture covers RESET, resume, ambiguous reopen, multiple targets,
 removed membership, unknown and zero COUNT. RegisterLookup is still absent.
+
+### V2 bounded readiness diagnostic
+Run 46345879620: both scenarios failed in the baseline first round; no
+candidate data. V2 counter fixtures passed. The previous generic
+waitForFunction timeout did not identify readiness vs own confirmation.
+Use Node-driven 100ms polling with a 25s budget for each named gate;
+log only anonymous client index, round, phase, readiness/slot states and
+delivery status on failure. Accept server write ACK or authoritative
+own-ballot confirmation (the product's existing sent semantics), count
+both paths separately, require all 20 authoritative host receipts each
+round before reveal, and verify 240 delivery confirmations plus independent
+owner counts. No relaxation of product Rules or production readiness.
+This is a test-harness correction, not a proven root-cause diagnosis.

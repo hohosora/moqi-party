@@ -40,7 +40,7 @@ const server = http.createServer((q, r) => {
     const source=fs.readFileSync(f,"utf8"), marker="window.__GAME_TEST__={";
     assert.equal(source.split(marker).length,2);
     return r.end(source.replace(marker,marker+
-      "capacityReady:()=>state.room?.phase==='voting'&&onlineReady(true),capacityRound:()=>state.room?.roundIndex,capacityOwnConfirmed:()=>Boolean(myVote()),capacityOffline:()=>state.recovery?.offline(),"));
+      "capacityState:()=>({round:state.room?.roundIndex,phase:state.room?.phase,ready:onlineReady(true),baseReady:onlineReady(false),receiptReady:state.recovery?.ready(['votes'])===true,ownReady:state.recovery?.ready(['own-vote'])===true,ownConfirmed:Boolean(myVote()),delivery:state.voteSubmitState,receiptCount:currentVoteCount(),slots:state.recovery?.state()||[]}),capacityOffline:()=>state.recovery?.offline(),"));
   }
   fs.createReadStream(f).pipe(r);
 });
@@ -146,15 +146,35 @@ async function join(v, code, ok, p) {
   await click(p, "join");
   return outcome(p, ok);
 }
-async function ready(p,round) {
-  await p.waitForFunction(r=>window.__GAME_TEST__?.capacityRound()===r&&window.__GAME_TEST__.capacityReady(),round);
+// Poll from Node, not a renderer requestAnimationFrame loop (20 contexts may
+// be background-throttled). Every gate remains bounded and fails closed.
+async function probe(p) {
+  return p.evaluate(()=>window.__GAME_TEST__?.capacityState?.()??null);
 }
-async function vote(p) {
+async function waitProbe(p,predicate,label) {
+  const end=Date.now()+25000;
+  let last=null;
+  do {
+    last=await probe(p);
+    if(last&&predicate(last))return last;
+    await new Promise(r=>setTimeout(r,100));
+  } while(Date.now()<end);
+  throw Error(label+" timeout; state="+JSON.stringify(last));
+}
+async function ready(p,round,index) {
+  return waitProbe(p,s=>s.phase==="voting"&&s.round===round&&s.ready,"ready round "+(round+1)+" client "+index);
+}
+async function vote(p,round,index) {
   await p.locator("[data-choice]").first().click();
   await p.locator("[data-guess]").first().click();
   await click(p, "submit");
   await p.getByText("答案已成功送達", { exact: false }).first().waitFor();
-  await p.waitForFunction(()=>window.__GAME_TEST__?.capacityOwnConfirmed());
+  // makeVoteDelivery reports sent only on a successful write ACK or
+  // authoritative own-ballot snapshot. Both are valid server confirmation.
+  // Record which path won; the host receipt barrier and final owner counts
+  // independently confirm all paired immutable documents.
+  const s=await waitProbe(p,s=>s.round===round&&(s.ownConfirmed||s.delivery==="sent"),"delivery round "+(round+1)+" client "+index);
+  await p.evaluate(own=>addCount(own?"confirmedOwnAtBarrier":"confirmedAckAtBarrier"),s.ownConfirmed);
 }
 const mode = process.argv[2];
 assert(["normal", "stress"].includes(mode));
@@ -185,6 +205,7 @@ async function net(p, on) {
   const h = await host("new", true),
     code = await h.locator(".code-digits").innerText();
   const group = [h];
+  await h.evaluate(()=>{if(typeof window.__GAME_TEST__?.capacityState!=="function")throw Error("missing isolated probe");});
   stage = "join";
   for (let j = 1; j < 20; ) {
     const n = Math.min(mode === "stress" ? 3 : 1, 20 - j);
@@ -208,12 +229,16 @@ async function net(p, on) {
       await new Promise(r=>setTimeout(r,250)); // fixed offline dwell, not a readiness guess
       await Promise.all(cycle.map((p) => net(p, true)));
     }
-    await Promise.all(group.map(p=>ready(p,round)));
+    stage = "readiness " + (round + 1);
+    await Promise.all(group.map((p,i)=>ready(p,round,i)));
+    stage = "delivery " + (round + 1);
     for (let j = 0; j < 20; ) {
       const n = mode === "stress" ? 20 : 5;
-      await Promise.all(group.slice(j, j + n).map(vote));
+      await Promise.all(group.slice(j, j + n).map((p,i)=>vote(p,round,j+i)));
       j += n;
     }
+    stage = "host receipts " + (round + 1);
+    await waitProbe(h,s=>s.phase==="voting"&&s.round===round&&s.receiptReady&&s.receiptCount===20,"host confirmed receipt roster "+(round+1));
     stage = "settle " + (round + 1);
     if (!(await h.locator("[data-action=next]").count())) {
       await h
@@ -253,6 +278,7 @@ async function net(p, on) {
     );
     assert.equal(totals["confirmed_" + coll], coll === "players" ? 20 : 240);
   }
+  assert.equal((totals.confirmedOwnAtBarrier||0)+(totals.confirmedAckAtBarrier||0),240,"each vote must have authoritative delivery evidence");
   fs.writeFileSync(mode + "-result.json", JSON.stringify(totals));
   console.log(JSON.stringify(totals));
   fs.writeFileSync(mode + "-result.json", JSON.stringify(totals));
