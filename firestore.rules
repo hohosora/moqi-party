@@ -80,7 +80,10 @@ service cloud.firestore {
       return before.phase == 'lobby' && before.count >= 2
         && sameCapacity(data,before) && before.count <= capacityOf(data)
         && after.phase == 'voting' && after.diff(before).affectedKeys().hasOnly(['phase'])
-        && data.scores.size() == before.count;
+        && data.scores.size() == before.count
+        && data.scores.values().hasOnly([0])
+        && data.streaks is map && data.streaks.size() == 0
+        && data.usedDoubles is map && data.usedDoubles.size() == 0;
     }
     function privateVoteRoom(code) {
       let room = get(roomPath(code)).data;
@@ -198,6 +201,33 @@ service cloud.firestore {
           ? (data.roundStartedAt is timestamp && data.roundStartedAt == request.time && data.settlingReason == null)
           : !('roundStartedAt' in data) && !('settlingReason' in data));
     }
+    // Constant-size checks: four answer counts; no per-member reads.
+    // Host still supplies scores; this is shape consistency, not trusted scoring.
+    function validCount(v,n) { return v is int && v >= 0 && v <= n; }
+    function validResultIndex(c,i,top,cold) {
+      let v = c[i];
+      let hot = v > 0 && v >= c[0] && v >= c[1] && v >= c[2] && v >= c[3];
+      let low = v > 0 && !hot
+        && (c[0] == 0 || v <= c[0]) && (c[1] == 0 || v <= c[1])
+        && (c[2] == 0 || v <= c[2]) && (c[3] == 0 || v <= c[3]);
+      return (i in top) == hot && (i in cold) == low;
+    }
+    function validV3Result(data) {
+      let roster = resource.data.scores.keys();
+      let n = roster.size();
+      let r = data.lastResult;
+      let c = r.counts;
+      return roster.hasAll(data.scores.keys()) && data.scores.keys().hasAll(roster)
+        && roster.hasAll(data.streaks.keys()) && roster.hasAll(data.usedDoubles.keys())
+        && roster.hasAll(r.gains.keys())
+        && r.totalVotes <= n
+        && validCount(c[0],n) && validCount(c[1],n) && validCount(c[2],n) && validCount(c[3],n)
+        && c[0]+c[1]+c[2]+c[3] == r.totalVotes
+        && r.top.hasOnly([0,1,2,3]) && r.cold.hasOnly([0,1,2,3])
+        && r.top.size() == r.top.toSet().size() && r.cold.size() == r.cold.toSet().size()
+        && validResultIndex(c,0,r.top,r.cold) && validResultIndex(c,1,r.top,r.cold)
+        && validResultIndex(c,2,r.top,r.cold) && validResultIndex(c,3,r.top,r.cold);
+    }
     function validRoundResult(data) {
       let cap = capacityOf(resource.data);
       return data.scores is map && data.scores.size() <= cap
@@ -212,9 +242,7 @@ service cloud.firestore {
         && data.lastResult.totalVotes is int
         && data.lastResult.totalVotes >= 0 && data.lastResult.totalVotes <= cap
         && data.lastResult.gains is map && data.lastResult.gains.size() <= cap
-        && (!isV3(resource.data) || (data.scores.keys().hasAll(resource.data.scores.keys())
-          && resource.data.scores.keys().hasAll(data.scores.keys())
-          && data.lastResult.totalVotes <= resource.data.scores.size()));
+        && (!isV3(resource.data) || validV3Result(data));
     }
     function onlyUpdated(fields) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);

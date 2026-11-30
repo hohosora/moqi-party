@@ -20,6 +20,7 @@ export CI=1
 export FIREBASE_CLI_DISABLE_UPDATE_CHECK=true
 export GCLOUD_PROJECT=demo-moqi-accept
 node --test "$tools/meter.test.cjs"
+python3 "$tools/coverage-count.test.py"
 unset GOOGLE_APPLICATION_CREDENTIALS FIREBASE_TOKEN
 # Each case starts a fresh emulator process with identical settings.
 for version in baseline candidate; do

@@ -244,6 +244,11 @@ async function main(){
     const patch={phase:'voting',roundIndex:0,deadline:Date.now()+30000,roundStartedAt:L.serverTimestamp(),settlingReason:null,scores:Object.fromEntries(ids.map(uid=>[uid,0])),streaks:{},usedDoubles:{},lastResult:null};
     await deny(updateDoc(ph.room,patch),'V3 start without gate denied');
     await deny(updateDoc(ph.gate,{phase:'voting'}),'V3 gate close without start denied');
+    // Raw atomic starts must not smuggle scores or power-up state.
+    const rawStart=p=>{const b=L.writeBatch(host);b.update(ph.gate,{phase:'voting'});b.update(ph.room,{...patch,...p});return b.commit();};
+    await deny(rawStart({scores:{...patch.scores,hostA:1}}),'V3 nonzero starting score denied');
+    await deny(rawStart({streaks:{hostA:1}}),'V3 preloaded streak denied');
+    await deny(rawStart({usedDoubles:{hostA:true}}),'V3 preloaded double denied');
     await allow(p3StartRoom(L,host,code,'hostA',patch),'V3 browser starts game atomically');
     await allow(p3JoinRoom(L,guest,code,player('guestB')),'V3 existing player rejoin during voting');
     const v3pair=(db,uid,round)=>{const b=L.writeBatch(db);b.set(doc(db,'rooms',code,'privateBallots',uid+'_'+round),{...vote,uid,roundIndex:round});b.set(doc(db,'rooms',code,'voteReceipts',uid+'_'+round),{uid,roundIndex:round});return b.commit();};
@@ -253,7 +258,17 @@ async function main(){
     await allow(updateDoc(ph.room,{phase:'settling',settlingReason:'manual'}),'V3 closes private voting');
     await allow(getDocs(query(collection(host,'rooms',code,'privateBallots'),where('roundIndex','==',0))),'V3 settlement query');
     await deny(getDocs(collection(outsider,'rooms',code,'votes')),'V3 outsider votes denied during voting');
-    await allow(updateDoc(ph.room,{phase:'reveal',scores:patch.scores,streaks:{hostA:0},usedDoubles:{},lastResult}),'V3 existing reveal');
+    const rawResult=(r,extra={})=>updateDoc(ph.room,{phase:'reveal',scores:patch.scores,streaks:{hostA:0},usedDoubles:{},lastResult:{...lastResult,...r},...extra});
+    for(const [label,r] of [
+      ['negative count',{counts:[-1,2,0,0]}],['float count',{counts:[0,0.5,0,0]}],
+      ['string count',{counts:[0,'1',0,0]}],['count sum mismatch',{counts:[20,20,0,0]}],
+      ['invalid top index',{top:[4]}],['duplicate top',{top:[1,1]}],
+      ['wrong top',{top:[0]}],['zero vote cold',{cold:[0]}],
+      ['overlap top/cold',{cold:[1]}],['foreign gains',{gains:{outsider:{total:0}}}]
+    ])await deny(rawResult(r),'V3 rejects '+label);
+    await deny(rawResult({},{streaks:{outsider:1}}),'V3 rejects foreign streak');
+    await deny(rawResult({},{usedDoubles:{outsider:true}}),'V3 rejects foreign double');
+    await allow(rawResult({}),'V3 existing reveal');
     await allow(updateDoc(ph.room,{phase:'voting',roundIndex:1,deadline:Date.now()+30000,roundStartedAt:L.serverTimestamp(),settlingReason:null,lastResult:null}),'V3 next question');
     await deny(getDoc(po.room),'V3 outsider still denied');
     const maintenanceLobby='WXZABC';

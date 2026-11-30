@@ -15,11 +15,12 @@ for(const x of [0,1,19,100,440,1000000])ok(score(x)===x,'Valid score '+x);
 for(const x of [-1,1000001,NaN,Infinity,-Infinity,1.5,'0','45','<img src=x onerror=alert(1)>',null,undefined,{},[],true,1n])
   ok(score(x)===0,'Reject invalid score '+String(x));
 for(const x of [0,1,20])ok(votes(x)===x,'Valid vote count '+x);
+for(const cap of [20,30,50]){ok(votes(cap,cap)===cap,'Capacity-aware count '+cap);ok(votes(cap+1,cap)===0,'Reject over-capacity '+cap);}
 for(const x of [-1,21,100,'4','<img src=x onerror=alert(1)>',null,undefined,NaN,1.4,{},[]])
   ok(votes(x)===0,'Reject invalid vote count '+String(x));
 for(const bad of ['${map[p.uid]||0}','${scores[p.uid]||0}','${g.guess||0}','${g.rare||0}','${g.streakBonus||0}','${state.room.scores?.[winner?.uid]||0}'])
   ok(!src.includes(bad),'Unsafe HTML interpolation '+bad);
-for(const good of ['${safeScore(map[p.uid])}','${safeScore(scores[p.uid])}','${safeScore(g.guess)}','${safeScore(g.rare)}','${safeScore(g.streakBonus)}','${safeScore(state.room.scores?.[winner?.uid])}','raw.counts.map(safeVoteCount)'])
+for(const good of ['${safeScore(map[p.uid])}','${safeScore(scores[p.uid])}','${safeScore(g.guess)}','${safeScore(g.rare)}','${safeScore(g.streakBonus)}','${safeScore(state.room.scores?.[winner?.uid])}','raw.counts.map(v=>safeVoteCount(v,p3Capacity(state.room)))'])
   ok(src.includes(good),'Missing sanitized render '+good);
 ok(src.includes('function evaluateRound(room, players, votes)'),'Retain scoring algorithm');
 const match=src.match(/function randomCode\(\)\{[\s\S]*?\n  \}/);
