@@ -47,6 +47,22 @@ test('private host aggregation uses receipts rather than restricted raw ballots'
   x.state.firebase.dbLib.getCountFromServer=async q=>{requested=q;return {data:()=>({count:2})}};
   await x.refreshHostVoteCount();assert.equal(requested[0],'receipts/ABC234');assert.equal(x.displayVoteCount(),2);
 });
+test('private host skips redundant COUNT only while authoritative receipt watch is fresh',async()=>{
+  const x=setup();x.state.room.votePrivacy=1;x.state.voteReceiptWatchAt=0;
+  let live=true;x.state.recovery={ready:keys=>live&&keys.includes('votes')};
+  await x.refreshHostVoteCount();x.advance(3999);await x.refreshHostVoteCount();assert.equal(x.calls(),0);
+  x.advance(1);const p=x.refreshHostVoteCount();x.resolve(1);await p;assert.equal(x.calls(),1);
+  x.advance(2000);x.state.voteReceiptWatchAt=6000;await x.refreshHostVoteCount();assert.equal(x.calls(),1);
+  live=false;const q=x.refreshHostVoteCount();x.resolve(2);await q;assert.equal(x.calls(),2);
+  assert.equal(x.displayVoteCount(),2);
+});
+test('private fresh stream suppresses polling across a round; stale stream restores bounded fallback',async()=>{
+  const x=setup();x.state.room.votePrivacy=1;x.state.recovery={ready:()=>true};
+  let time=0;for(let i=0;i<30;i++){x.state.voteReceiptWatchAt=time;await x.refreshHostVoteCount();x.advance(1000);time+=1000;}
+  assert.equal(x.calls(),0);x.advance(3000);const p=x.refreshHostVoteCount();x.resolve(1);await p;assert.equal(x.calls(),1);
+  x.state.room.roundIndex=2;x.state.watchedRound=2;x.state.hostVoteSync=null;x.state.voteReceiptWatchAt=null;
+  const q=x.refreshHostVoteCount();x.resolve(0);await q;assert.equal(x.calls(),2);
+});
 test('automatic settlement attempts are bounded and old callbacks are ignored',async()=>{
   const start=src.indexOf('function maybeAutoReveal()'),end=src.indexOf('function currentTimeTick()',start);
   assert.ok(start>=0&&end>start);
