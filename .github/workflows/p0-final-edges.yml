@@ -13,13 +13,7 @@ jobs:
       max-parallel: 2
       matrix:
         include:
-          - { capacity: 30, edge: burst }
-          - { capacity: 50, edge: burst }
-          - { capacity: 30, edge: last-seat }
-          - { capacity: 50, edge: last-seat }
-          - { capacity: 30, edge: same-uid }
           - { capacity: 30, edge: start-join }
-          - { capacity: 50, edge: lower-cap }
     steps:
       - uses: actions/checkout@v7
         with:

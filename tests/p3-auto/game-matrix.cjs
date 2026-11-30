@@ -156,10 +156,11 @@ async function admissionEdge(env,n,code,ids,dbs,hr,player,data){
   assert.notEqual(started.status,joined.status,'exactly one operation must win with the two-member start roster');
   const members=ids.slice(0,joined.status==='fulfilled'?3:2);
   if(joined.status==='fulfilled'){
-   assert.match(String(started.reason),/名單仍在同步/);
+   // A join committed after the host read can invalidate the start at Rules evaluation.
+   if(started.reason?.code!=='permission-denied')assert.match(String(started.reason),/名單仍在同步/);
    assert.equal((await checkRoster(host,hr,code,members)).phase,'lobby');
    await start(members);
-  }else assert.match(String(joined.reason),/已經開始/);
+  }else if(joined.reason?.code!=='permission-denied')assert.match(String(joined.reason),/已經開始/);
   assert.equal((await checkRoster(host,hr,code,members)).phase,'voting');
   const room=(await L.getDocFromServer(hr.room)).data();
   assert.equal(room.phase,'voting');assert.deepEqual(Object.keys(room.scores).sort(),[...members].sort());
