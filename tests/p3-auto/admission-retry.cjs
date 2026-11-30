@@ -54,3 +54,8 @@ test('large-room unchanged batch denial remains final',async()=>{
  await assert.rejects(join(m.L,{},'ABCDEF',player),e=>e===m.denial);
  assert.equal(batches,1);
 });
+
+test('adaptive spread window stays bounded and shrinks as seats fill',()=>{
+ const window=new Function(src+';return p3JoinWindow;')();
+ assert.equal(window(50,1),5880);assert.equal(window(50,49),500);assert.equal(window(30,1),3480);assert.equal(window(50,0),6000);
+});

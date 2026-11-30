@@ -1287,11 +1287,18 @@
   // Rules as a compare-and-set: the server requires count+1 and exactly one
   // new, valid seat. A stale batch cannot overwrite another admission.
   // Do not apply this path to 20-player rooms or an unchanged-state denial.
-  async function p3JoinLargeAfterContention(L,db,r,player,cap,started,trace){
+  // Vacant seats are a contention heuristic, not a count of waiting clients.
+  // Keep the window bounded; never use it as an admission authorization.
+  function p3JoinWindow(cap,count){
+    return Math.max(500,Math.min(6000,(cap-count)*120));
+  }
+  async function p3JoinLargeAfterContention(L,db,r,player,cap,started,trace,observed){
+    let occupancy=observed;
+    const confirmed=async()=> (await L.getDocFromServer(r.self)).exists();
     for(let attempt=0;attempt<cap-1;attempt++){
-      if(Date.now()-started>=45000)break;
-      await new Promise(resolve=>setTimeout(resolve,100+Math.floor(Math.random()*Math.min(900,150*2**attempt))));
-      if(Date.now()-started>=45000)break;
+      if(performance.now()-started>=45000)break;
+      await new Promise(resolve=>setTimeout(resolve,100+Math.floor(Math.random()*p3JoinWindow(cap,occupancy))));
+      if(performance.now()-started>=45000)break;
       const latest=await L.getDocFromServer(r.gate);
       if(!latest.exists())throw new Error('找不到這個房間，請再確認代碼。');
       const g=latest.data();
@@ -1314,26 +1321,38 @@
         if(!next.exists())throw err;
         const n=next.data();
         if(p3Capacity(n)!==cap)throw err;
-        if(n.phase!=='lobby')throw new Error('這場已經開始，請向主持人索取新房間代碼。');
-        if(n.count>=cap)throw new Error('這個房間已滿 '+cap+' 人，請主持人另開一局。');
+        if(n.phase!=='lobby'||n.count>=cap){
+          if(await confirmed())return L.getDocFromServer(r.room);
+          if(n.phase!=='lobby')throw new Error('這場已經開始，請向主持人索取新房間代碼。');
+          throw new Error('這個房間已滿 '+cap+' 人，請主持人另開一局。');
+        }
         if(!Number.isInteger(n.count)||n.count<=g.count){trace('unchanged-denial',g.count);throw err;}
+        occupancy=n.count;
         trace('batch-collision',n.count);
         continue;
       }
       trace('batch-committed',g.count+1);
       return L.getDocFromServer(r.room);
     }
+    if(await confirmed())return L.getDocFromServer(r.room);
     trace('budget-exhausted',0);
     throw new Error('多人同時加入，房間名額仍在同步，請稍後重試。');
   }
-  async function p3JoinRoom(L,db,code,player,trace=()=>{}){
+  async function p3JoinRoom(L,db,code,player,trace=()=>{},gateHint=null){
     const r=p3Refs(L,db,code,player.uid);
     // Some concurrent seat conflicts surface as permission-denied before the
     // SDK observes its optimistic transaction precondition. Retry ONLY if a
     // fresh server read proves another admission actually changed the count.
     // Rules remain authoritative; a genuine unchanged-state denial is final.
     const maxAttempts=5;
-    const retryStarted=Date.now();
+    const retryStarted=performance.now();
+    // Reuse joinOnline's server invite read; no extra read for 20-player rooms.
+    // Do not delay members returning after start, or attempts at a full room.
+    if(gateHint&&p3Capacity(gateHint)>20&&gateHint.phase==='lobby'&&gateHint.count<p3Capacity(gateHint)){
+      const delay=Math.floor(Math.random()*p3JoinWindow(p3Capacity(gateHint),gateHint.count));
+      trace('initial-spread-ms',delay);
+      await new Promise(resolve=>setTimeout(resolve,delay));
+    }
     let joined=false;
     for(let attempt=0;attempt<maxAttempts;attempt++){
       let observedCount=null;
@@ -1362,12 +1381,15 @@
         const latest=await L.getDocFromServer(r.gate);
         if(!latest.exists())throw err;
         const g=latest.data();
-        if(g.phase!=='lobby')throw new Error('這場已經開始，請向主持人索取新房間代碼。');
         const cap=p3Capacity(g);
-        if(g.count>=cap)throw new Error('這個房間已滿 '+cap+' 人，請主持人另開一局。');
+        if(g.phase!=='lobby'||g.count>=cap){
+          if(cap>20&&(await L.getDocFromServer(r.self)).exists())return L.getDocFromServer(r.room);
+          if(g.phase!=='lobby')throw new Error('這場已經開始，請向主持人索取新房間代碼。');
+          throw new Error('這個房間已滿 '+cap+' 人，請主持人另開一局。');
+        }
         if(!Number.isInteger(g.count)||g.count<=observedCount){trace('unchanged-denial',observedCount);throw err;}
         trace('transaction-collision',g.count);
-        if(cap>20)return p3JoinLargeAfterContention(L,db,r,player,cap,retryStarted,trace);
+        if(cap>20)return p3JoinLargeAfterContention(L,db,r,player,cap,retryStarted,trace,g.count);
         if(attempt===maxAttempts-1)throw err;
         await new Promise(resolve=>setTimeout(resolve,40*(attempt+1)));
       }
@@ -1430,7 +1452,7 @@
     let snap;
     const player={uid:state.uid,name,emoji:emojiFor(state.uid),joinedAt:Date.now()};
     const gate=P3_ADMISSION_READS_ENABLED?await connectionDiagnostics.measure('invite-read',()=>L.getDocFromServer(p3Refs(L,f.db,code,state.uid).gate)):null;
-    if(gate?.exists())snap=await connectionDiagnostics.measure('v3-join',()=>p3JoinRoom(L,f.db,code,player));
+    if(gate?.exists())snap=await connectionDiagnostics.measure('v3-join',()=>p3JoinRoom(L,f.db,code,player,undefined,gate.data()));
     else{
       snap=await connectionDiagnostics.measure('room-read',()=>L.getDocFromServer(roomRef(code)));
       if(!snap.exists())throw new Error('找不到這個房間，請再確認代碼。');

@@ -302,7 +302,7 @@ async function net(p, on) {
   assert.equal((totals.confirmedOwnAtBarrier||0)+(totals.confirmedAckAtBarrier||0),expectedVotes,"each vote must have authoritative delivery evidence");
   fs.writeFileSync(mode + "-result.json", JSON.stringify(totals));
   console.log(JSON.stringify(totals));
-  if(coverageFailure)throw coverageFailure;
+  if(coverageFailure){stage='final coverage';throw coverageFailure;}
   stage="meter integrity";
   assert(
     totals.listenDocument > 0 &&

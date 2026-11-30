@@ -110,3 +110,16 @@ player. Every batch retry requires fresh evidence of advancing occupancy;
 unchanged denial stops, with at most capacity-1 attempts and a 45s soft
 retry budget (not an SDK operation timeout). The existing 20-player
 transaction path is unchanged. The new path requires independent review.
+
+### Contention shaping and JVM diagnostic
+At 645e042 the 30-player simultaneous join passed 29/29; 50-player burst
+27/49, 639 collisions in 664 batch attempts. Spread the initial large-room
+transaction using the already-read invite and a bounded adaptive vacancy
+window (500–6000ms); all burst callers still start simultaneously. Use a
+monotonic soft 45s budget and final self read on selected rejection paths.
+No extra invite read on normal 20-player join, no Rules changes.
+50/stress completed the game and owner counts, but all three coverage calls
+returned HTTP 500; the local log contained three Java heap space errors.
+Only 50/stress receives a measured memory-limit-based JVM heap allocation
+(40%, capped at 6144 MiB, at least 3072 MiB), with GC diagnostics. This is a
+hypothesis-driven isolated fix, not a production config or verified result.

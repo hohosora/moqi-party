@@ -131,7 +131,11 @@ async function admissionEdge(env,n,code,ids,dbs,hr,player,data){
   const traces=[],began=performance.now();
   const attempts=await Promise.allSettled(dbs.slice(1).map(async(db,i)=>{
    const start=performance.now(),events={};
-   try{return await p3JoinRoom(L,db,code,player(ids[i+1]),(kind)=>{events[kind]=(events[kind]||0)+1;});}
+   try{
+    // Every caller starts concurrently; use the same fresh invite read as joinOnline.
+    const gate=await L.getDocFromServer(p3Refs(L,db,code,ids[i+1]).gate);
+    return await p3JoinRoom(L,db,code,player(ids[i+1]),(kind,value)=>{events[kind]=(events[kind]||0)+(kind==='initial-spread-ms'?value:1);},gate.data());
+   }
    finally{traces.push({elapsedMs:Math.round(performance.now()-start),events});}
   }));
   const totals={};for(const t of traces)for(const [k,v] of Object.entries(t.events))totals[k]=(totals[k]||0)+v;
