@@ -1491,7 +1491,7 @@
     watchRoster();
   }
   function subscribeVotes(code,ri){
-    state.watchedRound=ri;state.hostVoteSync=null;
+    state.watchedRound=ri;state.hostVoteSync=null;state.voteReceiptWatchAt=null;
     const L=state.firebase.dbLib,votesFirst=connectionDiagnostics.first('votes-first');
     state.recovery.remove('own-vote');
     if(state.room?.votePrivacy===1){
@@ -1500,6 +1500,8 @@
       if(state.room.phase==='voting')state.recovery.watch('votes',(next,fail)=>L.onSnapshot(L.query(voteReceiptsCollection(code),L.where('roundIndex','==',ri)),{includeMetadataChanges:true},next,fail),snap=>{
         votesFirst('ok');if(state.room?.roundIndex!==ri)return;
         state.voteReceipts=snap.docs.map(d=>d.data());
+        // Recovery accepts only non-cache, non-pending snapshots. Keep freshness per round.
+        state.voteReceiptWatchAt=performance.now();
         state.voteSyncFromCache=false;
         updateVoteStatusUI();
       });
@@ -1529,6 +1531,12 @@
   // Only the active host polls; never use this count to settle scores.
   const HOST_VOTE_POLL_MS=2000;
   const HOST_VOTE_MAX_POLLS=24;
+  const PRIVATE_RECEIPT_FRESH_MS=4000;
+  function freshPrivateReceiptWatch(now){
+    const at=state.voteReceiptWatchAt;
+    return state.room?.votePrivacy===1&&state.recovery?.ready(['votes'])===true
+      &&Number.isFinite(at)&&now>=at&&now-at<PRIVATE_RECEIPT_FRESH_MS;
+  }
   function activeHostVoteRound(){
     return state.mode==='online'&&isHost()&&state.room?.phase==='voting'&&state.watchedRound===state.room.roundIndex;
   }
@@ -1561,6 +1569,9 @@
       state.hostVoteSync=sync;
     }
     const now=performance.now();
+    // Fresh server receipt snapshots already provide the count. Keep the original
+    // bounded independent COUNT path when the stream is silent or unconfirmed.
+    if(freshPrivateReceiptWatch(now))return;
     if(sync.pending||sync.attempts>=HOST_VOTE_MAX_POLLS||now-sync.lastAttempt<HOST_VOTE_POLL_MS)return;
     sync.lastAttempt=now;sync.attempts++;sync.pending=true;
     try{
