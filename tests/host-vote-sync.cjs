@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const src=fs.readFileSync('app.js','utf8');
-const segment=src.split('// HOST_VOTE_SYNC_START')[1].split('// HOST_VOTE_SYNC_END')[0];
+const segment=src.split('// P3_ADMISSION_HELPERS_START')[1].split('// P3_ADMISSION_HELPERS_END')[0]+src.split('// HOST_VOTE_SYNC_START')[1].split('// HOST_VOTE_SYNC_END')[0];
 function setup(){
   let now=0,watched=0,calls=0,updates=0;
   const state={mode:'online',roomCode:'ABC234',room:{roundIndex:1,phase:'voting'},watchedRound:1,players:[{}, {}, {}],hostVoteSync:null,autoRevealing:false,host:true};
@@ -208,4 +208,11 @@ test('private submission and host aggregation readiness are independent',()=>{
  state.room.votePrivacy=0;assert.equal(ready(true),false);assert.equal(ready(false),true);
  const tick=src.slice(src.indexOf('  function currentTimeTick()'),src.indexOf('  async function copyInvite()'));
  assert.match(tick,/isHost\(\)&&onlineReady\(false\)&&navigator\.onLine!==false\)void refreshHostVoteCount/);
+});
+
+test('50-player host count accepts 50 and rejects 51',async()=>{
+ const x=setup();x.state.room.maxPlayers=50;x.state.players=Array.from({length:50},()=>({}));
+ const p=x.refreshHostVoteCount();x.resolve(49);await p;assert.equal(x.displayVoteCount(),49);
+ x.advance(2000);const q=x.refreshHostVoteCount();x.resolve(51);await q;assert.equal(x.displayVoteCount(),49);
+ x.advance(2000);const z=x.refreshHostVoteCount();x.resolve(50);await z;assert.equal(x.displayVoteCount(),50);
 });

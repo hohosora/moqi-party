@@ -301,8 +301,8 @@
   function safeScore(value){
     return typeof value==='number' && Number.isSafeInteger(value) && value>=0 && value<=1000000 ? value : 0;
   }
-  function safeVoteCount(value){
-    return typeof value==='number' && Number.isInteger(value) && value>=0 && value<=20 ? value : 0;
+  function safeVoteCount(value,cap=20){
+    return typeof value==='number' && Number.isInteger(value) && value>=0 && value<=cap ? value : 0;
   }
   state.heroImage=readSavedHero();
   // 讓玩家看到的錯誤訊息一律為台灣繁體中文；技術細節僅留在開發者主控台。
@@ -710,6 +710,11 @@
     state.createProgress.stage=stage;updateCreateProgress();
   }
   // HOST_CREATE_PROGRESS_END
+  function capacityPicker(){
+    if(P3_PUBLIC_CAPACITY===20)return '';
+    const selected=state.maxPlayers||20;
+    return `<label class="field space-top"><span>房間人數上限（含主持人）</span><select name="maxPlayers">${[20,30,50].filter(n=>n<=P3_PUBLIC_CAPACITY).map(n=>`<option value="${n}" ${n===selected?'selected':''}>${n} 人</option>`).join('')}</select></label>`;
+  }
   function renderQuickHost(){
     const qs=prepareQuickQuestions();
     const scene=QUICK_SCENES[state.quickScene]||QUICK_SCENES.general;
@@ -719,6 +724,7 @@
         <label class="field space-top"><span>② 這次是什麼場合？</span><select name="quickScene">${Object.entries(QUICK_SCENES).map(([id,item])=>`<option value="${id}" ${id===state.quickScene?'selected':''}>${esc(item.name)}</option>`).join('')}</select></label>
         <p class="quick-scene-note">✓ ${esc(scene.desc)}</p>
         <label class="field space-top"><span>每題作答時間</span><select name="seconds"><option value="30" ${state.seconds===30?'selected':''}>30 秒｜快速挑戰</option><option value="45" ${state.seconds===45?'selected':''}>45 秒（推薦）</option><option value="60" ${state.seconds===60?'selected':''}>60 秒｜輕鬆作答</option></select></label>
+        ${capacityPicker()}
         <div class="quick-host-summary" aria-label="系統預設遊戲設定"><span>🎲 <strong>8 題</strong> 混合類型</span><span>⏱ <strong>每題 ${state.seconds} 秒</strong></span><span>📚 <strong>內建 100 題</strong> 自動配題</span></div>
         <details class="quick-preview"><summary>👀 想先確認題目？展開預覽（${qs.length} 題）</summary><ol>${qs.map(q=>`<li>${esc(q.q)}</li>`).join('')}</ol></details>
         <button class="btn tertiary full space-top" data-action="quick-reshuffle">🔀 換一組題目</button>
@@ -731,6 +737,7 @@
     return surface(`<div class="entry-heading"><button class="btn tertiary small-btn" data-action="open-home">← 回到首頁</button><div class="eyebrow">主持人入口・設定好就能開始</div><h1 class="page-title">🎤 建立一場默契局</h1><p class="subhead">選好題數與時間，分享房號，就能讓大家加入。</p></div>
       <section class="card entry-card"><label class="field"><span>主持人暱稱</span><input name="nickname" maxlength="14" autocomplete="nickname" placeholder="例如：火鍋教主" value="${esc(state.nickname)}"></label>
         <div class="form-grid space-top"><label class="field"><span>遊戲題數</span><select name="rounds"><option value="6" ${state.rounds===6?'selected':''}>6 題｜快速暖場</option><option value="8" ${state.rounds===8?'selected':''}>8 題｜推薦</option><option value="10" ${state.rounds===10?'selected':''}>10 題｜歡樂加倍</option><option value="12" ${state.rounds===12?'selected':''}>12 題｜完整挑戰</option></select></label><label class="field"><span>每題作答時間</span><select name="seconds"><option value="30" ${state.seconds===30?'selected':''}>30 秒｜快速挑戰</option><option value="45" ${state.seconds===45?'selected':''}>45 秒（推薦）</option><option value="60" ${state.seconds===60?'selected':''}>60 秒｜輕鬆作答</option></select></label></div>
+        ${capacityPicker()}
         <label class="field space-top"><span>本場題庫</span><select name="bankMode"><option value="mixed" ${state.bankMode==='mixed'?'selected':''}>🎲 三種混合｜笑點不重複</option><option value="classic" ${state.bankMode==='classic'?'selected':''}>📚 內建精選｜${QUESTIONS.length} 題</option><option value="custom" ${state.bankMode==='custom'?'selected':''}>✏️ 主持人自訂｜${bank.custom.length} 題</option><option value="ai" ${state.bankMode==='ai'?'selected':''}>✨ Gemini 生成｜${bank.ai.length} 題</option></select></label>
         <div class="host-bank-help"><span>這套題庫目前可用 ${selectedQuestions().length} 題</span><button class="btn dark small-btn" data-action="manage">⚙️ 管理題庫</button></div>
         ${themePicker()}
@@ -745,7 +752,7 @@
   function renderLobby(){
     if(tutorialActive())return renderTutorialLobby();
     const n=state.players.length, host=isHost();
-    return surface(`${title(state.mode==='demo'?'歡迎來到示範局！':'人都到齊了嗎？',state.mode==='demo'?'12 位虛擬玩家已到場。先試試荒謬投票和排行榜，正式活動再開多人房間。':'分享房間網址，讓大家用手機填入暱稱一起加入。')}<div class="card section-gap">${state.mode==='demo'?`<div class="info-box">🎭 <strong>這是單人示範模式</strong>，不能邀請朋友加入；正式多人遊戲請回首頁，選擇主持或加入遊戲。</div>`:`<div class="lobby-code"><div><div class="eyebrow">房間代碼</div><div class="code-digits">${esc(state.roomCode)}</div></div><button class="btn dark small-btn" data-action="copy">🔗 複製邀請</button></div><p class="share-link space-top">${esc(inviteUrl())}</p>`}<div class="split space-top"><h2 class="mini-heading tight">👋 已到場 ${n} 人</h2><span class="chip ${n>=10?'mint':'yellow'}">建議 10–20 人</span></div><div class="avatars space-top">${playerPills()||'<p class="empty">正在等待大家加入…</p>'}</div>${host?`${themePicker(true)}${heroControls(true)}`:`<p class="room-theme-label">🎨 本房間風格：${esc(THEME_NAMES[normalizeTheme(state.room.theme)])}</p>`}<div class="divider"></div><div class="split"><span class="muted">${state.room.totalRounds} 題 × 每題 ${state.room.seconds} 秒</span><span class="chip">${state.mode==='demo'?'🎭 示範模式':'🌐 即時連線'}</span></div><div class="space-top">${host?`${state.room.quickMode?'<p class="quick-host-tip">🎤 主持小提醒：先把邀請連結傳給大家，確認人數到齊，再按開始。遊戲會自動計時，開獎後記得邀請自願分享。</p>':''}<button class="btn full" data-action="start" ${n<2?'disabled':''}>🔥 開始荒謬挑戰（${n} 人）</button><p class="fineprint">主持人也能參賽。請所有玩家從邀請連結重新開啟最新版。開始後不接受新玩家加入；玩家中途離開會保留原有分數。</p>`:`<div class="info-box">⏳ 房主正在準備中！先看看今天會與誰展開默契大戰。</div>`}</div></div><div class="space-top"><button class="btn tertiary full" data-action="leave">← 回首頁</button></div>`, `<span class="status-tag">${esc(state.roomCode)}</span>`);
+    return surface(`${title(state.mode==='demo'?'歡迎來到示範局！':'人都到齊了嗎？',state.mode==='demo'?'12 位虛擬玩家已到場。先試試荒謬投票和排行榜，正式活動再開多人房間。':'分享房間網址，讓大家用手機填入暱稱一起加入。')}<div class="card section-gap">${state.mode==='demo'?`<div class="info-box">🎭 <strong>這是單人示範模式</strong>，不能邀請朋友加入；正式多人遊戲請回首頁，選擇主持或加入遊戲。</div>`:`<div class="lobby-code"><div><div class="eyebrow">房間代碼</div><div class="code-digits">${esc(state.roomCode)}</div></div><button class="btn dark small-btn" data-action="copy">🔗 複製邀請</button></div><p class="share-link space-top">${esc(inviteUrl())}</p>`}<div class="split space-top"><h2 class="mini-heading tight">👋 已到場 ${n} 人</h2><span class="chip ${n>=10?'mint':'yellow'}">${state.mode==='demo'?'建議 10–20 人':`容量 ${p3Capacity(state.room)} 人`}</span></div><div class="avatars space-top">${playerPills()||'<p class="empty">正在等待大家加入…</p>'}</div>${host?`${themePicker(true)}${heroControls(true)}`:`<p class="room-theme-label">🎨 本房間風格：${esc(THEME_NAMES[normalizeTheme(state.room.theme)])}</p>`}<div class="divider"></div><div class="split"><span class="muted">${state.room.totalRounds} 題 × 每題 ${state.room.seconds} 秒</span><span class="chip">${state.mode==='demo'?'🎭 示範模式':'🌐 即時連線'}</span></div><div class="space-top">${host?`${state.room.quickMode?'<p class="quick-host-tip">🎤 主持小提醒：先把邀請連結傳給大家，確認人數到齊，再按開始。遊戲會自動計時，開獎後記得邀請自願分享。</p>':''}<button class="btn full" data-action="start" ${n<2?'disabled':''}>🔥 開始荒謬挑戰（${n} 人）</button><p class="fineprint">主持人也能參賽。請所有玩家從邀請連結重新開啟最新版。開始後不接受新玩家加入；玩家中途離開會保留原有分數。</p>`:`<div class="info-box">⏳ 房主正在準備中！先看看今天會與誰展開默契大戰。</div>`}</div></div><div class="space-top"><button class="btn tertiary full" data-action="leave">← 回首頁</button></div>`, `<span class="status-tag">${esc(state.roomCode)}</span>`);
   }
   function choiceButtons(field,selected,q){return `<div class="option-grid">${q.a.map((a,i)=>`<button type="button" class="option ${selected===i?(field==='choice'?'selected':'guess-selected'):''}" data-${field}="${i}" aria-pressed="${selected===i}"><span class="option-letter">${'ABCD'[i]}</span><span>${esc(a)}</span></button>`).join('')}</div>`;}
   function roundHeader(){return `<div class="round-header"><span class="chip yellow">第 ${state.room.roundIndex+1}／${state.room.totalRounds} 題</span><span class="rank-pill">🏅 第 ${myRank()||'–'} 名 · ${myScore()} 分</span></div><div class="progress" aria-label="題目進度"><div style="width:${Math.round(100*(state.room.roundIndex+1)/state.room.totalRounds)}%"></div></div>`;}
@@ -882,7 +889,7 @@
   function renderPoll(){
     const q=question(),raw=state.room.lastResult||{};
     // Reject malformed Firestore results before rendering percentages or text.
-    const counts=Array.isArray(raw.counts)&&raw.counts.length===4?raw.counts.map(safeVoteCount):[0,0,0,0];
+    const counts=Array.isArray(raw.counts)&&raw.counts.length===4?raw.counts.map(v=>safeVoteCount(v,p3Capacity(state.room))):[0,0,0,0];
     const tops=Array.isArray(raw.top)?raw.top:[],cold=Array.isArray(raw.cold)?raw.cold:[];
     const total=counts.reduce((a,b)=>a+b,0);
     return `<div class="card section-gap"><h2 class="mini-heading">📊 全場民調：答案揭曉</h2>${q.a.map((a,i)=>`<div class="result-bar"><div class="bar-letter">${'ABCD'[i]}</div><div class="bar-track ${tops.includes(i)?'winner':cold.includes(i)?'coldest':''}"><div class="bar-fill" style="width:${total?counts[i]/total*100:0}%"></div><div class="bar-text">${esc(a)} ${tops.includes(i)?'👑 最多票':cold.includes(i)?'🧊 最少票':''}</div></div><div class="bar-votes">${counts[i]} 票</div></div>`).join('')}<p class="fineprint">共 ${total} 人作答；👑 並列最多票都算熱門，🧊 並列非零最少票都算冷門。零票選項不算冷門。</p></div>`;
@@ -1255,12 +1262,23 @@
   // Enable only after compatible Rules and controlled cloud validation.
   const P3_ADMISSION_READS_ENABLED=true;
   const P3_ADMISSION_CREATE_ENABLED=true;
+  // Public build remains 20. The administrator's Rules are authoritative.
+  const P3_PUBLIC_CAPACITY=20;
+  function p3Capacity(data){
+    const cap=data&&Object.hasOwn(data,'maxPlayers')?data.maxPlayers:20;
+    if(![20,30,50].includes(cap))throw new Error('房間容量設定異常，請使用最新版重試。');
+    return cap;
+  }
+  function p3SameCapacity(a,b){
+    return Object.hasOwn(a,'maxPlayers')===Object.hasOwn(b,'maxPlayers')&&p3Capacity(a)===p3Capacity(b);
+  }
   function p3Refs(L,db,code,uid){
     return {gate:L.doc(db,'roomInvites',code),room:L.doc(db,'rooms',code),self:L.doc(db,'rooms',code,'players',uid)};
   }
   async function p3CreateRoom(L,db,code,data,player){
     const r=p3Refs(L,db,code,player.uid),batch=L.writeBatch(db);
-    batch.set(r.gate,{phase:'lobby',count:1,seats:{'1':true}});
+    const cap=p3Capacity(data);
+    batch.set(r.gate,{phase:'lobby',count:1,seats:{'1':true},...(Object.hasOwn(data,'maxPlayers')?{maxPlayers:cap}:{})});
     batch.set(r.room,{...data,protocol:3});
     batch.set(r.self,{...player,seat:'1'});
     await batch.commit();
@@ -1283,8 +1301,9 @@
           if(!gate.exists())throw new Error('找不到這個房間，請再確認代碼。');
           const g=gate.data();
           if(g.phase!=='lobby')throw new Error('這場已經開始，請向主持人索取新房間代碼。');
-          if(g.count>=20)throw new Error('這個房間已滿 20 人，請主持人另開一局。');
-          const seat=Array.from({length:20},(_,i)=>String(i+1)).find(x=>!g.seats[x]);
+          const cap=p3Capacity(g);
+          if(g.count>=cap)throw new Error('這個房間已滿 '+cap+' 人，請主持人另開一局。');
+          const seat=Array.from({length:cap},(_,i)=>String(i+1)).find(x=>!g.seats[x]);
           if(!seat)throw new Error('房間名額同步異常，請稍後重試。');
           observedCount=g.count;
           tx.update(r.gate,{count:g.count+1,seats:{...g.seats,[seat]:true}});
@@ -1298,7 +1317,8 @@
         if(!latest.exists())throw err;
         const g=latest.data();
         if(g.phase!=='lobby')throw new Error('這場已經開始，請向主持人索取新房間代碼。');
-        if(g.count>=20)throw new Error('這個房間已滿 20 人，請主持人另開一局。');
+        const cap=p3Capacity(g);
+        if(g.count>=cap)throw new Error('這個房間已滿 '+cap+' 人，請主持人另開一局。');
         if(!Number.isInteger(g.count)||g.count<=observedCount||attempt===maxAttempts-1)throw err;
         await new Promise(resolve=>setTimeout(resolve,40*(attempt+1)));
       }
@@ -1312,7 +1332,7 @@
       const gate=await tx.get(r.gate),room=await tx.get(r.room);
       if(!gate.exists()||!room.exists()||gate.data().phase!=='lobby'||room.data().phase!=='lobby')
         throw new Error('房間狀態已改變，請稍後重試。');
-      if(gate.data().count<2||Object.keys(patch.scores).length!==gate.data().count)
+      if(!p3SameCapacity(gate.data(),room.data())||gate.data().count>p3Capacity(room.data())||gate.data().count<2||Object.keys(patch.scores).length!==gate.data().count)
         throw new Error('玩家名單仍在同步，請稍後再開始。');
       tx.update(r.gate,{phase:'voting'});
       tx.update(r.room,patch);
@@ -1324,6 +1344,9 @@
     const preparedQuestions=buildRoomQuestions();
     // Snapshot all choices before the first async operation.
     const data={hostUid:null,phase:'lobby',roundIndex:-1,totalRounds:state.rounds,seconds:state.seconds,questions:preparedQuestions,scores:{},streaks:{},usedDoubles:{},lastResult:null,deadline:null,createdAt:0,heroImage:state.heroImage,theme:state.themeChoice,minimalHue:state.minimalHue,quickMode:state.hostMode==='quick',quickScene:state.hostMode==='quick'?state.quickScene:null,votePrivacy:1};
+    const cap=state.maxPlayers||20;
+    if(![20,30,50].includes(cap)||cap>P3_PUBLIC_CAPACITY)throw new Error('此版本尚未開放所選房間容量。');
+    if(cap!==20)data.maxPlayers=cap;
     state.createProgress={started:Date.now(),stage:'prepare'};updateCreateProgress();
     const f=await getFirebase(setCreateStage),L=f.dbLib;
     setCreateStage('code');
@@ -1627,7 +1650,7 @@
       const result=await L.getCountFromServer(L.query(state.room?.votePrivacy===1?voteReceiptsCollection(sync.code):votesCollection(sync.code),L.where('roundIndex','==',sync.round)));
       if(!hostVoteSyncCurrent(sync))return;
       const count=result.data().count;
-      if(!Number.isSafeInteger(count)||count<0||count>20)throw new Error('Unexpected vote count');
+      if(!Number.isSafeInteger(count)||count<0||count>p3Capacity(state.room))throw new Error('Unexpected vote count');
       sync.confirmed=Math.max(sync.confirmed,count);sync.lastSuccess=performance.now();sync.failed=false;
       updateVoteStatusUI();
     }catch(error){
@@ -1826,6 +1849,7 @@
         .finally(()=>{state.busy=false;render();});
       return;
     }
+    if(e.target.name==='maxPlayers'){const n=Number(e.target.value);if([20,30,50].includes(n)&&n<=P3_PUBLIC_CAPACITY)state.maxPlayers=n;}
     if(e.target.name==='rounds'){state.rounds=Number(e.target.value);state.geminiCount=state.rounds;state.aiPreview=[];render();}
     if(e.target.name==='seconds'){const value=Number(e.target.value);if([30,45,60].includes(value)){state.seconds=value;if(state.page==='quick-host')render();}}
     if(e.target.id==='double')state.double=e.target.checked;

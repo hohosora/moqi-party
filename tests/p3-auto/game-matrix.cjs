@@ -118,8 +118,11 @@ async function main(){
    const ids=Array.from({length:n},(_,i)=>'matrix-'+k+'-'+i), dbs=ids.map(uid=>env.authenticatedContext(uid).firestore()), host=dbs[0],hr=p3Refs(L,host,code,ids[0]);
    const player=uid=>({uid,name:'測試',emoji:'😎',joinedAt:Date.now()});
    const data={votePrivacy:1,hostUid:ids[0],phase:'lobby',roundIndex:-1,totalRounds:rounds,seconds:[30,45,60][k%3],questions:Array.from({length:rounds},(_,i)=>({q:'測試題 '+i,a:['A','B','C','D'],talk:'分享'})),scores:{},streaks:{},usedDoubles:{},lastResult:null,deadline:null,createdAt:Date.now(),theme:['party','panel','minimal'][k%3]};
-   // Provisional room input for the configurable-capacity schema; legacy fixtures omit it.
-   if(capacity!==undefined&&capacity!==20)data.maxPlayers=capacity;
+   // Isolated admin fixture only; public default remains 20.
+   if(capacity!==undefined){
+    await env.withSecurityRulesDisabled(ctx=>L.setDoc(L.doc(ctx.firestore(),'rolloutControls/p3Admission'),{createEnabled:true,legacyEnabled:false,maintenance:false,maxPlayers:capacity}));
+    if(capacity!==20)data.maxPlayers=capacity;
+   }
    await p3CreateRoom(L,host,code,data,player(ids[0]));
    // Deterministic small waves limit contention while exercising concurrent joins.
    const limit=lastSeat?n-1:n;
@@ -134,7 +137,10 @@ async function main(){
     // A fresh identity also fails after the race has fully settled.
     const overflow='matrix-overflow-'+n;
     await assert.rejects(()=>p3JoinRoom(L,env.authenticatedContext(overflow).firestore(),code,player(overflow)),new RegExp(n+' 人'));
+    const overflowDb=env.authenticatedContext(overflow).firestore(),refs=p3Refs(L,overflowDb,code,overflow),gate=(await L.getDocFromServer(hr.gate)).data();
+    const attack=L.writeBatch(overflowDb);attack.update(refs.gate,{count:n+1,seats:{...gate.seats,[String(n+1)]:true}});attack.set(refs.self,{...player(overflow),seat:String(n+1)});await assertFails(attack.commit());
     const roster=await L.getDocsFromServer(L.collection(host,'rooms',code,'players'));
+    assert.deepEqual(roster.docs.map(doc=>doc.data().seat).sort(),Object.keys(gate.seats).sort());
     assert.deepEqual(roster.docs.map(doc=>doc.id).sort(),[...ids].sort());
     console.log('PASS private last-seat race: exactly one winner; game can start');
    }
@@ -151,7 +157,7 @@ async function main(){
     // Attach a rejection handler immediately; the awaited promise still propagates.
     observed.catch(()=>{});
     const t=performance.now();
-    const votes=ids.map((uid,i)=>({uid,roundIndex:round,choice:(i+round)%4,guess:round%4,double:round===1,at:Date.now()}));
+    const votes=ids.map((uid,i)=>({uid,roundIndex:round,choice:capacity!==undefined&&round===0?0:(i+round)%4,guess:round%4,double:round===1,at:Date.now()}));
     await Promise.all(dbs.map(async(db,i)=>{
      await sleep((i%4)*15);
      const batch=L.writeBatch(db);batch.set(L.doc(db,'rooms',code,'privateBallots',ids[i]+'_'+round),votes[i]);batch.set(L.doc(db,'rooms',code,'voteReceipts',ids[i]+'_'+round),{uid:ids[i],roundIndex:round});await batch.commit();
@@ -193,6 +199,7 @@ async function main(){
     }
     const result=evaluateRound(prior,ids.map(uid=>({uid})),snap.docs.map(x=>x.data()));
     assert.equal(result.lastResult.totalVotes,n);
+    if(capacity!==undefined&&round===0){assert.deepEqual(result.lastResult.counts,[n,0,0,0]);assert.ok(Object.values(result.scores).every(score=>score===100));}
     assert.deepEqual(result.lastResult.counts,votes.reduce((a,v)=>(a[v.choice]++,a),[0,0,0,0]));
     if(alternate&&(round===1||round===3)){
      const roster=ids.map(uid=>({uid})),ballots=snap.docs.map(x=>x.data());

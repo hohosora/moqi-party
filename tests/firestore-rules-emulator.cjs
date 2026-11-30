@@ -282,6 +282,41 @@ async function main(){
     await allow(p3JoinRoom(L,guest,privateCode,{...self,uid:'guestB'}),'Private member rejoin with rollout disabled');
     await deny(getDoc(doc(guest,privatePath+'/privateBallots/hostA_0')),'Compatible rollback preserves private isolation');
     await allow(getDocs(query(collection(host,privatePath+'/privateBallots'),where('roundIndex','==',1))),'Compatible rollback preserves host settlement');
+    // Only the isolated emulator may approve larger rooms.
+    const approve=cap=>env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),control),{createEnabled:true,legacyEnabled:false,maintenance:false,...(cap===undefined?{}:{maxPlayers:cap})}));
+    await approve(undefined);
+    const largeCode='YABCDE',large=p3Refs(L,host,largeCode,'hostA');
+    const createRaw=(code,roomCap,gateCap)=>{
+      const r=p3Refs(L,host,code,'hostA'),b=L.writeBatch(host);
+      b.set(r.room,{...v3room,protocol:3,...(roomCap===undefined?{}:{maxPlayers:roomCap})});
+      b.set(r.gate,{phase:'lobby',count:1,seats:{'1':true},...(gateCap===undefined?{}:{maxPlayers:gateCap})});
+      b.set(r.self,{...player('hostA'),seat:'1'});return b.commit();
+    };
+    await deny(createRaw(largeCode,30,30),'Default approved capacity blocks 30');
+    await approve(50);
+    for(const cap of [null,'30',0,21,51,30.5])await deny(createRaw(largeCode,cap,cap),'Invalid capacity rejected');
+    await deny(createRaw(largeCode,30,50),'Mismatched room and gate capacity denied');
+    await deny(createRaw(largeCode,30,undefined),'Missing gate capacity denied');
+    await deny(createRaw(largeCode,undefined,20),'Missing room capacity denied');
+    await approve('50');
+    await deny(createRaw(largeCode,20,20),'Invalid admin capacity fails closed');
+    await approve(30);
+    await deny(createRaw(largeCode,50,50),'30 approval blocks 50');
+    await allow(p3CreateRoom(L,host,largeCode,{...v3room,maxPlayers:30},player('hostA')),'Explicit 30 capacity authorized');
+    assert.equal((await getDoc(large.gate)).data().maxPlayers,30);checks++;
+    await deny(updateDoc(large.room,{maxPlayers:50}),'Host cannot change room capacity');
+    await deny(updateDoc(large.gate,{maxPlayers:50}),'Host cannot change gate capacity');
+    await deny(updateDoc(large.room,{maxPlayers:L.deleteField()}),'Host cannot delete room capacity');
+    await deny(updateDoc(large.gate,{maxPlayers:L.deleteField()}),'Host cannot delete gate capacity');
+    await allow(p3JoinRoom(L,guest,largeCode,player('guestB')),'Authorized 30 room member join');
+    await approve(20);
+    await deny(p3JoinRoom(L,outsider,largeCode,player('outsider')),'Lowered approval blocks new large room member');
+    await allow(p3JoinRoom(L,guest,largeCode,player('guestB')),'Lowered approval preserves existing member');
+    await allow(p3StartRoom(L,host,largeCode,'hostA',{...patch,scores:{hostA:0,guestB:0},roundStartedAt:L.serverTimestamp()}),'Lowered approval preserves existing game start');
+    await deny(updateDoc(large.room,{maxPlayers:20}),'Active room capacity remains immutable');
+    await approve(50);
+    await allow(p3CreateRoom(L,host,'YBCDEF',{...v3room,maxPlayers:50},player('hostA')),'Authorized 50 room 12-question atomic create');
+    await approve(undefined);
     // Emergency old Rules deny the new namespace outright. This is a privacy-only test,
     // NOT a supported operational rollback: retain compatible Rules for active rooms.
     const rollback=await initializeTestEnvironment({projectId:'demo-moqi-party-p1',firestore:{host:'127.0.0.1',port:8081,rules:fs.readFileSync('tests/fixtures/pre-private-firestore.rules','utf8')}});

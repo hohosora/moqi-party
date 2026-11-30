@@ -23,16 +23,26 @@ service cloud.firestore {
     function gatePath(code) { return /databases/$(database)/documents/roomInvites/$(code); }
     function playerPath(code,uid) { return /databases/$(database)/documents/rooms/$(code)/players/$(uid); }
     function isMember(code) { return playerExists(code,request.auth.uid); }
-    function validSeat(seat) { return seat is string && seat.matches('^([1-9]|1[0-9]|20)$'); }
+    function capacityOf(d) { return d.get('maxPlayers',20); }
+    function validCapacity(d) { return capacityOf(d) is int && capacityOf(d) in [20,30,50]; }
+    function sameCapacity(a,b) {
+      return ('maxPlayers' in a) == ('maxPlayers' in b) && capacityOf(a) == capacityOf(b);
+    }
+    function validSeat(seat,cap) {
+      return seat is string && (cap == 20 ? seat.matches('^([1-9]|1[0-9]|20)$')
+        : cap == 30 ? seat.matches('^([1-9]|[12][0-9]|30)$')
+        : cap == 50 && seat.matches('^([1-9]|[1-4][0-9]|50)$'));
+    }
     // Admin-only rollout control. Missing, false or invalid values fail closed.
     // Client rules intentionally grant no access to rolloutControls.
     function rolloutPath() {
       return /databases/$(database)/documents/rolloutControls/p3Admission;
     }
-    function v3CreationEnabled() {
-      let p = rolloutPath();
-      return exists(p) && get(p).data.maintenance == false
-        && get(p).data.createEnabled == true && get(p).data.legacyEnabled == false;
+    function v3CreationEnabled(cap) {
+      let control = get(rolloutPath()).data;
+      return control.maintenance == false
+        && control.createEnabled == true && control.legacyEnabled == false
+        && validCapacity(control) && cap in [20,30,50] && cap <= capacityOf(control);
     }
     function legacyCreationEnabled() {
       let p = rolloutPath();
@@ -40,17 +50,17 @@ service cloud.firestore {
         && get(p).data.createEnabled == false && get(p).data.legacyEnabled == true;
     }
     function validGate(g) {
-      return g.keys().hasOnly(['phase','count','seats'])
+      return g.keys().hasOnly(['phase','count','seats','maxPlayers'])
         && g.keys().hasAll(['phase','count','seats'])
         && g.phase in ['lobby','voting']
-        && g.count is int && g.count >= 1 && g.count <= 20
+        && validCapacity(g) && g.count is int && g.count >= 1 && g.count <= capacityOf(g)
         && g.seats is map && g.seats.size() == g.count;
     }
     function initialGate(g) {
       return validGate(g) && g.phase == 'lobby' && g.count == 1 && g.seats == {'1':true};
     }
     function validJoin(before,after,seat) {
-      return validSeat(seat) && validGate(after)
+      return validGate(after) && validSeat(seat,capacityOf(before))
         && before.phase == 'lobby' && after.phase == 'lobby'
         && after.count == before.count + 1
         && !(seat in before.seats) && after.seats[seat] == true
@@ -61,12 +71,14 @@ service cloud.firestore {
       return isV3(data) && !exists(gatePath(code))
         && !exists(playerPath(code,request.auth.uid))
         && initialGate(getAfter(gatePath(code)).data)
+        && sameCapacity(data,getAfter(gatePath(code)).data)
         && getAfter(playerPath(code,request.auth.uid)).data.seat == '1';
     }
     function validV3Start(code,data) {
       let before = get(gatePath(code)).data;
       let after = getAfter(gatePath(code)).data;
       return before.phase == 'lobby' && before.count >= 2
+        && sameCapacity(data,before) && before.count <= capacityOf(data)
         && after.phase == 'voting' && after.diff(before).affectedKeys().hasOnly(['phase'])
         && data.scores.size() == before.count;
     }
@@ -158,7 +170,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'hostUid', 'phase', 'roundIndex', 'totalRounds', 'seconds', 'questions',
           'scores', 'streaks', 'usedDoubles', 'lastResult', 'deadline', 'createdAt',
-          'heroImage', 'theme', 'minimalHue', 'quickMode', 'quickScene', 'protocol', 'votePrivacy'
+          'heroImage', 'theme', 'minimalHue', 'quickMode', 'quickScene', 'protocol', 'votePrivacy', 'maxPlayers'
         ])
         && data.keys().hasAll([
           'hostUid', 'phase', 'roundIndex', 'totalRounds', 'seconds', 'questions',
@@ -177,6 +189,7 @@ service cloud.firestore {
         && data.usedDoubles is map && data.usedDoubles.size() == 0
         && data.lastResult == null && data.deadline == null
         && validAppearance(data) && validQuickSettings(data)
+        && (!('maxPlayers' in data) || (isV3(data) && validCapacity(data)))
         && (!('votePrivacy' in data) || (isV3(data) && data.votePrivacy is int && data.votePrivacy == 1));
     }
     function validDeadline(data) {
@@ -186,9 +199,10 @@ service cloud.firestore {
           : !('roundStartedAt' in data) && !('settlingReason' in data));
     }
     function validRoundResult(data) {
-      return data.scores is map && data.scores.size() <= 20
-        && data.streaks is map && data.streaks.size() <= 20
-        && data.usedDoubles is map && data.usedDoubles.size() <= 20
+      let cap = capacityOf(resource.data);
+      return data.scores is map && data.scores.size() <= cap
+        && data.streaks is map && data.streaks.size() <= cap
+        && data.usedDoubles is map && data.usedDoubles.size() <= cap
         && data.lastResult is map
         && data.lastResult.keys().hasAll(['counts', 'top', 'cold', 'totalVotes', 'gains'])
         && data.lastResult.keys().hasOnly(['counts', 'top', 'cold', 'totalVotes', 'gains'])
@@ -196,8 +210,11 @@ service cloud.firestore {
         && data.lastResult.top is list && data.lastResult.top.size() <= 4
         && data.lastResult.cold is list && data.lastResult.cold.size() <= 4
         && data.lastResult.totalVotes is int
-        && data.lastResult.totalVotes >= 0 && data.lastResult.totalVotes <= 20
-        && data.lastResult.gains is map && data.lastResult.gains.size() <= 20;
+        && data.lastResult.totalVotes >= 0 && data.lastResult.totalVotes <= cap
+        && data.lastResult.gains is map && data.lastResult.gains.size() <= cap
+        && (!isV3(resource.data) || (data.scores.keys().hasAll(resource.data.scores.keys())
+          && resource.data.scores.keys().hasAll(data.scores.keys())
+          && data.lastResult.totalVotes <= resource.data.scores.size()));
     }
     function onlyUpdated(fields) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
@@ -215,7 +232,7 @@ service cloud.firestore {
             && request.resource.data.roundIndex == 0
             && validDeadline(request.resource.data)
             && request.resource.data.scores is map
-            && request.resource.data.scores.size() <= 20
+            && request.resource.data.scores.size() <= capacityOf(resource.data)
             && (!isV3(resource.data) || validV3Start(code,request.resource.data))
             && request.resource.data.streaks is map
             && request.resource.data.usedDoubles is map
@@ -254,15 +271,16 @@ service cloud.firestore {
       allow get: if signedIn();
       allow list: if false;
       allow create: if signedIn() && code.matches('^[A-HJ-NP-Z2-9]{6}$')
-        && v3CreationEnabled()
+        && v3CreationEnabled(capacityOf(request.resource.data))
         && initialGate(request.resource.data)
         && !exists(roomPath(code)) && !exists(playerPath(code,request.auth.uid))
         && isV3(getAfter(roomPath(code)).data)
+        && sameCapacity(request.resource.data,getAfter(roomPath(code)).data)
         && getAfter(roomPath(code)).data.hostUid == request.auth.uid
         && validV3QuestionsRest(getAfter(roomPath(code)).data.questions)
         && getAfter(playerPath(code,request.auth.uid)).data.seat == '1';
       allow update: if signedIn() && isV3(get(roomPath(code)).data) && (
-        (!isMember(code) && v3CreationEnabled() && get(roomPath(code)).data.phase == 'lobby'
+        (!isMember(code) && v3CreationEnabled(capacityOf(resource.data)) && sameCapacity(resource.data,get(roomPath(code)).data) && get(roomPath(code)).data.phase == 'lobby'
           && getAfter(roomPath(code)).data.phase == 'lobby'
           && validJoin(resource.data,request.resource.data,
             getAfter(playerPath(code,request.auth.uid)).data.seat))
@@ -281,7 +299,7 @@ service cloud.firestore {
       allow list: if false;
       allow create: if signedIn() && validRoomCreate(request.resource.data, code)
         && ((!('protocol' in request.resource.data) && !exists(gatePath(code)) && legacyCreationEnabled())
-          || (v3CreationEnabled() && request.resource.data.votePrivacy == 1 && validV3Create(code,request.resource.data)));
+          || (v3CreationEnabled(capacityOf(request.resource.data)) && request.resource.data.votePrivacy == 1 && validV3Create(code,request.resource.data)));
       allow update: if signedIn() && validRoomUpdate(code);
       allow delete: if false;
 
@@ -296,7 +314,7 @@ service cloud.firestore {
           && (
             (exists(roomPath(code)) && !isV3(get(roomPath(code)).data)
               && !('seat' in request.resource.data) && legacyCreationEnabled() && get(roomPath(code)).data.phase == 'lobby')
-            || (validSeat(request.resource.data.seat)
+            || (validSeat(request.resource.data.seat,capacityOf(getAfter(gatePath(code)).data))
               && isV3(getAfter(roomPath(code)).data)
               && getAfter(roomPath(code)).data.phase == 'lobby'
               && ((!exists(roomPath(code)) && !exists(gatePath(code))
@@ -304,7 +322,7 @@ service cloud.firestore {
                     && request.resource.data.seat == '1'
                     && initialGate(getAfter(gatePath(code)).data))
                 || (exists(roomPath(code)) && isV3(get(roomPath(code)).data)
-                    && v3CreationEnabled() && get(roomPath(code)).data.phase == 'lobby'
+                    && v3CreationEnabled(capacityOf(get(gatePath(code)).data)) && get(roomPath(code)).data.phase == 'lobby'
                     && validJoin(get(gatePath(code)).data,getAfter(gatePath(code)).data,request.resource.data.seat))))
           )
           && request.resource.data.name is string
