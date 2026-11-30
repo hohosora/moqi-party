@@ -127,7 +127,8 @@ async function main(){
      await page.locator('[data-action="named-votes"]').waitFor();
      assert.equal(await page.locator('.named-vote-entry').count(),0,'New round resets to anonymous');
     }else{
-     assert.match(await page.locator('#vote-count').innerText(),/1\s*\/\s*20/);
+     assert.match(await page.locator('#vote-count').innerText(),/個人作答/);
+     assert.equal(await page.evaluate(()=>window.__recoveryMock.subs.filter(x=>x.k==='receipts').length),0);
      await page.locator('[data-choice="1"]').click();await page.locator('[data-guess="2"]').click();await page.locator('[data-action="submit"]').click();
      await page.waitForFunction(()=>window.__recoveryMock.writes.length===1);
      assert.equal(await page.evaluate(()=>window.__recoveryMock.writes[0].ref),'rooms/ABC234/privateBallots/p1_0');
@@ -135,7 +136,8 @@ async function main(){
      assert.deepEqual(receipt,{ref:'rooms/ABC234/voteReceipts/p1_0',payload:{uid:'p1',roundIndex:0}});
      await page.evaluate(()=>{const m=window.__recoveryMock;m.votes.push(m.writes[0].payload);m.send(m.live('own-vote'));m.send(m.live('receipts'));m.writes[0].reject({code:'unavailable'});});
      await page.locator('.submitted').getByText('答案已成功送達',{exact:false}).waitFor();
-     assert.match(await page.locator('#vote-count').innerText(),/2\s*\/\s*20/);
+     assert.match(await page.locator('#vote-count').innerText(),/已完成作答/);
+     assert.equal(await page.evaluate(()=>window.__recoveryMock.subs.filter(x=>x.k==='receipts').length),0);
      await page.evaluate(()=>{const m=window.__recoveryMock;m.room.phase='settling';m.send(m.live('room'));});
      await page.getByText('作答已截止，正在結算').waitFor();
      assert.equal(await page.locator('[data-action="reveal"]').count(),0);

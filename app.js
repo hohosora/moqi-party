@@ -872,7 +872,7 @@
       <div class="sticky-submit"><button class="btn full" data-action="submit" ${state.guess===null||state.voteSubmitState==='sending'?'disabled':''}>${state.voteSubmitState==='sending'?'⏳ 正在送出…':state.guess===null?'請先選一個預測答案':'✅ 確認送出答案（完成作答）'}</button></div>`;
     }
     return surface(`${roundHeader()}<section class="space-top question-card voting-question"><div class="q-label">😈 靈魂拷問 • 第 ${state.room.roundIndex+1} 題</div><div class="question-text">${esc(q.q)}</div></section>
-      <div class="poll-status"><span id="vote-count" aria-live="polite">📬 已答 ${count} / ${n} 人 ${state.mode==='demo'?'（含虛擬玩家）':''}</span><span class="timer ${!unsynced&&remaining<=10?'urgent':''}" id="timer" role="timer" aria-label="${unsynced?clockStatusText():tutorialActive()&&state.tutorial.pausedAt!==null?'教學暫停':`倒數計時，剩餘 ${remaining} 秒`}"><span class="timer-caption" aria-hidden="true">倒數計時</span><strong class="timer-digits">${unsynced?clockStatusText():tutorialActive()&&state.tutorial.pausedAt!==null?'⏸ 教學暫停':`⏱ ${remaining} 秒`}</strong></span></div>
+      <div class="poll-status"><span id="vote-count" aria-live="polite">${voteProgressText(count,n)}</span><span class="timer ${!unsynced&&remaining<=10?'urgent':''}" id="timer" role="timer" aria-label="${unsynced?clockStatusText():tutorialActive()&&state.tutorial.pausedAt!==null?'教學暫停':`倒數計時，剩餘 ${remaining} 秒`}"><span class="timer-caption" aria-hidden="true">倒數計時</span><strong class="timer-digits">${unsynced?clockStatusText():tutorialActive()&&state.tutorial.pausedAt!==null?'⏸ 教學暫停':`⏱ ${remaining} 秒`}</strong></span></div>
       <div class="vote-sync-indicator" id="vote-sync-indicator" role="status">${voteSyncMessage()}</div><p class="fineprint" id="clock-sync-note" ${unsynced?'':'hidden'}>${clockStatusNote()}</p>
       ${locked?waiting:task}
       <details class="score-lookup"><summary>📘 不清楚分數？查看計分規則</summary>${scoringRules()}</details>
@@ -1432,7 +1432,15 @@
   }
   // RECOVERY_HELPERS_END
   function onlineReady(includeVotes=false){
-    return state.mode!=='online'||Boolean(state.recovery?.ready(includeVotes?(state.room?.votePrivacy===1?['room','players','votes','own-vote']:['room','players','votes']):['room','players']));
+    const slots=['room','players'];
+    if(includeVotes){
+      if(state.room?.votePrivacy===1){
+        slots.push('own-vote');
+        // V3 private submission depends on own ballot, not global receipt progress.
+        if(state.room.protocol!==3)slots.push('votes');
+      }else slots.push('votes');
+    }
+    return state.mode!=='online'||Boolean(state.recovery?.ready(slots));
   }
   function connectionMessage(){
     if(navigator.onLine===false)return '📡 網路暫時中斷，保留本場遊戲，恢復後會同步。';
@@ -1510,10 +1518,11 @@
     state.watchedRound=ri;state.hostVoteSync=null;state.voteReceiptWatchAt=null;
     const L=state.firebase.dbLib,votesFirst=connectionDiagnostics.first('votes-first');
     state.recovery.remove('own-vote');
+    state.recovery.remove('votes');
     if(state.room?.votePrivacy===1){
       // Presence-only records never contain choice or guess. Read your own vote by exact document.
       if(state.room.phase==='finished')return;
-      if(state.room.phase==='voting')state.recovery.watch('votes',(next,fail)=>L.onSnapshot(L.query(voteReceiptsCollection(code),L.where('roundIndex','==',ri)),{includeMetadataChanges:true},next,fail),snap=>{
+      if(state.room.phase==='voting'&&!personalVoteProgress())state.recovery.watch('votes',(next,fail)=>L.onSnapshot(L.query(voteReceiptsCollection(code),L.where('roundIndex','==',ri)),{includeMetadataChanges:true},next,fail),snap=>{
         votesFirst('ok');if(state.room?.roundIndex!==ri)return;
         state.voteReceipts=snap.docs.map(d=>d.data());
         // Recovery accepts only non-cache, non-pending snapshots. Keep freshness per round.
@@ -1549,6 +1558,21 @@
     });
   }
   // HOST_VOTE_SYNC_START
+  // V3 private guests need only their own immutable ballot. Unknown roles and
+  // older protocols keep the compatible global progress path.
+  function personalVoteProgress(){
+    return state.mode==='online'&&state.room?.protocol===3&&state.room.votePrivacy===1
+      &&typeof state.room.hostUid==='string'&&state.room.hostUid.length>0
+      &&typeof state.uid==='string'&&state.uid.length>0&&state.uid!==state.room.hostUid;
+  }
+  function voteProgressText(count,total){
+    if(personalVoteProgress()){
+      if(myVote()||state.voteSubmitState==='sent')return '📬 已完成作答 · 等待開獎';
+      if(['sending','unknown','rejected'].includes(state.voteSubmitState))return '📬 作答狀態確認中';
+      return '📬 請完成個人作答';
+    }
+    return `📬 已答 ${count} / ${total} 人 ${state.mode==='demo'?'（含虛擬玩家）':''}`;
+  }
   // Independent server aggregation bypasses the local watch/cache path.
   // Only the active host polls; never use this count to settle scores.
   const HOST_VOTE_POLL_MS=2000;
@@ -1573,7 +1597,9 @@
   }
   function voteSyncMessage(){
     if(state.mode==='demo')return state.tutorial?'🎓 教學練習 · 虛擬玩家':'🎭 示範模式';
-    if(state.recovery&&!state.recovery.ready(state.room?.votePrivacy===1?['votes','own-vote']:['votes']))return '📡 票數同步中，請等待伺服器確認';
+    if(personalVoteProgress())return state.recovery?.ready(['room','players','own-vote'])
+      ?'☁️ 已連線，個人作答狀態將自動更新':'📡 個人作答同步中，請等待伺服器確認';
+    if(state.recovery&&!state.recovery.ready(state.room?.votePrivacy===1&&state.room.protocol!==3?['votes','own-vote']:['votes']))return '📡 票數同步中，請等待伺服器確認';
     const sync=state.hostVoteSync;
     if(sync&&hostVoteSyncCurrent(sync)){
       if(sync.failed)return '📡 票數同步稍有延遲，將持續確認';
@@ -1618,7 +1644,7 @@
     const el=document.getElementById('vote-count');
     if(!el)return;
     const count=displayVoteCount(), total=state.players.length;
-    el.textContent=`📬 已答 ${count} / ${total} 人 ${state.mode==='demo'?'（含虛擬玩家）':''}`;
+    el.textContent=voteProgressText(count,total);
     decorateVisibleEmoji(el);
     const host=document.getElementById('host-vote-count');
     if(host)host.textContent=`已作答 ${count}/${total}`;
@@ -1756,7 +1782,7 @@
     if(state.room?.phase==='settling'){maybeAutoReveal();return;}
     if(state.room?.phase!=='voting')return;
     // Host-only count aggregation is throttled independently from the timer.
-    if(onlineReady(true))void refreshHostVoteCount();
+    if(isHost()&&onlineReady(false)&&navigator.onLine!==false)void refreshHostVoteCount();
     if(state.room.votePrivacy===1){observeClockContinuity();void sampleServerClock();void checkExpiredDeadline();}
     const deadline=roundDeadlineMs(state.room),now=roundNowMs(),remaining=remainingRoundSeconds(),unsynced=clockUnsynced();
     const label=unsynced?clockStatusText():`⏱ ${remaining} 秒`;

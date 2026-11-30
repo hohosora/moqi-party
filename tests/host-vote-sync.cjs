@@ -136,10 +136,10 @@ test('deadline proof rejects pending/existing markers and ignores a delayed prio
 
 // Exercise the actual recovery and vote subscription code with deterministic snapshots.
 // Counts here are listener attachments/replays in a mock, not billed Firestore reads.
-function setupSealedVoteReads({protocol=3,players=['p1','p2'],roomScores}={}){
+function setupSealedVoteReads({protocol=3,players=['p1','p2'],roomScores,hostUid='p1'}={}){
   let now=0,online=true;
   const timers=[],callbacks=new Map(),attaches=new Map(),detaches=new Map();
-  const state={mode:'online',uid:'p1',roomCode:'ABC234',room:{protocol,votePrivacy:1,phase:'voting',roundIndex:0,scores:roomScores??Object.fromEntries(players.map(id=>[id,0]))},players:players.map(uid=>({uid})),votes:[],voteReceipts:[],watchedRound:-1,pendingVote:{confirm(){}}};
+  const state={mode:'online',uid:'p1',roomCode:'ABC234',room:{protocol,hostUid,votePrivacy:1,phase:'voting',roundIndex:0,scores:roomScores??Object.fromEntries(players.map(id=>[id,0]))},players:players.map(uid=>({uid})),votes:[],voteReceipts:[],watchedRound:-1,pendingVote:{confirm(){}}};
   const recoveryCode=src.split('// RECOVERY_HELPERS_START')[1].split('// RECOVERY_HELPERS_END')[0];
   const watch=(key,next)=>{attaches.set(key,(attaches.get(key)||0)+1);callbacks.set(key,next);return ()=>{detaches.set(key,(detaches.get(key)||0)+1);if(callbacks.get(key)===next)callbacks.delete(key);};};
   const snap=(docs=[],metadata={fromCache:false,hasPendingWrites:false})=>({metadata,docs:docs.map(data=>({data:()=>data})),exists:()=>docs.length>0,data:()=>docs[0]});
@@ -150,7 +150,7 @@ function setupSealedVoteReads({protocol=3,players=['p1','p2'],roomScores}={}){
   const myVote=()=>state.votes.find(v=>v.uid===state.uid&&v.roundIndex===state.room.roundIndex);
   const begin=src.indexOf('  function sealCompletedReceiptWatch()'),end=src.indexOf('// HOST_VOTE_SYNC_START',begin);
   assert.ok(begin>=0&&end>begin);
-  const api=new Function('state','connectionDiagnostics','voteReceiptsCollection','votesCollection','ballotCollectionName','performance','myVote','document','render','updateVoteStatusUI',src.slice(begin,end)+';return {subscribeVotes,sealCompletedReceiptWatch};')(state,{first:()=>()=>{}},()=> 'votes',()=> 'legacy-votes',()=> 'privateBallots',{now:()=>now},myVote,{getElementById:()=>true},()=>{},()=>{});
+  const api=new Function('state','connectionDiagnostics','voteReceiptsCollection','votesCollection','ballotCollectionName','performance','myVote','document','render','updateVoteStatusUI',src.slice(begin,end)+segment+';return {subscribeVotes,sealCompletedReceiptWatch,personalVoteProgress};')(state,{first:()=>()=>{}},()=> 'votes',()=> 'legacy-votes',()=> 'privateBallots',{now:()=>now},myVote,{getElementById:()=>true},()=>{},()=>{});
   for(const key of ['room','players']){recovery.watch(key,next=>watch(key,next),()=>{});callbacks.get(key)(snap());}
   api.subscribeVotes('ABC234',0);
   const emit=(key,docs,metadata)=>callbacks.get(key)?.(snap(docs,metadata));
@@ -185,4 +185,27 @@ test('incomplete, duplicate, wrong-round or unconfirmed receipt cannot seal; leg
 test('20 complete private sessions avoid receipt and own-ballot reattachment in modeled reconnect',()=>{
   const players=Array.from({length:20},(_,i)=>'p'+(i+1)),receipts=players.map(uid=>({uid,roundIndex:0}));
   for(let i=0;i<20;i++){const x=setupSealedVoteReads({players});x.emit('votes',receipts);x.emit('own-vote',[{uid:'p1',roundIndex:0}]);x.reconnect();assert.equal(x.attached('votes'),1);assert.equal(x.attached('own-vote'),1);}
+});
+
+test('V3 private guest never attaches global receipts; own ballot remains authoritative and next round reopens',()=>{
+  const x=setupSealedVoteReads({hostUid:'p2'});
+  assert.equal(x.personalVoteProgress(),true);assert.equal(x.attached('votes'),0);
+  assert.equal(x.active('own-vote'),true);
+  x.emit('own-vote',[{uid:'p1',roundIndex:0}],{fromCache:true,hasPendingWrites:false});
+  assert.equal(x.active('own-vote'),true);
+  x.emit('own-vote',[{uid:'p1',roundIndex:0}]);assert.equal(x.active('own-vote'),false);
+  x.reconnect();assert.equal(x.attached('votes'),0);assert.equal(x.attached('own-vote'),1);
+  x.state.room.roundIndex=1;x.state.votes=[];x.subscribeVotes('ABC234',1);
+  assert.equal(x.attached('votes'),0);assert.equal(x.attached('own-vote'),2);
+  const legacy=setupSealedVoteReads({protocol:2,hostUid:'p2'});
+  assert.equal(legacy.attached('votes'),1);
+});
+test('private submission and host aggregation readiness are independent',()=>{
+ const begin=src.indexOf('  function onlineReady('),end=src.indexOf('  function connectionMessage()',begin);
+ const state={mode:'online',room:{protocol:3,votePrivacy:1},recovery:{ready:slots=>slots.every(k=>k!=='votes')}};
+ const ready=new Function('state',src.slice(begin,end)+';return onlineReady;')(state);
+ assert.equal(ready(true),true);state.room.protocol=2;assert.equal(ready(true),false);
+ state.room.votePrivacy=0;assert.equal(ready(true),false);assert.equal(ready(false),true);
+ const tick=src.slice(src.indexOf('  function currentTimeTick()'),src.indexOf('  async function copyInvite()'));
+ assert.match(tick,/isHost\(\)&&onlineReady\(false\)&&navigator\.onLine!==false\)void refreshHostVoteCount/);
 });

@@ -1,5 +1,21 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict');
+// Set MOQI_TEST_CAPACITY to 20, 30, 50 or all for the opt-in 12-round suite.
+function matrixCases(selection){
+ const regression=selection===undefined;
+ const players=regression?[2,5,10,15,20]:selection==='all'?[20,30,50]:[Number(selection)];
+ if(!regression&&selection!=='all'&&!['20','30','50'].includes(selection))throw Error('MOQI_TEST_CAPACITY must be 20, 30, 50 or all');
+ return players.map((n,k)=>({
+  players:n,rounds:regression?6:12,capacity:regression?undefined:n,
+  code:regression?'ABCDE'+(k+2):({20:'BCDEF2',30:'BCDEF3',50:'BCDEF4'})[n],
+  lastSeat:!regression||n===20
+ }));
+}
+const cases=matrixCases(process.env.MOQI_TEST_CAPACITY);
+if(process.argv.includes('--list-cases')){
+ console.log(JSON.stringify(cases));
+ return;
+}
 const {initializeTestEnvironment,assertFails}=require('@firebase/rules-unit-testing');
 const L=require('firebase/firestore');
 const {performance}=require('node:perf_hooks');
@@ -98,32 +114,37 @@ async function main(){
  let voteTotal=0,roundTotal=0;
  try{
   await env.withSecurityRulesDisabled(ctx=>L.setDoc(L.doc(ctx.firestore(),'rolloutControls/p3Admission'),{createEnabled:true,legacyEnabled:false,maintenance:false}));
-  const counts=[2,5,10,15,20], codes=['ABCDE2','ABCDE3','ABCDE4','ABCDE5','ABCDE6'];
-  for(let k=0;k<counts.length;k++){
-   const n=counts[k],code=codes[k],ids=Array.from({length:n},(_,i)=>'matrix-'+k+'-'+i), dbs=ids.map(uid=>env.authenticatedContext(uid).firestore()), host=dbs[0],hr=p3Refs(L,host,code,ids[0]);
+  for(const [k,{players:n,rounds,capacity,code,lastSeat}] of cases.entries()){
+   const ids=Array.from({length:n},(_,i)=>'matrix-'+k+'-'+i), dbs=ids.map(uid=>env.authenticatedContext(uid).firestore()), host=dbs[0],hr=p3Refs(L,host,code,ids[0]);
    const player=uid=>({uid,name:'測試',emoji:'😎',joinedAt:Date.now()});
-   const data={votePrivacy:1,hostUid:ids[0],phase:'lobby',roundIndex:-1,totalRounds:6,seconds:[30,45,60][k%3],questions:Array.from({length:6},(_,i)=>({q:'測試題 '+i,a:['A','B','C','D'],talk:'分享'})),scores:{},streaks:{},usedDoubles:{},lastResult:null,deadline:null,createdAt:Date.now(),theme:['party','panel','minimal'][k%3]};
+   const data={votePrivacy:1,hostUid:ids[0],phase:'lobby',roundIndex:-1,totalRounds:rounds,seconds:[30,45,60][k%3],questions:Array.from({length:rounds},(_,i)=>({q:'測試題 '+i,a:['A','B','C','D'],talk:'分享'})),scores:{},streaks:{},usedDoubles:{},lastResult:null,deadline:null,createdAt:Date.now(),theme:['party','panel','minimal'][k%3]};
+   // Provisional room input for the configurable-capacity schema; legacy fixtures omit it.
+   if(capacity!==undefined&&capacity!==20)data.maxPlayers=capacity;
    await p3CreateRoom(L,host,code,data,player(ids[0]));
    // Deterministic small waves limit contention while exercising concurrent joins.
-   const limit=n===20?19:n;
+   const limit=lastSeat?n-1:n;
    for(let i=1;i<limit;i+=3)await Promise.all(dbs.slice(i,Math.min(i+3,limit)).map((db,j)=>p3JoinRoom(L,db,code,player(ids[i+j]))));
-   if(n===20){
-    assert.equal((await L.getDocFromServer(hr.gate)).data().count,19);
+   if(lastSeat){
+    assert.equal((await L.getDocFromServer(hr.gate)).data().count,n-1);
     const rival='matrix-last-rival',extra=env.authenticatedContext(rival).firestore();
-    const race=await Promise.allSettled([p3JoinRoom(L,dbs[19],code,player(ids[19])),p3JoinRoom(L,extra,code,player(rival))]);
+    const race=await Promise.allSettled([p3JoinRoom(L,dbs[n-1],code,player(ids[n-1])),p3JoinRoom(L,extra,code,player(rival))]);
     assert.equal(race.filter(x=>x.status==='fulfilled').length,1);
-    assert.match(String(race.find(x=>x.status==='rejected').reason?.message),/20 人/);
-    if(race[1].status==='fulfilled'){ids[19]=rival;dbs[19]=extra;}
-    assert.equal((await L.getDocsFromServer(L.collection(host,'rooms',code,'players'))).size,20);
+    assert.match(String(race.find(x=>x.status==='rejected').reason?.message),new RegExp(n+' 人'));
+    if(race[1].status==='fulfilled'){ids[n-1]=rival;dbs[n-1]=extra;}
+    // A fresh identity also fails after the race has fully settled.
+    const overflow='matrix-overflow-'+n;
+    await assert.rejects(()=>p3JoinRoom(L,env.authenticatedContext(overflow).firestore(),code,player(overflow)),new RegExp(n+' 人'));
+    const roster=await L.getDocsFromServer(L.collection(host,'rooms',code,'players'));
+    assert.deepEqual(roster.docs.map(doc=>doc.id).sort(),[...ids].sort());
     console.log('PASS private last-seat race: exactly one winner; game can start');
    }
    assert.equal((await L.getDocFromServer(hr.gate)).data().count,n);
-   const alternate=n===20?env.authenticatedContext(ids[0]).firestore():null;
+   const alternate=lastSeat?env.authenticatedContext(ids[0]).firestore():null;
    const initialScores=Object.fromEntries(ids.map(uid=>[uid,0]));
    await p3StartRoom(L,host,code,ids[0],{phase:'voting',roundIndex:0,...roundTimePatch(L,data),scores:initialScores,streaks:{},usedDoubles:{},lastResult:null});
    let prior={scores:initialScores,streaks:{},usedDoubles:{}};
    const times=[];
-   for(let round=0;round<6;round++){
+   for(let round=0;round<rounds;round++){
     const col=L.collection(host,'rooms',code,'privateBallots'),q=L.query(col,L.where('roundIndex','==',round));
     const receiptQuery=L.query(L.collection(host,'rooms',code,'voteReceipts'),L.where('roundIndex','==',round));
     const observed=waitFor(receiptQuery,s=>s.size===n&&!s.metadata.hasPendingWrites);
@@ -182,15 +203,19 @@ async function main(){
     const remote=await Promise.all(dbs.map((db,i)=>L.getDocFromServer(p3Refs(L,db,code,ids[i]).room)));
     for(const s of remote){assert.equal(s.data().phase,'reveal');assert.deepEqual(s.data().scores,result.scores);}
     prior=result;voteTotal+=n;roundTotal++;
-    if(round<5)await L.updateDoc(hr.room,{phase:'voting',roundIndex:round+1,...roundTimePatch(L,data),lastResult:null});
+    if(round+1<rounds)await L.updateDoc(hr.room,{phase:'voting',roundIndex:round+1,...roundTimePatch(L,data),lastResult:null});
     else await L.updateDoc(hr.room,{phase:'finished',deadline:null});
    }
    const finished=await L.getDocFromServer(hr.room);assert.equal(finished.data().phase,'finished');assert.equal(Object.keys(finished.data().scores).length,n);
-   console.log(JSON.stringify({players:n,rounds:6,votes:n*6,localSnapshotMs:times,maxLocalMs:Math.max(...times),status:'PASS'}));
+   console.log(JSON.stringify({players:n,rounds,votes:n*rounds,localSnapshotMs:times,maxLocalMs:Math.max(...times),status:'PASS'}));
   }
  }finally{await cleanup(env,'V3 matrix');}
  // Keep the five offline SDK clients in a separate test environment so
  // cleanup does not have to terminate both batches of transports at once.
+ if(process.env.MOQI_TEST_CAPACITY!==undefined){
+  console.log('PASS: capacity matrix; '+roundTotal+' rounds; '+voteTotal+' votes; emulator cleanup complete');
+  return;
+ }
  const legacy=await initializeTestEnvironment(config);
  try{await legacyRecovery(legacy);}finally{await cleanup(legacy,'legacy recovery');}
  console.log('PASS: '+roundTotal+' complete private V3 emulator rounds; '+voteTotal+' votes; 21st player denied; private 20/20 recovery; both environments cleaned; no production requests');
