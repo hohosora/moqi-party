@@ -1469,6 +1469,7 @@
       recovery.watch('players',(next,fail)=>L.onSnapshot(L.collection(db,'rooms',code,'players'),{includeMetadataChanges:true},next,err=>{rosterFirst('error');fail(err);}),snap=>{
         rosterFirst('ok');state.players=snap.docs.map(d=>d.data()).sort((a,b)=>a.joinedAt-b.joinedAt);
         syncRosterWatch();
+        sealCompletedReceiptWatch();
         if(state.room?.phase==='voting'&&document.getElementById('vote-count'))updateVoteStatusUI();
         else render();
       });
@@ -1490,6 +1491,21 @@
     });
     watchRoster();
   }
+  // A V3 private roster cannot grow after start. Every accepted receipt is
+  // immutable and uniquely paired with its ballot. Once the entire confirmed
+  // roster has voted, keep the server-confirmed result without replaying the query.
+  function sealCompletedReceiptWatch(){
+    const room=state.room,round=room?.roundIndex;
+    if(state.mode!=='online'||room?.protocol!==3||room.votePrivacy!==1||room.phase!=='voting'
+      ||state.watchedRound!==round||!state.recovery?.ready(['room','players','votes']))return false;
+    const players=new Set(state.players.map(p=>p.uid));
+    if(!players.size||players.size!==state.players.length||!room.scores
+      ||Object.keys(room.scores).length!==players.size||![...players].every(uid=>Object.hasOwn(room.scores,uid)))return false;
+    const receipts=state.voteReceipts;
+    if(receipts.length!==players.size||!receipts.every(v=>v.roundIndex===round&&players.has(v.uid))
+      ||new Set(receipts.map(v=>v.uid)).size!==players.size)return false;
+    return state.recovery.seal('votes');
+  }
   function subscribeVotes(code,ri){
     state.watchedRound=ri;state.hostVoteSync=null;state.voteReceiptWatchAt=null;
     const L=state.firebase.dbLib,votesFirst=connectionDiagnostics.first('votes-first');
@@ -1503,6 +1519,7 @@
         // Recovery accepts only non-cache, non-pending snapshots. Keep freshness per round.
         state.voteReceiptWatchAt=performance.now();
         state.voteSyncFromCache=false;
+        sealCompletedReceiptWatch();
         updateVoteStatusUI();
       });
       const own=L.doc(state.firebase.db,'rooms',code,ballotCollectionName(state.room),state.uid+'_'+ri);
@@ -1510,7 +1527,12 @@
         if(state.room?.roundIndex!==ri)return;
         const wasSubmitted=Boolean(myVote());
         state.votes=snap.exists()?[snap.data()]:[];
-        if(myVote())state.pendingVote?.confirm();
+        if(myVote()){
+          state.pendingVote?.confirm();
+          // A server-confirmed private ballot cannot be changed or deleted.
+          // Keep its confirmation for this round; a new round/session reattaches.
+          if(state.room.protocol===3)state.recovery.seal('own-vote');
+        }
         if(Boolean(myVote())!==wasSubmitted||!document.getElementById('vote-count'))render();
         else updateVoteStatusUI();
       });
