@@ -1,6 +1,6 @@
-name: Staging FINAL-04 identity probe
+name: Staging FINAL-04 read-only preflight
 
-# Authentication only. Never deploy or access Firebase data in this workflow.
+# Read-only management metadata and aggregate monitoring; never deploy or read game documents.
 on:
   workflow_dispatch:
 
@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  identity-probe:
+  preflight:
     if: github.repository == 'hohosora/moqi-party' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.actor_id == '359014506' && github.run_attempt == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -30,11 +30,186 @@ jobs:
           export_environment_variables: false
           token_format: access_token
           access_token_lifetime: 300s
-      - name: Report identity exchange only
+      - name: Verify staging metadata and aggregate usage (read-only)
         shell: bash
         env:
           PROBE_TOKEN: ${{ steps.auth.outputs.access_token }}
         run: |
           set -euo pipefail
-          test -n "$PROBE_TOKEN"
-          printf '%s\n' 'PASS: staging identity exchange only; no Firebase operations performed.' >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY'
+          import datetime as dt
+          import hashlib
+          import json
+          import os
+          import re
+          import sys
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+          from zoneinfo import ZoneInfo
+          
+          PROJECT = "moqi-party-staging"
+          NUMBER = "608129531009"
+          BASE = "https://cloudresourcemanager.googleapis.com/v3/projects/"
+          TOKEN = os.environ.pop("PROBE_TOKEN", "")
+          SUMMARY = os.environ["GITHUB_STEP_SUMMARY"]
+          ALLOWED = {
+              "resourcemanager.projects.get", "firebase.projects.get",
+              "firebase.billingPlans.get", "monitoring.timeSeries.list",
+              "monitoring.metricDescriptors.get", "firebasehosting.sites.get",
+              "firebasehosting.sites.list", "firebaserules.releases.get",
+              "firebaserules.rulesets.get", "firebaseappcheck.services.get",
+          }
+          DENIED = {
+              "datastore.entities.get", "datastore.entities.list",
+              "datastore.entities.create", "datastore.entities.update",
+              "datastore.entities.delete", "firebasehosting.sites.update",
+              "firebaserules.rulesets.create", "firebaserules.releases.update",
+              "firebaseappcheck.services.update", "resourcemanager.projects.setIamPolicy",
+              "resourcemanager.projects.createBillingAssignment",
+              "firebase.billingPlans.update",
+          }
+          
+          class Stop(Exception):
+              pass
+          
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          
+          opener = urllib.request.build_opener(NoRedirect())
+          
+          def report(message):
+              with open(SUMMARY, "a", encoding="utf-8") as f:
+                  f.write(message + "\n")
+          
+          def require(condition, label):
+              if not condition:
+                  raise Stop(label)
+          
+          def call(label, url, params=None, iam_test=None):
+              if params:
+                  url += "?" + urllib.parse.urlencode(params)
+              headers = {"Authorization": "Bearer " + TOKEN, "Accept": "application/json"}
+              data = None
+              if iam_test is not None:
+                  require(url == BASE + PROJECT + ":testIamPermissions", "Unexpected IAM endpoint")
+                  headers["Content-Type"] = "application/json"
+                  data = json.dumps({"permissions": sorted(iam_test)}).encode()
+              req = urllib.request.Request(url, data=data, headers=headers,
+                                           method="POST" if data else "GET")
+              try:
+                  with opener.open(req, timeout=12) as response:
+                      raw = response.read(4000001)
+                      require(len(raw) <= 4000000, label + ": response too large")
+                      parsed = json.loads(raw)
+                      require(isinstance(parsed, dict), label + ": unexpected response")
+                      return parsed
+              except urllib.error.HTTPError as e:
+                  raise Stop(label + ": HTTP " + str(e.code)) from None
+              except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+                  raise Stop(label + ": request or response failed") from None
+          
+          def utc(value):
+              return value.astimezone(dt.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+          
+          def main():
+              require(bool(TOKEN), "Missing short-lived identity token")
+              report("## Staging read-only preflight")
+              report("Scope: staging only; no Firestore documents or deployments; no automatic quota approval.")
+              project = call("Project identity", BASE + PROJECT)
+              require(project.get("projectId") == PROJECT and project.get("name") == "projects/" + NUMBER,
+                      "Project identity mismatch")
+              report("- Project identity: PASS")
+              billing = call("Billing", "https://cloudbilling.googleapis.com/v1/projects/" + PROJECT + "/billingInfo")
+              require(billing.get("billingEnabled") is False, "Billing is enabled or unknown")
+              report("- Cloud Billing: disabled")
+              iam = call("IAM capability test", BASE + PROJECT + ":testIamPermissions", iam_test=ALLOWED | DENIED)
+              granted = set(iam.get("permissions", []))
+              report("- Expected IAM permissions confirmed: " + str(len(granted & ALLOWED)) + "/10")
+              report("- Forbidden permission samples granted: " + str(len(granted & DENIED)) + "/" + str(len(DENIED)))
+              require(ALLOWED <= granted and not (granted & DENIED), "IAM capability test did not match expected scope")
+              fb = call("Firebase project", "https://firebase.googleapis.com/v1beta1/projects/" + PROJECT)
+              require(fb.get("projectId") == PROJECT and str(fb.get("projectNumber")) == NUMBER,
+                      "Firebase project identity mismatch")
+              report("- Firebase project: PASS")
+              host = "https://firebasehosting.googleapis.com/v1beta1/"
+              site_path = "projects/" + PROJECT + "/sites"
+              sites = call("Hosting sites", host + site_path)
+              require(not sites.get("nextPageToken"), "Hosting site list incomplete")
+              site_names = {s.get("name") for s in sites.get("sites", [])}
+              expected = {"projects/" + p + "/sites/" + PROJECT for p in (PROJECT, NUMBER)}
+              require(bool(site_names & expected), "Expected staging site not found")
+              site = call("Hosting site", host + site_path + "/" + PROJECT)
+              require(site.get("name") in expected, "Hosting site identity mismatch")
+              channel = call("Hosting live channel", host + "sites/" + PROJECT + "/channels/live")
+              release = channel.get("release") or {}
+              version = (release.get("version") or {}).get("name", "")
+              require(bool(re.fullmatch(r"sites/" + PROJECT + r"/versions/[A-Za-z0-9_-]+", version)),
+                      "Hosting live version missing or invalid")
+              report("- Hosting live version: " + version.rsplit("/", 1)[-1])
+              rules = "https://firebaserules.googleapis.com/v1/"
+              current = call("Rules release", rules + "projects/" + PROJECT + "/releases/cloud.firestore")
+              ruleset = current.get("rulesetName", "")
+              require(bool(re.fullmatch(r"projects/(?:" + PROJECT + "|" + NUMBER + r")/rulesets/[A-Za-z0-9_-]+", ruleset)),
+                      "Ruleset identity missing or invalid")
+              source = call("Rules source", rules + ruleset).get("source", {}).get("files", [])
+              require(bool(source) and all(isinstance(f.get("content"), str) and isinstance(f.get("name"), str) for f in source),
+                      "Rules source incomplete")
+              canonical = json.dumps(sorted((f["name"], f["content"].replace("\r\n", "\n")) for f in source),
+                                     ensure_ascii=False, separators=(",", ":"))
+              report("- Rules source SHA-256 (sorted name/content JSON, LF): " + hashlib.sha256(canonical.encode()).hexdigest())
+              appcheck = call("App Check", "https://firebaseappcheck.googleapis.com/v1beta/projects/" + NUMBER +
+                              "/services/firestore.googleapis.com")
+              require(appcheck.get("enforcementMode") == "ENFORCED", "Firestore App Check not enforced or unknown")
+              report("- Firestore App Check: ENFORCED")
+              now = dt.datetime.now(dt.timezone.utc)
+              local = now.astimezone(ZoneInfo("America/Los_Angeles"))
+              start = local.replace(hour=0, minute=0, second=0, microsecond=0)
+              report("- Pacific quota day window (UTC): " + utc(start) + " to " + utc(now))
+              mon = "https://monitoring.googleapis.com/v3/projects/" + PROJECT + "/"
+              for verb in ("read", "write", "delete"):
+                  metric = "firestore.googleapis.com/document/" + verb + "_ops_count"
+                  descriptor = call("Monitoring descriptor " + verb, mon + "metricDescriptors/" + metric)
+                  require(descriptor.get("type") == metric and descriptor.get("metricKind") == "DELTA"
+                          and descriptor.get("valueType") == "INT64", "Unexpected metric definition " + verb)
+                  query = {
+                      "filter": 'project = "' + PROJECT + '" AND metric.type = "' + metric +
+                                '" AND resource.type = "firestore.googleapis.com/Database" AND resource.labels.database_id = "(default)"',
+                      "interval.startTime": utc(start), "interval.endTime": utc(now),
+                      "view": "FULL", "pageSize": "10000",
+                  }
+                  series = call("Monitoring " + verb, mon + "timeSeries", query)
+                  require(not series.get("nextPageToken") and not series.get("executionErrors"),
+                          "Monitoring response incomplete " + verb)
+                  count, points, latest = 0, 0, ""
+                  for ts in series.get("timeSeries", []):
+                      labels = ts.get("resource", {}).get("labels", {})
+                      require(labels.get("resource_container") in (PROJECT, NUMBER, "projects/" + PROJECT, "projects/" + NUMBER)
+                              and labels.get("database_id") == "(default)", "Unexpected monitoring resource")
+                      for point in ts.get("points", []):
+                          interval = point.get("interval", {})
+                          value = int(point["value"]["int64Value"])
+                          end = interval["endTime"]
+                          require(value >= 0 and bool(re.fullmatch(r"[0-9T:.Z-]+", end)), "Unexpected monitoring point")
+                          count += value
+                          points += 1
+                          latest = max(latest, end)
+                  if points:
+                      report("- Observed " + verb + " operations: " + str(count) + "; points " + str(points) +
+                             "; latest " + latest + " (not exact billing quota)")
+                  else:
+                      report("- Observed " + verb + " operations: UNKNOWN (no data points)")
+              report("## Result: read-only API probe completed; deployment remains HOLD")
+              report("Cloud telemetry is delayed and is not the quota ledger. Production billing, exact remaining quota,")
+              report("existing room safety, original lease release, rollback and deployment permissions are not verified.")
+          
+          try:
+              main()
+          except Stop as e:
+              report("## HOLD: " + str(e))
+              sys.exit(1)
+          except Exception:
+              report("## HOLD: unexpected response or local processing error")
+              sys.exit(1)
+          PY
