@@ -1,0 +1,266 @@
+const { chromium } = require("playwright");
+const fs = require("fs"),
+  http = require("http"),
+  assert = require("assert/strict");
+const project = "demo-moqi-accept",
+  base = "http://127.0.0.1:18159",
+  db =
+    "http://127.0.0.1:18081/v1/projects/" +
+    project +
+    "/databases/(default)/documents/";
+const server = http.createServer((q, r) => {
+  const path = new URL(q.url, base).pathname;
+  if (!/^\/(old|new)\/[\w./-]*$/.test(path) || path.includes("..")) {
+    r.writeHead(404).end();
+    return;
+  }
+  let f = "." + path + (path.endsWith("/") ? "index.html" : "");
+  if (!fs.existsSync(f)) {
+    r.writeHead(404).end();
+    return;
+  }
+  r.setHeader(
+    "Content-Type",
+    f.endsWith(".js")
+      ? "application/javascript"
+      : f.endsWith(".html")
+        ? "text/html"
+        : f.endsWith(".css")
+          ? "text/css"
+          : "application/octet-stream",
+  );
+  if (path.endsWith("/firebase-config.js"))
+    return r.end(
+      'window.GAME_FIREBASE_CONFIG={apiKey:"demo-local",projectId:"demo-moqi-accept",appId:"1:123:web:abc",authDomain:"localhost"};window.__FIREBASE_DEFAULTS__={emulatorHosts:{auth:"127.0.0.1:19099",firestore:"127.0.0.1:18081"}}',
+    );
+  if (path.endsWith("/app-check-config.js")) return r.end("");
+  fs.createReadStream(f).pipe(r);
+});
+let browser,
+  stage = "startup",
+  last;
+const pass = (s) => console.log("PASS " + s);
+async function gate(mode) {
+  let fields = {};
+  for (const [k, v] of Object.entries({
+    createEnabled: mode === "new",
+    legacyEnabled: mode === "old",
+    maintenance: mode === "maintenance",
+  }))
+    fields[k] = { booleanValue: v };
+  let r = await fetch(db + "rolloutControls/p3Admission", {
+    method: "PATCH",
+    headers: {
+      Authorization: "Bearer owner",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ fields }),
+  });
+  assert.equal(r.status, 200);
+  assert.deepEqual(
+    (
+      await (
+        await fetch(db + "rolloutControls/p3Admission", {
+          headers: { Authorization: "Bearer owner" },
+        })
+      ).json()
+    ).fields,
+    fields,
+  );
+}
+async function page(v) {
+  const ctx = await browser.newContext({ serviceWorkers: "block" });
+  await ctx.route("**/*", async (route) => {
+    let u = new URL(route.request().url());
+    if (
+      u.hostname === "www.gstatic.com" &&
+      /^\/firebasejs\/11\.10\.0\/firebase-(app|auth|firestore)\.js$/.test(
+        u.pathname,
+      )
+    )
+      return route.fulfill({
+        path: u.pathname.endsWith("firebase-firestore.js")
+          ? "metered-sdk.js"
+          : u.pathname.split("/").pop(),
+        contentType: "application/javascript",
+        headers: { "Access-Control-Allow-Origin": "*" },
+      });
+    if (
+      u.hostname === "127.0.0.1" &&
+      ["18159", "19099", "18081"].includes(u.port)
+    )
+      return route.continue();
+    return route.abort();
+  });
+  await ctx.addInitScript({ path: "meter.js" });
+  let p = await ctx.newPage();
+  p.setDefaultTimeout(25000);
+  await p.goto(base + "/" + v + "/");
+  return p;
+}
+async function click(p, a) {
+  last = p;
+  await p
+    .locator('[data-action="' + a + '"]')
+    .first()
+    .click();
+}
+async function host(v, ok) {
+  const p = await page(v);
+  await click(p, "open-host");
+  await click(p, "choose-host-custom");
+  await p.locator("[name=rounds]").selectOption("12");
+  await p.locator("[name=seconds]").selectOption("60");
+  await p.locator("[name=nickname]").fill("Host");
+  await click(p, "host");
+  return outcome(p, ok);
+}
+async function outcome(p, ok) {
+  last = p;
+  await p
+    .locator(ok ? ".code-digits" : "[role=alert]")
+    .first()
+    .waitFor();
+  if (!ok) {
+    let msg = await p.locator("[role=alert]").innerText();
+    assert.match(
+      msg,
+      /舊版房間|無法存取房間|權限|維護|開放|更新|拒絕|permission|版本/i,
+    );
+    assert.equal(await p.locator(".code-digits").count(), 0);
+  }
+  return p;
+}
+async function join(v, code, ok, p) {
+  p = p || (await page(v));
+  await p.goto(base + "/" + v + "/?room=" + code);
+  await p.locator("[name=nickname]").fill("Guest");
+  await click(p, "join");
+  return outcome(p, ok);
+}
+async function vote(p) {
+  await p.locator("[data-choice]").first().click();
+  await p.locator("[data-guess]").first().click();
+  await click(p, "submit");
+  await p.getByText("答案已成功送達", { exact: false }).first().waitFor();
+}
+const mode = process.argv[2];
+assert(["normal", "stress"].includes(mode));
+async function coverage(path) {
+  const r = await fetch(
+    "http://127.0.0.1:18081/emulator/v1/projects/demo-moqi-accept:ruleCoverage",
+  );
+  assert(r.ok);
+  await require("node:stream/promises").pipeline(
+    require("node:stream").Readable.fromWeb(r.body),
+    fs.createWriteStream(path),
+  );
+}
+async function net(p, on) {
+  return p.evaluate(async (on) => {
+    const L = await import(
+      "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js"
+    );
+    await (on ? L.enableNetwork : L.disableNetwork)(L.getFirestore());
+  }, on);
+}
+(async () => {
+  await new Promise((r) => server.listen(18159, "127.0.0.1", r));
+  browser = await chromium.launch({ channel: "chrome", headless: true });
+  await gate("new");
+  await coverage(mode + "-before.json");
+  stage = "create";
+  const h = await host("new", true),
+    code = await h.locator(".code-digits").innerText();
+  const group = [h];
+  stage = "join";
+  for (let j = 1; j < 20; ) {
+    const n = Math.min(mode === "stress" ? 3 : 1, 20 - j);
+    group.push(
+      ...(await Promise.all(
+        Array.from({ length: n }, () => join("new", code, true)),
+      )),
+    );
+    j += n;
+  }
+  await click(h, "start");
+  for (let round = 0; round < 12; round++) {
+    stage = "vote " + (round + 1);
+    await Promise.all(
+      group.map((p) => p.locator("[data-choice]").first().waitFor()),
+    );
+    if (mode === "stress") {
+      const cycle = group.slice(1, 6);
+      await Promise.all(cycle.map((p) => net(p, false)));
+      await Promise.all(cycle.map((p) => net(p, true)));
+    }
+    for (let j = 0; j < 20; ) {
+      const n = mode === "stress" ? 20 : 5;
+      await Promise.all(group.slice(j, j + n).map(vote));
+      j += n;
+    }
+    stage = "settle " + (round + 1);
+    if (!(await h.locator("[data-action=next]").count())) {
+      await h
+        .locator("details.host-vote-tools")
+        .evaluate((e) => (e.open = true));
+      await click(h, "reveal");
+    }
+    await h.locator("[data-action=next]").waitFor();
+    await click(h, "next");
+    console.log(mode, "settled", round + 1);
+  }
+  await Promise.all(
+    group.map((p) => p.locator("[data-action=leave]").first().waitFor()),
+  );
+  const totals = {};
+  for (const p of group) {
+    for (const [k, n] of Object.entries(await p.evaluate(() => capacity)))
+      totals[k] = (totals[k] || 0) + n;
+  }
+  for (const coll of ["privateBallots", "voteReceipts", "players"]) {
+    const r = await fetch(db + "rooms/" + code + ":runAggregationQuery", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer owner",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        structuredAggregationQuery: {
+          structuredQuery: { from: [{ collectionId: coll }] },
+          aggregations: [{ alias: "n", count: {} }],
+        },
+      }),
+    });
+    assert.equal(r.status, 200);
+    totals["confirmed_" + coll] = Number(
+      (await r.json())[0].result.aggregateFields.n.integerValue,
+    );
+    assert.equal(totals["confirmed_" + coll], coll === "players" ? 20 : 240);
+  }
+  fs.writeFileSync(mode + "-result.json", JSON.stringify(totals));
+  await coverage(mode + "-after.json");
+  console.log(JSON.stringify(totals));
+  fs.writeFileSync(mode + "-result.json", JSON.stringify(totals));
+  assert(
+    totals.listenDocument > 0 &&
+      totals.writeStreamACK > 0 &&
+      totals.commitACK > 0,
+  );
+})()
+  .catch((e) => {
+    console.log(
+      "FAIL",
+      stage,
+      e.message
+        .split("\n")
+        .slice(0, 2)
+        .join(" ")
+        .replace(/[A-Z0-9]{6}/g, "---"),
+    );
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    if (browser) await browser.close();
+    server.close();
+  });

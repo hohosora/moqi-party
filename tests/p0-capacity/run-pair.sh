@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Run only on an isolated Linux environment, with Java 21, Node 22, Python3 and Chrome.
+repo="$(git rev-parse --show-toplevel)"
+tools="$repo/tests/p0-capacity"
+baseline="${1:?baseline SHA}"
+candidate="${2:?candidate SHA}"
+mode="${3:?normal or stress}"
+[[ "$baseline" =~ ^[0-9a-f]{40}$ && "$candidate" =~ ^[0-9a-f]{40}$ ]]
+[[ "$mode" == normal || "$mode" == stress ]]
+git -C "$repo" cat-file -e "$baseline^{commit}"
+git -C "$repo" cat-file -e "$candidate^{commit}"
+work="$(mktemp -d "${RUNNER_TEMP:-/tmp}/moqi-capacity.XXXXXX")"
+trap 'rm -rf -- "$work"' EXIT
+# Reuse the repository's npm ci-pinned firebase-tools. Install Playwright once
+# into this isolated temporary directory, not the source tree.
+npm install --prefix "$work" --no-save --no-package-lock --no-audit --no-fund playwright@1.65.1
+export NODE_PATH="$work/node_modules"
+export CI=1
+export FIREBASE_CLI_DISABLE_UPDATE_CHECK=true
+export GCLOUD_PROJECT=demo-moqi-accept
+unset GOOGLE_APPLICATION_CREDENTIALS FIREBASE_TOKEN
+# Each case starts a fresh emulator process with identical settings.
+for version in baseline candidate; do
+  if [[ "$version" == baseline ]]; then sha="$baseline"; else sha="$candidate"; fi
+  case_dir="$work/$version"
+  mkdir -p "$case_dir/new"
+  git -C "$repo" archive "$sha" | tar -x -C "$case_dir/new"
+  cp "$tools"/{capacity.cjs,meter.js,coverage-count.py,prepare-sdk.py,firebase.json} "$case_dir/"
+  (
+    cd "$case_dir"
+    python3 prepare-sdk.py
+    node --check capacity.cjs
+    node --check meter.js
+    "$repo/node_modules/.bin/firebase" emulators:exec --config firebase.json --project demo-moqi-accept --only auth,firestore "node capacity.cjs $mode"
+    python3 coverage-count.py "$mode-before.json" "$mode-after.json" > "$mode-rules.json"
+    printf 'P0_CASE %s %s %s\n' "$version" "$sha" "$mode"
+    cat "$mode-result.json" "$mode-rules.json"
+    printf '\n'
+  )
+done
+comparison="$(python3 "$tools/compare.py" "$work/baseline" "$work/candidate" "$mode")"
+printf 'P0_PAIR baseline=%s candidate=%s mode=%s\n%s\n' "$baseline" "$candidate" "$mode" "$comparison"
+if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+  {
+    printf '### P0 capacity comparison: %s\n\nBaseline: `%s` · Candidate: `%s`\n\n' "$mode" "$baseline" "$candidate"
+    printf '```json\n%s\n```\n' "$comparison"
+  } >> "$GITHUB_STEP_SUMMARY"
+fi

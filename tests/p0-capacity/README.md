@@ -1,0 +1,44 @@
+# P0-02 versioned paired capacity measurement
+
+Source: PR #59 comment 7256892145, restored `capacity.cjs`, `meter.js`,
+`prepare-sdk.py`, `coverage-count.py`, `firebase.json` unchanged except trailing newline.
+The later registerLookup probe in comment 7257468686 was not published with its
+launcher; do not claim to reconstruct its dependency-key counts.
+The old 22,385 / 40,716 estimates are historical only and must not be compared
+as if equivalent to this schema.
+
+## New paired schema: moqi-p0-coverage-v1
+
+- Fixed baseline: 0ce9081d694709a48a7e1317e4ef81e2a185ab4f (released PR #59).
+- Candidate: exact PR head SHA, not an unpinned moving branch.
+- 20 independent browser contexts including host, 12 rounds, 240 ballots and
+  240 receipts verified. Normal: sequential join, groups of 5 votes.
+  Stress: up to 3 concurrent joins, 5 clients reconnect each round (60 total),
+  simultaneous voting. Each case uses a fresh local Auth/Firestore Emulator.
+- Identical tooling for both versions: Firebase Tools 15.37.0 from npm ci,
+  SHA-256 checked SDK 11.10.0, Playwright 1.65.1, Java 21, Node 22, Chrome.
+- Watch deliveries, same-subscription same-version replay, first/changed
+  delivery, RESET, opens/removes, BatchGet, aggregate calls, writes, transactions.
+- Rules source-expression evaluation counts (all/defined) are separate
+  from transport proxy. They are not dependency-document reads, not deduplicated
+  per request, and may vary due to emulator behavior.
+- Transport proxy is the sum of first/changed delivery, opens, removes,
+  BatchGet, aggregation calls, and RunQuery. It excludes identical replay and
+  Rules evaluations. Neither this proxy nor Rules coverage is a billing estimate.
+- Both scenario pairs must finish and pass document counts before any measured
+  reduction may be reported. One sample per scenario is not a confidence interval.
+- No actual Firebase billing is measured. Staging remains a separate gate.
+- All tests use demo-moqi-accept on loopback, no production credentials or
+  deployment; browser network allows local services and intercepted pinned SDK only.
+- Only standard public-repository GitHub-hosted runners; no larger runner,
+  cache/artifact upload, schedules, external paid APIs or new service.
+
+## Reproduce
+
+In an isolated Linux shell with Java 21, Node 22, Python3 and Chrome:
+`npm ci --no-audit --no-fund`, then
+`bash tests/p0-capacity/run-pair.sh BASELINE_SHA CANDIDATE_SHA normal`
+and repeat with `stress`. Exact SHA values must be reachable in the clone.
+The driver creates temporary directories, deletes them after each pair,
+prints machine-readable results in logs and optionally the CI job summary.
+An incomplete or failed pair must not be used to claim improvement.
