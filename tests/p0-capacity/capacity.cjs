@@ -34,6 +34,14 @@ const server = http.createServer((q, r) => {
       'window.GAME_FIREBASE_CONFIG={apiKey:"demo-local",projectId:"demo-moqi-accept",appId:"1:123:web:abc",authDomain:"localhost"};window.__FIREBASE_DEFAULTS__={emulatorHosts:{auth:"127.0.0.1:19099",firestore:"127.0.0.1:18081"}}',
     );
   if (path.endsWith("/app-check-config.js")) return r.end("");
+  // Test-only probe, applied identically to archived baseline and candidate.
+  // Never deploy or write this hook into the product source.
+  if (path.endsWith("/app.js")) {
+    const source=fs.readFileSync(f,"utf8"), marker="window.__GAME_TEST__={";
+    assert.equal(source.split(marker).length,2);
+    return r.end(source.replace(marker,marker+
+      "capacityReady:()=>state.room?.phase==='voting'&&onlineReady(true),capacityRound:()=>state.room?.roundIndex,capacityOwnConfirmed:()=>Boolean(myVote()),capacityOffline:()=>state.recovery?.offline(),"));
+  }
   fs.createReadStream(f).pipe(r);
 });
 let browser,
@@ -138,11 +146,15 @@ async function join(v, code, ok, p) {
   await click(p, "join");
   return outcome(p, ok);
 }
+async function ready(p,round) {
+  await p.waitForFunction(r=>window.__GAME_TEST__?.capacityRound()===r&&window.__GAME_TEST__.capacityReady(),round);
+}
 async function vote(p) {
   await p.locator("[data-choice]").first().click();
   await p.locator("[data-guess]").first().click();
   await click(p, "submit");
   await p.getByText("答案已成功送達", { exact: false }).first().waitFor();
+  await p.waitForFunction(()=>window.__GAME_TEST__?.capacityOwnConfirmed());
 }
 const mode = process.argv[2];
 assert(["normal", "stress"].includes(mode));
@@ -191,9 +203,12 @@ async function net(p, on) {
     );
     if (mode === "stress") {
       const cycle = group.slice(1, 6);
+      await Promise.all(cycle.map(p=>p.evaluate(()=>window.__GAME_TEST__.capacityOffline())));
       await Promise.all(cycle.map((p) => net(p, false)));
+      await new Promise(r=>setTimeout(r,250)); // fixed offline dwell, not a readiness guess
       await Promise.all(cycle.map((p) => net(p, true)));
     }
+    await Promise.all(group.map(p=>ready(p,round)));
     for (let j = 0; j < 20; ) {
       const n = mode === "stress" ? 20 : 5;
       await Promise.all(group.slice(j, j + n).map(vote));
@@ -214,10 +229,10 @@ async function net(p, on) {
     group.map((p) => p.locator("[data-action=leave]").first().waitFor()),
   );
   const totals = {};
-  for (const p of group) {
-    for (const [k, n] of Object.entries(await p.evaluate(() => capacity)))
-      totals[k] = (totals[k] || 0) + n;
-  }
+  const snapshots=await Promise.all(group.map(p=>p.evaluate(()=>({...capacity}))));
+  for (const snapshot of snapshots) for(const [k,n] of Object.entries(snapshot))totals[k]=(totals[k]||0)+n;
+  // Rules cutoff before owner-only verification queries; clocks are not a billing meter.
+  await coverage(mode + "-after.json");
   for (const coll of ["privateBallots", "voteReceipts", "players"]) {
     const r = await fetch(db + "rooms/" + code + ":runAggregationQuery", {
       method: "POST",
@@ -239,7 +254,6 @@ async function net(p, on) {
     assert.equal(totals["confirmed_" + coll], coll === "players" ? 20 : 240);
   }
   fs.writeFileSync(mode + "-result.json", JSON.stringify(totals));
-  await coverage(mode + "-after.json");
   console.log(JSON.stringify(totals));
   fs.writeFileSync(mode + "-result.json", JSON.stringify(totals));
   assert(

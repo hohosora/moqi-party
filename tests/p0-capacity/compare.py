@@ -22,11 +22,21 @@ def extract(path, mode):
     if c["defined"] > c["all"]:
         raise ValueError("invalid rules coverage")
     keys = ("listenDocument","identicalWithinSubscription","distinctWithinSubscription","listenOpen","listenRemove","resets","batchGet","aggregations","runQuery","writeStreamACK","commitACK","tx","txAttempts")
-    out = {k:m.get(k,0) for k in keys}
+    classification = ("firstOrChangedTarget","sameTargetReplay","resumedTargetReplay","ambiguousTargetReplay","readdedTargetVersion","unknownTargetDelivery")
+    keys += classification + ("targetDeliveries","unassignedMessages","targetOpens","resumeOpens","aggregationSent")
+    for k in keys:
+        if type(m.get(k)) is not int or m[k] < 0:
+            raise ValueError(f"missing or invalid counter: {k}")
+    out = {k:m[k] for k in keys}
+    if sum(out[k] for k in classification) != out["targetDeliveries"]:
+        raise ValueError("target delivery classification mismatch")
+    if out["aggregationSent"] < out["aggregations"]:
+        raise ValueError("aggregation response without measured request")
     out["rulesEvaluationAll"] = c["all"]
     out["rulesEvaluationDefined"] = c["defined"]
     # This is a transport counter, NOT a bill or a registerLookup reconstruction.
-    out["transportProxy"] = sum(out[k] for k in ("distinctWithinSubscription","listenOpen","listenRemove","batchGet","aggregations","runQuery"))
+    out["transportProxy"] = sum(out[k] for k in ("firstOrChangedTarget","ambiguousTargetReplay","readdedTargetVersion","unknownTargetDelivery","unassignedMessages","listenOpen","listenRemove","batchGet","aggregationSent","runQuery"))
+    out["rawTransportProxy"] = sum(out[k] for k in ("listenDocument","listenOpen","listenRemove","batchGet","aggregationSent","runQuery"))
     return out
 
 if __name__ == "__main__":
@@ -36,4 +46,4 @@ if __name__ == "__main__":
     a,b=extract(baseline,mode),extract(candidate,mode)
     delta={k:b[k]-a[k] for k in a}
     pct={k:round(100*(a[k]-b[k])/a[k],2) if a[k] else None for k in a}
-    print(json.dumps({"schema":"moqi-p0-coverage-v1","scenario":mode,"players":20,"rounds":12,"baseline":a,"candidate":b,"delta":delta,"reductionPercent":pct,"billing":"not measured","registerLookup":"not measured"},ensure_ascii=False,sort_keys=True))
+    print(json.dumps({"schema":"moqi-p0-coverage-v2","scenario":mode,"players":20,"rounds":12,"baseline":a,"candidate":b,"delta":delta,"reductionPercent":pct,"billing":"not measured","registerLookup":"not measured"},ensure_ascii=False,sort_keys=True))

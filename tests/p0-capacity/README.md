@@ -42,3 +42,22 @@ and repeat with `stress`. Exact SHA values must be reachable in the clone.
 The driver creates temporary directories, deletes them after each pair,
 prints machine-readable results in logs and optionally the CI job summary.
 An incomplete or failed pair must not be used to claim improvement.
+
+## V2 measurement correction (2026-11-30)
+V1 historical results remain in run 46339455800; V2 is a new comparison
+schema and must not be subtracted from V1. Both archives use identical
+test-only readiness and own-ballot confirmation probes. Stress adds a
+fixed 250ms offline dwell and waits for server-confirmed recovery before
+voting. Coverage ends before owner verification reads; browser counters
+are sampled concurrently, not an atomic server-side billing window.
+The V2 meter counts raw messages separately from target memberships.
+Matching target-id/query across streams is a transport identity heuristic,
+not proof of an app logical subscription. Resume tokens and ambiguous
+reattachments are recorded separately, explicit cancellation discards
+history, membership re-adds and unknown deliveries remain separate.
+The conservative classified transport proxy includes ambiguous/re-added/
+unknown deliveries plus openings/removes and RPC requests. Raw transport
+proxy is also retained. Neither is a billing estimate. All counters
+initialize explicitly; incomplete classifications fail comparison.
+Meter fixture covers RESET, resume, ambiguous reopen, multiple targets,
+removed membership, unknown and zero COUNT. RegisterLookup is still absent.

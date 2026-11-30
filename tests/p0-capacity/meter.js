@@ -1,4 +1,10 @@
-globalThis.capacity = {};
+globalThis.capacity = Object.fromEntries([
+  "listenDocument","listenOpen","listenClose","listenRemove","resets","batchGet",
+  "aggregations","aggregationSent","runQuery","writeStreamACK","commitACK","tx","txAttempts",
+  "identicalWithinSubscription","distinctWithinSubscription","targetDeliveries",
+  "firstOrChangedTarget","sameTargetReplay","resumedTargetReplay","ambiguousTargetReplay",
+  "readdedTargetVersion","unknownTargetDelivery","unassignedMessages","targetOpens","resumeOpens"
+].map(k=>[k,0]));
 globalThis.addCount = (key, n = 1) => {
   capacity[key] = (capacity[key] || 0) + n;
 };
@@ -6,6 +12,7 @@ globalThis.onWire = (component, args) => {
   const [msg, ...rest] = args;
   if (typeof msg !== "string") return;
   const data = rest.at(-1);
+  if (!data) return;
   if (msg.includes("stream") && msg.includes("sending:")) {
     if (data.addTarget) addCount("listenOpen");
     if (data.removeTarget) addCount("listenClose");
@@ -107,8 +114,9 @@ globalThis.onWire = (component, args) => {
   if (typeof msg !== "string") return;
   const m = msg.match(/RPC 'Listen' stream (\S+) (?:sending|received):/);
   if (!m) return;
-  const d = rest.at(-1),
-    key = (t) => m[1] + "_" + t;
+  const d = rest.at(-1);
+  if (!d) return;
+  const key = (t) => m[1] + "_" + t;
   if (d.addTarget) continuous.set(key(d.addTarget.targetId), new Map());
   if (d.removeTarget) continuous.delete(key(d.removeTarget));
   if (d.documentChange) {
@@ -131,4 +139,51 @@ globalThis.onWire = (component, args) => {
   if (rm)
     for (const t of rm.removedTargetIds || [])
       continuous.get(key(t))?.delete(rm.document?.name || rm.document);
+};
+
+// V2: classify per target membership, not per wire message. Do not merge
+// separate contexts or targets. A repeated target without resume evidence is
+// explicitly ambiguous, not a proven fresh read or a proven free replay.
+const v1Hook=globalThis.onWire, activeTargets=new Map();
+const canonicalTarget=t=>JSON.stringify(t.query??t.documents??null);
+globalThis.onWire=(component,args)=>{
+  v1Hook(component,args);
+  const [msg,...rest]=args;
+  if(typeof msg!=="string")return;
+  if(msg.startsWith("Sending RPC")&&msg.includes("'RunAggregationQuery'"))addCount("aggregationSent");
+  const match=msg.match(/RPC 'Listen' stream (\S+) (?:sending|received):/),d=rest.at(-1);
+  if(!match||!d)return;
+  const stream=match[1];
+  if(d.addTarget){
+    const t=d.addTarget,id=t.targetId,key=canonicalTarget(t),prior=activeTargets.get(id);
+    const resumed=Boolean(t.resumeToken||t.readTime);
+    addCount("targetOpens");if(resumed)addCount("resumeOpens");
+    if(prior&&prior.key===key&&key!=="null"){
+      prior.stream=stream;prior.epoch++;prior.resumed=resumed;
+    }else activeTargets.set(id,{key,stream,epoch:0,resumed,seen:new Map(),removed:new Set()});
+  }
+  if(d.removeTarget!==undefined&&activeTargets.get(d.removeTarget)?.stream===stream)
+    activeTargets.delete(d.removeTarget);
+  const a=d.documentChange;
+  if(a){
+    const ids=a.targetIds||[];
+    if(!ids.length)addCount("unassignedMessages");
+    for(const id of ids){
+      addCount("targetDeliveries");
+      const target=activeTargets.get(id),name=a.document?.name,version=a.document?.updateTime;
+      if(!target||target.stream!==stream||!name||!version){addCount("unknownTargetDelivery");continue;}
+      const prior=target.seen.get(name);
+      if(!prior||prior.version!==version)addCount("firstOrChangedTarget");
+      else if(target.removed.has(name))addCount("readdedTargetVersion");
+      else if(prior.epoch===target.epoch)addCount("sameTargetReplay");
+      else if(target.resumed)addCount("resumedTargetReplay");
+      else addCount("ambiguousTargetReplay");
+      target.seen.set(name,{version,epoch:target.epoch});target.removed.delete(name);
+    }
+  }
+  const rm=d.documentRemove||d.documentDelete||a;
+  if(rm)for(const id of rm.removedTargetIds||[]){
+    const t=activeTargets.get(id);
+    if(t?.stream===stream)t.removed.add(a?a.document.name:rm.document);
+  }
 };
