@@ -1,0 +1,40 @@
+name: Staging FINAL-04 identity probe
+
+# Authentication only. Never deploy or access Firebase data in this workflow.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: moqi-staging-final-04
+  cancel-in-progress: false
+
+jobs:
+  identity-probe:
+    if: github.repository == 'hohosora/moqi-party' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.actor_id == '359014506' && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: staging
+    permissions:
+      id-token: write
+    steps:
+      - name: Exchange OIDC for short-lived staging service account token
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          project_id: moqi-party-staging
+          workload_identity_provider: projects/608129531009/locations/global/workloadIdentityPools/moqi-staging-github-actions/providers/github-actions
+          service_account: moqi-staging-deploy@moqi-party-staging.iam.gserviceaccount.com
+          create_credentials_file: false
+          export_environment_variables: false
+          token_format: access_token
+          access_token_lifetime: 300s
+      - name: Report identity exchange only
+        shell: bash
+        env:
+          PROBE_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          set -euo pipefail
+          test -n "$PROBE_TOKEN"
+          printf '%s\n' 'PASS: staging identity exchange only; no Firebase operations performed.' >> "$GITHUB_STEP_SUMMARY"
