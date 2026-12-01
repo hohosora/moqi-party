@@ -31,7 +31,7 @@
 |P1-01|交易或批次 commit 前失敗、commit 已成功但 ACK 遺失、房間 server read 失敗、同 UID 並行、刷新/離線/晚到 ACK；未知狀態不可盲重送，唯有 server self proof 判成功；唯一玩家與席位、無重覆計數；真實網路時延統計|隔離關卡 PASS（9369822 三必要CI全過）；真實雲端/手機時延留後續 staging gate|
 |P1-02|舊20房/舊前端與新版20；舊前端加入30/50空位及超20界線；快取更新指引；最後席位、同UID、start/join、強制fallback、降低cap、maintenance，對 existing/new member 分別測試|隔離gate PASS（4370fd0），正式快取與回退留P1-07|
 |P1-03|兩主持流程×20/30/50 gate；三主題、手機窄版、最大名單/排行榜、記名/不記名、計分/王牌/連勝與刷新；伺服器拒絕時不誤導|隔離gate PASS（62a4f98三必要CI）；兩主持容量12/12、大房UI12/12|
-|P1-04|兩專案 Spark、當期用量及背景、單場6/8/10/12回合和多房間正常/高負載，實際雲端用量校正及20%保留；拒絕/重連額外成本計入|R01–05交接；第二批刷新累計、恢復時段及工具輕量CI，待原生工具回執、配對及合法雲端校正|
+|P1-04|兩專案 Spark、當期用量及背景、單場6/8/10/12回合和多房間正常/高負載，實際雲端用量校正及20%保留；拒絕/重連額外成本計入|工具原生CI已PASS（3259f6a）；第三批故障成本與六組配對已提交，待新SHA量測回執及合法雲端校正|
 |P1-05|先30人獨立 staging 授權；合法不同身分App Check、WebChannel、正常/弱網、同步、重連、完整場次、權限負例與唯一結算補證；物理裝置與SDK模擬分列|HOLD，須前置工程、可信配額及測試授權|
 |P1-06|30完成及安全決策後，獨立50人 staging 授權；同上且壓力、長時間、多主題、不同裝置|HOLD|
 |P1-07|每級獨立人工核准；main/Pages/Rules 指紋、維護切換、配額與已存在大房安全降級、回退演練、發布後驗收|HOLD|
@@ -103,3 +103,7 @@ W=2N+3+3R+2V+C；全員(2N+3)(R+1)+C。C=N／3NR為規劃假設非計費絕對�
 ## P1-04 第二批
 
 P1-04第二批：c1a3333 同SHA UI/Rules/P3 12/12全過。P1限定同tab sessionStorage numeric counter（pagehide與明確checkpoint、generation檢查，reload不繼承target identity）；獨立20人6回合normal reload（送票前、已確認票後，保持UID、不重送；非在途ACK注入），不混入六組配對。stress逐回合記錄選定client恢復窗口proxy/raw/ACK與elapsed，非全局增量或雲端SLA。all-finished snapshot後關browser再讀coverage，非原子截止；每archive外部timeout 30m。比較器檢查事件身份與非負計數。新增同branch exact-head輕量CI檢查Node/Python/bash（不開Emulator），大型配對仍不啟用。JS meter fixture 4/4（自製adapter非原生vm）；Python/bash/真實browser待CI。產品/Rules/main未改，配額HOLD。
+
+## P1-04 第三批
+
+P1-04第三批：3259f6a同SHA工具CI 7 Node/3 Python/bash syntax與UI/Rules/P3 12/12通過。既有P3 SDK故障測試新增候選端操作窗口計數（server doc/query、query result docs、tx callback attempts/get/set/update/ACK、batch calls/sets/commits/ACK）：20/30/50 admission真實commit後注入失ACK並同UID重入；20人5 offline投票及單一真實commit後失ACK再單次私票proof；20人round1真實close/result commit後注入失ACK，以privateSettlementSteps recover只讀確認不重複結算。計數不是RPC傳輸或計費，也非全局/新舊配對。新game-matrix語法通過，SDK案例仍待CI。啟用既有p0 workflow的獨立P1配對job（needs tool gate，same-repo exact head，固定正式ba30784f，20/30/50×normal/stress×12題，標準runner max2，75min job/每archive30min），舊P0 job仍skipped。六組候選凍結，未啟用短回合/reload，先取得六組實測；不部署/改Rules/正式20，帳務HOLD。

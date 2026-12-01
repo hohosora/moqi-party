@@ -72,3 +72,37 @@ jobs:
           SCENARIO: ${{ matrix.scenario }}
           PLAYERS: ${{ matrix.players }}
         run: bash tests/p0-capacity/run-pair.sh "$BASELINE_SHA" "$CANDIDATE_SHA" "$SCENARIO" "$PLAYERS"
+
+  p1-paired-capacity:
+    needs: p1-tool-integrity
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'p1/capacity-release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [normal, stress]
+        players: [20, 30, 50]
+      max-parallel: 2
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install existing locked emulator tools
+        run: npm ci --no-audit --no-fund
+      - name: Measure same capacity and rounds on both archives
+        env:
+          BASELINE_SHA: 'ba30784f967658eb27343f5a0a3fc752469b7d09'
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+          SCENARIO: ${{ matrix.scenario }}
+          PLAYERS: ${{ matrix.players }}
+        run: bash tests/p0-capacity/run-pair.sh "$BASELINE_SHA" "$CANDIDATE_SHA" "$SCENARIO" "$PLAYERS" 12 p1 none

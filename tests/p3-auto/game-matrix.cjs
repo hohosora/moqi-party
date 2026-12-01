@@ -33,7 +33,7 @@ const {p3Refs,p3CreateRoom,p3JoinRoom,p3StartRoom}=new Function(helpers+';return
 const score=src.slice(src.indexOf('  function evaluateRound('),src.indexOf('  function simulateBots('));
 const evaluateRound=new Function(score+';return evaluateRound;')();
 const settlementSrc=src.split('// PRIVATE_SETTLEMENT_HELPERS_START')[1].split('// PRIVATE_SETTLEMENT_HELPERS_END')[0];
-const {closePrivateRound,commitPrivateResult}=new Function('evaluateRound',settlementSrc+';return {closePrivateRound,commitPrivateResult};')(evaluateRound);
+const {closePrivateRound,commitPrivateResult,privateSettlementSteps}=new Function('evaluateRound',settlementSrc+';return {closePrivateRound,commitPrivateResult,privateSettlementSteps};')(evaluateRound);
 const privateHelpers=src.split('// PRIVATE_ROUND_HELPERS_START')[1].split('// PRIVATE_ROUND_HELPERS_END')[0];
 const {roundDeadlineMs,roundTimePatch,serverClockNow,advanceServerClock}=new Function(privateHelpers+';return {roundDeadlineMs,roundTimePatch,serverClockNow,advanceServerClock};')();
 for(const skew of [-60000,60000]){
@@ -65,6 +65,37 @@ function waitFor(ref,accept,ms=15000){
  });
 }
 
+// App-level SDK calls/transaction callback operations, NOT wire messages or billed reads.
+// Each fault window owns a counter; verification outside that window is excluded.
+function faultMeter(){
+ const counts={serverDocReads:0,serverQueryReads:0,queryResultDocs:0,transactionCalls:0,transactionAttempts:0,transactionGets:0,transactionSets:0,transactionUpdates:0,transactionACKs:0,batchCalls:0,batchSets:0,batchUpdates:0,batchCommits:0,batchACKs:0};
+ const add=k=>counts[k]++;
+ const api={...L,
+  getDocFromServer:async(...args)=>{add('serverDocReads');return L.getDocFromServer(...args);},
+  getDocsFromServer:async(...args)=>{add('serverQueryReads');const s=await L.getDocsFromServer(...args);counts.queryResultDocs+=s.size;return s;},
+  runTransaction:async(db,fn,...rest)=>{
+   add('transactionCalls');
+   const result=await L.runTransaction(db,tx=>{
+    add('transactionAttempts');
+    return fn({
+     get:(...a)=>{add('transactionGets');return tx.get(...a);},
+     set:(...a)=>{add('transactionSets');return tx.set(...a);},
+     update:(...a)=>{add('transactionUpdates');return tx.update(...a);}
+    });
+   },...rest);
+   add('transactionACKs');return result;
+  },
+  writeBatch:db=>{
+   add('batchCalls');const batch=L.writeBatch(db);
+   return {set:(...a)=>{add('batchSets');return batch.set(...a);},update:(...a)=>{add('batchUpdates');return batch.update(...a);},
+    commit:async()=>{add('batchCommits');const result=await batch.commit();add('batchACKs');return result;}};
+  }
+ };
+ return {api,counts};
+}
+function faultReport(kind,n,started,counts){
+ console.log(JSON.stringify({measurement:'sdk-api-operations-not-billing',kind,capacity:n,elapsedMs:Math.ceil(performance.now()-started),...counts,status:'PASS'}));
+}
 async function legacyRecovery(env){
  const n=20,code='ABCDE7',ids=Array.from({length:n},(_,i)=>'legacy-recovery-'+i),dbs=ids.map(uid=>env.authenticatedContext(uid).firestore()),host=dbs[0];
  const rr=L.doc(host,'rooms',code),data={votePrivacy:1,hostUid:ids[0],phase:'lobby',roundIndex:-1,totalRounds:6,seconds:60,questions:Array.from({length:6},(_,i)=>({q:'測試題 '+i,a:['A','B','C','D'],talk:'分享'})),scores:{},streaks:{},usedDoubles:{},lastResult:null,deadline:null,createdAt:Date.now(),theme:'party'};
@@ -81,20 +112,32 @@ async function legacyRecovery(env){
  const votes=ids.map((uid,i)=>({uid,roundIndex:0,choice:i%4,guess:0,double:false,at:Date.now()}));
  const deliveryReports=Array.from({length:n},()=>[]);
  const writes=[];let resumed=false;
- const deliveries=dbs.map((db,i)=>makeVoteDelivery({timeout:250,active:()=>true,report:s=>deliveryReports[i].push(s),write:()=>{
-  const batch=L.writeBatch(db);batch.set(L.doc(db,'rooms',code,'privateBallots',ids[i]+'_0'),votes[i]);batch.set(L.doc(db,'rooms',code,'voteReceipts',ids[i]+'_0'),{uid:ids[i],roundIndex:0});
-  const p=batch.commit();p.catch(()=>{});writes.push(p);return p;
- }}));
+ const lostIndex=6, lostMeter=faultMeter(), offlineMeter=faultMeter(), faultStarted=performance.now();
+ const deliveries=dbs.map((db,i)=>makeVoteDelivery({timeout:250,active:()=>true,report:s=>deliveryReports[i].push(s),
+  ...(i===lostIndex?{readConfirmation:()=>lostMeter.api.getDocFromServer(L.doc(db,'rooms',code,'privateBallots',ids[i]+'_0')),acceptBallot:v=>v.uid===ids[i]&&v.roundIndex===0}:{}),
+  write:()=>{
+   const api=i===lostIndex?lostMeter.api:(i>=1&&i<=5?offlineMeter.api:L);
+   const batch=api.writeBatch(db);batch.set(L.doc(db,'rooms',code,'privateBallots',ids[i]+'_0'),votes[i]);batch.set(L.doc(db,'rooms',code,'voteReceipts',ids[i]+'_0'),{uid:ids[i],roundIndex:0});
+   const p=batch.commit();p.catch(()=>{});writes.push(p);
+   return i===lostIndex?p.then(()=>{throw Object.assign(Error('injected lost vote ACK'),{code:'unavailable'});}):p;
+  }
+ }));
  try{
   deliveries.forEach(d=>d.start());
   await Promise.all(writes.filter((_,i)=>i===0||i>=6));
   await sleep(400);
   assert.equal((await L.getDocsFromServer(q)).size,15);
   for(let i=1;i<6;i++)assert.ok(deliveryReports[i].includes('unknown'),'offline vote stays unconfirmed');
+  assert.ok(deliveryReports[lostIndex].includes('unknown'),'lost vote ACK stays unknown');
+  await deliveries[lostIndex].check();assert.equal(deliveryReports[lostIndex].at(-1),'sent');
+  assert.equal(lostMeter.counts.batchCommits,1);assert.equal(lostMeter.counts.batchACKs,1);assert.equal(lostMeter.counts.batchSets,2);assert.equal(lostMeter.counts.serverDocReads,1);
+  faultReport('vote-committed-ack-lost',n,faultStarted,lostMeter.counts);
   const before=performance.now();
   await Promise.all(offline.map(db=>L.enableNetwork(db)));resumed=true;
   await Promise.all(writes);
   const elapsed=Math.round(performance.now()-before);
+  assert.equal(offlineMeter.counts.batchCommits,5);assert.equal(offlineMeter.counts.batchACKs,5);assert.equal(offlineMeter.counts.batchSets,10);
+  faultReport('offline-five-votes-reconnect',n,before,offlineMeter.counts);
   const presence=await L.getDocsFromServer(q);
   assert.equal(presence.size,n);assert.equal(new Set(presence.docs.map(d=>d.data().uid)).size,n);
   for(const d of presence.docs)assert.deepEqual(Object.keys(d.data()).sort(),['roundIndex','uid']);
@@ -111,6 +154,26 @@ async function legacyRecovery(env){
   for(const s of all){assert.equal(s.data().phase,'reveal');assert.deepEqual(s.data().scores,result.scores);}
   await L.updateDoc(rr,{phase:'voting',roundIndex:1,...roundTimePatch(L,data),lastResult:null});
   for(let i=1;i<6;i++){const s=await L.getDocFromServer(L.doc(dbs[i],'rooms',code,'players',ids[i]));assert.equal(s.exists(),true);}
+  // Real round-1 close and result commit; suppress only the successful result ACK.
+  // Recovery reads the authoritative room and never writes a second score.
+  const settleMeter=faultMeter(),settleStart=performance.now();
+  const api={...settleMeter.api,runTransaction:async(...args)=>{
+   const result=await settleMeter.api.runTransaction(...args);
+   if(settleMeter.counts.transactionACKs===2)throw Object.assign(Error('injected lost result ACK'),{code:'unavailable'});
+   return result;
+  }};
+  const nextBallot={uid:ids[0],roundIndex:1,choice:0,guess:0,double:false,at:Date.now()};
+  const nextBatch=L.writeBatch(host);nextBatch.set(L.doc(host,'rooms',code,'privateBallots',ids[0]+'_1'),nextBallot);nextBatch.set(L.doc(host,'rooms',code,'voteReceipts',ids[0]+'_1'),{uid:ids[0],roundIndex:1});await nextBatch.commit();
+  const round1Query=L.query(L.collection(host,'rooms',code,'privateBallots'),L.where('roundIndex','==',1));
+  const params={L:api,db:host,ref:rr,round:1,hostUid:ids[0],reason:'manual',readVotes:()=>settleMeter.api.getDocsFromServer(round1Query),players:ids.map(uid=>({uid})),current:()=>true,stillPlaying:()=>true,onVotes:()=>{}};
+  await assert.rejects(()=>privateSettlementSteps({...params,recover:false}),e=>e.code==='unavailable');
+  const recovered=await privateSettlementSteps({...params,recover:true});
+  assert.equal(recovered.status,'awaiting');
+  assert.equal(settleMeter.counts.transactionCalls,2);assert.equal(settleMeter.counts.transactionACKs,2);
+  assert.equal(settleMeter.counts.transactionUpdates,2);assert.equal(settleMeter.counts.serverQueryReads,1);assert.equal(settleMeter.counts.queryResultDocs,1);assert.equal(settleMeter.counts.serverDocReads,1);
+  const confirmed=(await L.getDocFromServer(rr)).data();const expected=evaluateRound(result,ids.map(uid=>({uid})),[nextBallot]);
+  assert.equal(confirmed.phase,'reveal');assert.deepEqual(confirmed.scores,expected.scores);assert.equal(confirmed.lastResult.totalVotes,1);
+  faultReport('settlement-committed-ack-lost',n,settleStart,settleMeter.counts);
   console.log(JSON.stringify({protocol:'private-vote-v3-admission',players:n,offlinePlayers:5,votes:snap.size,reconnectAndAckLocalMs:elapsed,status:'PASS'}));
  }finally{deliveries.forEach(d=>d.dispose());if(!resumed)await bounded('restore offline clients',()=>Promise.all(offline.map(db=>L.enableNetwork(db))));}
 }
@@ -164,7 +227,8 @@ async function admissionEdge(env,n,code,ids,dbs,hr,player,data){
   let signalCommit,releaseAck;
   const committed=new Promise(resolve=>{signalCommit=resolve;});
   const ack=new Promise(resolve=>{releaseAck=resolve;});
-  const fault={...L,runTransaction:async(...args)=>{await L.runTransaction(...args);signalCommit();await ack;throw Object.assign(Error('injected lost admission ACK'),{code:'unavailable'});}};
+  const measured=faultMeter(),faultStarted=performance.now();
+  const fault={...measured.api,runTransaction:async(...args)=>{await measured.api.runTransaction(...args);signalCommit();await ack;throw Object.assign(Error('injected lost admission ACK'),{code:'unavailable'});}};
   const first=p3JoinRoom(fault,dbs[2],code,player(ids[2]));first.catch(()=>{});
   try{
    await bounded('same-uid real commit before simulated lost ACK',()=>committed);
@@ -174,6 +238,8 @@ async function admissionEdge(env,n,code,ids,dbs,hr,player,data){
   }finally{releaseAck();}
   await bounded('unknown ACK own-seat reconciliation',()=>first);
   await checkRoster(host,hr,code,ids.slice(0,3));
+  assert.equal(measured.counts.transactionCalls,1);assert.equal(measured.counts.transactionACKs,1);assert.equal(measured.counts.batchCommits,0);assert.ok(measured.counts.serverDocReads>=2);
+  faultReport('admission-committed-ack-lost',n,faultStarted,measured.counts);
  }else if(edge==='start-join'){
   await join(dbs[1],ids[1]);
   const start=members=>p3StartRoom(L,host,code,ids[0],{phase:'voting',roundIndex:0,...roundTimePatch(L,data),

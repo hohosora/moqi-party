@@ -131,3 +131,7 @@ Use `bash tests/p0-capacity/run-pair.sh ba30784f967658eb27343f5a0a3fc752469b7d09
 ## P1 controlled recovery and tool integrity
 
 Six default pairs retain fault=none. A separate `normal 20 6 p1 reload` pair performs before-vote and after-confirmed-vote reload on the same guest tab. Cumulative numeric counters survive controlled navigation; target identities start fresh. Missing/corrupt checkpoints or changed identity fail the scenario. Not crash-proof or proof of events after pagehide. Stress logs selected-client reconnect-window counters including offline dwell, not incremental billing/global cost. Browser snapshots then close precede Rules coverage, not an atomic cutoff. External 30-minute case deadline; no automatic retries. Tool-only CI before enabling large paired jobs. Unknown ACK, host settlement and admission fault costs remain follow-up work.
+
+## P1 frozen six-pair launch
+
+The P1 workflow reuses the existing public standard runner, tool gate and driver, paired against ba30784f. Only exact same-repo P1 PR head, 20/30/50 normal/stress, twelve rounds; max parallel two. Keep the candidate unchanged while the matrix runs. A failed pair is not a comparison; no automatic rerun. Short rounds and reload remain a separate subsequent gate. Candidate-only SDK fault measurements in P3 report application SDK operation counts and actual emulator successful commit with synthetic lost ACK; neither billed reads/writes nor wire counters. No cloud access.
