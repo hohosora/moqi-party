@@ -38,3 +38,24 @@ test('same uid already committed remains idempotent',async()=>{
  const m=mock({phase:'lobby',count:2,seats:{}},true);
  await join(m.L,{},'ABCDEF',player);assert.equal(m.calls(),1);
 });
+
+test('large-room fallback uses one atomic batch after proven collision',async()=>{
+ const gate={phase:'lobby',maxPlayers:50,count:2,seats:{'1':true,'2':true}};
+ const m=mock(gate),writes=[],trace=[];
+ m.L.writeBatch=()=>({update:(ref,v)=>writes.push([ref,v]),set:(ref,v)=>writes.push([ref,v]),commit:async()=>{}});
+ await join(m.L,{},'ABCDEF',player,k=>trace.push(k));
+ assert.equal(m.calls(),1);assert.equal(writes.length,2);assert.equal(writes[0][1].count,3);assert.equal(writes[1][1].seat,'3');
+ assert.deepEqual(trace,['transaction-attempt','transaction-collision','batch-attempt','batch-committed']);
+});
+test('large-room unchanged batch denial remains final',async()=>{
+ const gate={phase:'lobby',maxPlayers:50,count:2,seats:{'1':true,'2':true}};
+ const m=mock(gate);let batches=0;
+ m.L.writeBatch=()=>({update:()=>{},set:()=>{},commit:async()=>{batches++;throw m.denial;}});
+ await assert.rejects(join(m.L,{},'ABCDEF',player),e=>e===m.denial);
+ assert.equal(batches,1);
+});
+
+test('adaptive spread window stays bounded and shrinks as seats fill',()=>{
+ const window=new Function(src+';return p3JoinWindow;')();
+ assert.equal(window(50,1),5880);assert.equal(window(50,49),500);assert.equal(window(30,1),3480);assert.equal(window(50,0),6000);
+});

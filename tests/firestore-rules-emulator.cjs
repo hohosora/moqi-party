@@ -244,6 +244,11 @@ async function main(){
     const patch={phase:'voting',roundIndex:0,deadline:Date.now()+30000,roundStartedAt:L.serverTimestamp(),settlingReason:null,scores:Object.fromEntries(ids.map(uid=>[uid,0])),streaks:{},usedDoubles:{},lastResult:null};
     await deny(updateDoc(ph.room,patch),'V3 start without gate denied');
     await deny(updateDoc(ph.gate,{phase:'voting'}),'V3 gate close without start denied');
+    // Raw atomic starts must not smuggle scores or power-up state.
+    const rawStart=p=>{const b=L.writeBatch(host);b.update(ph.gate,{phase:'voting'});b.update(ph.room,{...patch,...p});return b.commit();};
+    await deny(rawStart({scores:{...patch.scores,hostA:1}}),'V3 nonzero starting score denied');
+    await deny(rawStart({streaks:{hostA:1}}),'V3 preloaded streak denied');
+    await deny(rawStart({usedDoubles:{hostA:true}}),'V3 preloaded double denied');
     await allow(p3StartRoom(L,host,code,'hostA',patch),'V3 browser starts game atomically');
     await allow(p3JoinRoom(L,guest,code,player('guestB')),'V3 existing player rejoin during voting');
     const v3pair=(db,uid,round)=>{const b=L.writeBatch(db);b.set(doc(db,'rooms',code,'privateBallots',uid+'_'+round),{...vote,uid,roundIndex:round});b.set(doc(db,'rooms',code,'voteReceipts',uid+'_'+round),{uid,roundIndex:round});return b.commit();};
@@ -253,7 +258,17 @@ async function main(){
     await allow(updateDoc(ph.room,{phase:'settling',settlingReason:'manual'}),'V3 closes private voting');
     await allow(getDocs(query(collection(host,'rooms',code,'privateBallots'),where('roundIndex','==',0))),'V3 settlement query');
     await deny(getDocs(collection(outsider,'rooms',code,'votes')),'V3 outsider votes denied during voting');
-    await allow(updateDoc(ph.room,{phase:'reveal',scores:patch.scores,streaks:{hostA:0},usedDoubles:{},lastResult}),'V3 existing reveal');
+    const rawResult=(r,extra={})=>updateDoc(ph.room,{phase:'reveal',scores:patch.scores,streaks:{hostA:0},usedDoubles:{},lastResult:{...lastResult,...r},...extra});
+    for(const [label,r] of [
+      ['negative count',{counts:[-1,2,0,0]}],['float count',{counts:[0,0.5,0,0]}],
+      ['string count',{counts:[0,'1',0,0]}],['count sum mismatch',{counts:[20,20,0,0]}],
+      ['invalid top index',{top:[4]}],['duplicate top',{top:[1,1]}],
+      ['wrong top',{top:[0]}],['zero vote cold',{cold:[0]}],
+      ['overlap top/cold',{cold:[1]}],['foreign gains',{gains:{outsider:{total:0}}}]
+    ])await deny(rawResult(r),'V3 rejects '+label);
+    await deny(rawResult({},{streaks:{outsider:1}}),'V3 rejects foreign streak');
+    await deny(rawResult({},{usedDoubles:{outsider:true}}),'V3 rejects foreign double');
+    await allow(rawResult({}),'V3 existing reveal');
     await allow(updateDoc(ph.room,{phase:'voting',roundIndex:1,deadline:Date.now()+30000,roundStartedAt:L.serverTimestamp(),settlingReason:null,lastResult:null}),'V3 next question');
     await deny(getDoc(po.room),'V3 outsider still denied');
     const maintenanceLobby='WXZABC';
@@ -282,6 +297,41 @@ async function main(){
     await allow(p3JoinRoom(L,guest,privateCode,{...self,uid:'guestB'}),'Private member rejoin with rollout disabled');
     await deny(getDoc(doc(guest,privatePath+'/privateBallots/hostA_0')),'Compatible rollback preserves private isolation');
     await allow(getDocs(query(collection(host,privatePath+'/privateBallots'),where('roundIndex','==',1))),'Compatible rollback preserves host settlement');
+    // Only the isolated emulator may approve larger rooms.
+    const approve=cap=>env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),control),{createEnabled:true,legacyEnabled:false,maintenance:false,...(cap===undefined?{}:{maxPlayers:cap})}));
+    await approve(undefined);
+    const largeCode='YABCDE',large=p3Refs(L,host,largeCode,'hostA');
+    const createRaw=(code,roomCap,gateCap)=>{
+      const r=p3Refs(L,host,code,'hostA'),b=L.writeBatch(host);
+      b.set(r.room,{...v3room,protocol:3,...(roomCap===undefined?{}:{maxPlayers:roomCap})});
+      b.set(r.gate,{phase:'lobby',count:1,seats:{'1':true},...(gateCap===undefined?{}:{maxPlayers:gateCap})});
+      b.set(r.self,{...player('hostA'),seat:'1'});return b.commit();
+    };
+    await deny(createRaw(largeCode,30,30),'Default approved capacity blocks 30');
+    await approve(50);
+    for(const cap of [null,'30',0,21,51,30.5])await deny(createRaw(largeCode,cap,cap),'Invalid capacity rejected');
+    await deny(createRaw(largeCode,30,50),'Mismatched room and gate capacity denied');
+    await deny(createRaw(largeCode,30,undefined),'Missing gate capacity denied');
+    await deny(createRaw(largeCode,undefined,20),'Missing room capacity denied');
+    await approve('50');
+    await deny(createRaw(largeCode,20,20),'Invalid admin capacity fails closed');
+    await approve(30);
+    await deny(createRaw(largeCode,50,50),'30 approval blocks 50');
+    await allow(p3CreateRoom(L,host,largeCode,{...v3room,maxPlayers:30},player('hostA')),'Explicit 30 capacity authorized');
+    assert.equal((await getDoc(large.gate)).data().maxPlayers,30);checks++;
+    await deny(updateDoc(large.room,{maxPlayers:50}),'Host cannot change room capacity');
+    await deny(updateDoc(large.gate,{maxPlayers:50}),'Host cannot change gate capacity');
+    await deny(updateDoc(large.room,{maxPlayers:L.deleteField()}),'Host cannot delete room capacity');
+    await deny(updateDoc(large.gate,{maxPlayers:L.deleteField()}),'Host cannot delete gate capacity');
+    await allow(p3JoinRoom(L,guest,largeCode,player('guestB')),'Authorized 30 room member join');
+    await approve(20);
+    await deny(p3JoinRoom(L,outsider,largeCode,player('outsider')),'Lowered approval blocks new large room member');
+    await allow(p3JoinRoom(L,guest,largeCode,player('guestB')),'Lowered approval preserves existing member');
+    await allow(p3StartRoom(L,host,largeCode,'hostA',{...patch,scores:{hostA:0,guestB:0},roundStartedAt:L.serverTimestamp()}),'Lowered approval preserves existing game start');
+    await deny(updateDoc(large.room,{maxPlayers:20}),'Active room capacity remains immutable');
+    await approve(50);
+    await allow(p3CreateRoom(L,host,'YBCDEF',{...v3room,maxPlayers:50},player('hostA')),'Authorized 50 room 12-question atomic create');
+    await approve(undefined);
     // Emergency old Rules deny the new namespace outright. This is a privacy-only test,
     // NOT a supported operational rollback: retain compatible Rules for active rooms.
     const rollback=await initializeTestEnvironment({projectId:'demo-moqi-party-p1',firestore:{host:'127.0.0.1',port:8081,rules:fs.readFileSync('tests/fixtures/pre-private-firestore.rules','utf8')}});

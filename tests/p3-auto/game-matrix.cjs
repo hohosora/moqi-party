@@ -1,5 +1,28 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict');
+// Set MOQI_TEST_CAPACITY to 20, 30, 50 or all for the opt-in 12-round suite.
+function matrixCases(selection){
+ const regression=selection===undefined;
+ const players=regression?[2,5,10,15,20]:selection==='all'?[20,30,50]:[Number(selection)];
+ if(!regression&&selection!=='all'&&!['20','30','50'].includes(selection))throw Error('MOQI_TEST_CAPACITY must be 20, 30, 50 or all');
+ return players.map((n,k)=>({
+  players:n,rounds:regression?6:12,capacity:regression?undefined:n,
+  code:regression?'ABCDE'+(k+2):({20:'BCDEF2',30:'BCDEF3',50:'BCDEF4'})[n],
+  lastSeat:!regression||n===20
+ }));
+}
+const edge=process.argv.find(arg=>arg.startsWith('--edge='))?.slice(7);
+const edgeNames=['burst','last-seat','same-uid','start-join','lower-cap'];
+if(edge!==undefined){
+ assert.ok(edgeNames.includes(edge),'Unknown capacity edge');
+ assert.ok(['30','50'].includes(process.env.MOQI_TEST_CAPACITY),'Choose one large capacity');
+ if(edge==='lower-cap')assert.equal(process.env.MOQI_TEST_CAPACITY,'50');
+}
+const cases=matrixCases(process.env.MOQI_TEST_CAPACITY);
+if(process.argv.includes('--list-cases')){
+ console.log(JSON.stringify(cases));
+ return;
+}
 const {initializeTestEnvironment,assertFails}=require('@firebase/rules-unit-testing');
 const L=require('firebase/firestore');
 const {performance}=require('node:perf_hooks');
@@ -92,45 +115,130 @@ async function legacyRecovery(env){
  }finally{deliveries.forEach(d=>d.dispose());if(!resumed)await bounded('restore offline clients',()=>Promise.all(offline.map(db=>L.enableNetwork(db))));}
 }
 
+async function checkRoster(host,hr,code,expected){
+ const gate=(await L.getDocFromServer(hr.gate)).data();
+ const roster=await L.getDocsFromServer(L.collection(host,'rooms',code,'players'));
+ assert.deepEqual(roster.docs.map(doc=>doc.id).sort(),[...expected].sort());
+ assert.equal(gate.count,expected.length);
+ assert.deepEqual(roster.docs.map(doc=>doc.data().seat).sort(),Object.keys(gate.seats).sort());
+ return gate;
+}
+
+// Launch all calls before awaiting any, using the real admission helper's retry policy.
+async function admissionEdge(env,n,code,ids,dbs,hr,player,data){
+ const host=dbs[0],join=(db,uid)=>p3JoinRoom(L,db,code,player(uid));
+ if(edge==='burst'){
+  const traces=[],began=performance.now();
+  const attempts=await Promise.allSettled(dbs.slice(1).map(async(db,i)=>{
+   const start=performance.now(),events={};
+   try{
+    // Every caller starts concurrently; use the same fresh invite read as joinOnline.
+    const gate=await L.getDocFromServer(p3Refs(L,db,code,ids[i+1]).gate);
+    return await p3JoinRoom(L,db,code,player(ids[i+1]),(kind,value)=>{events[kind]=(events[kind]||0)+(kind==='initial-spread-ms'?value:1);},gate.data());
+   }
+   finally{traces.push({elapsedMs:Math.round(performance.now()-start),events});}
+  }));
+  const totals={};for(const t of traces)for(const [k,v] of Object.entries(t.events))totals[k]=(totals[k]||0)+v;
+  console.log(JSON.stringify({edge:'burst',capacity:n,accepted:attempts.filter(x=>x.status==='fulfilled').length,rejected:attempts.filter(x=>x.status==='rejected').length,elapsedMs:Math.round(performance.now()-began),maxJoinMs:Math.max(...traces.map(t=>t.elapsedMs)),events:totals}));
+  const accepted=[ids[0]],failures=[];
+  attempts.forEach((entry,i)=>{
+   if(entry.status==='fulfilled')accepted.push(ids[i+1]);
+   else failures.push([ids[i+1],String(entry.reason)]);
+  });
+  await checkRoster(host,hr,code,accepted);
+  assert.deepEqual(failures,[],'simultaneous admissions failed: '+JSON.stringify(failures));
+ }else if(edge==='last-seat'){
+  for(let i=1;i<n-1;i+=3)await Promise.all(dbs.slice(i,Math.min(i+3,n-1)).map((db,j)=>join(db,ids[i+j])));
+  const racers=Array.from({length:n===30?5:10},(_,i)=>'last-'+i);
+  const attempts=await Promise.allSettled(racers.map(uid=>join(env.authenticatedContext(uid).firestore(),uid)));
+  const winners=racers.filter((_,i)=>attempts[i].status==='fulfilled');
+  assert.equal(winners.length,1);
+  for(const entry of attempts)if(entry.status==='rejected')assert.match(String(entry.reason),new RegExp(n+' 人'));
+  await checkRoster(host,hr,code,[...ids.slice(0,-1),...winners]);
+ }else if(edge==='same-uid'){
+  const tabs=[dbs[1],env.authenticatedContext(ids[1]).firestore(),env.authenticatedContext(ids[1]).firestore()];
+  await Promise.all(tabs.map(db=>join(db,ids[1])));
+  await checkRoster(host,hr,code,ids.slice(0,2));
+ }else if(edge==='start-join'){
+  await join(dbs[1],ids[1]);
+  const start=members=>p3StartRoom(L,host,code,ids[0],{phase:'voting',roundIndex:0,...roundTimePatch(L,data),
+   scores:Object.fromEntries(members.map(uid=>[uid,0])),streaks:{},usedDoubles:{},lastResult:null});
+  const [started,joined]=await Promise.allSettled([start(ids.slice(0,2)),join(dbs[2],ids[2])]);
+  assert.notEqual(started.status,joined.status,'exactly one operation must win with the two-member start roster');
+  const members=ids.slice(0,joined.status==='fulfilled'?3:2);
+  if(joined.status==='fulfilled'){
+   // A join committed after the host read can invalidate the start at Rules evaluation.
+   if(started.reason?.code!=='permission-denied')assert.match(String(started.reason),/名單仍在同步/);
+   assert.equal((await checkRoster(host,hr,code,members)).phase,'lobby');
+   await start(members);
+  }else if(joined.reason?.code!=='permission-denied')assert.match(String(joined.reason),/已經開始/);
+  assert.equal((await checkRoster(host,hr,code,members)).phase,'voting');
+  const room=(await L.getDocFromServer(hr.room)).data();
+  assert.equal(room.phase,'voting');assert.deepEqual(Object.keys(room.scores).sort(),[...members].sort());
+ }
+ console.log('PASS '+edge+' capacity='+n);
+}
+
 async function main(){
  const config={projectId:'demo-moqi-party-p1',firestore:{host:'127.0.0.1',port:8081,rules:fs.readFileSync('firestore.rules','utf8')}};
  const env=await initializeTestEnvironment(config);
  let voteTotal=0,roundTotal=0;
  try{
   await env.withSecurityRulesDisabled(ctx=>L.setDoc(L.doc(ctx.firestore(),'rolloutControls/p3Admission'),{createEnabled:true,legacyEnabled:false,maintenance:false}));
-  const counts=[2,5,10,15,20], codes=['ABCDE2','ABCDE3','ABCDE4','ABCDE5','ABCDE6'];
-  for(let k=0;k<counts.length;k++){
-   const n=counts[k],code=codes[k],ids=Array.from({length:n},(_,i)=>'matrix-'+k+'-'+i), dbs=ids.map(uid=>env.authenticatedContext(uid).firestore()), host=dbs[0],hr=p3Refs(L,host,code,ids[0]);
+  for(const [k,{players:n,rounds,capacity,code,lastSeat}] of cases.entries()){
+   const ids=Array.from({length:n},(_,i)=>'matrix-'+k+'-'+i), dbs=ids.map(uid=>env.authenticatedContext(uid).firestore()), host=dbs[0],hr=p3Refs(L,host,code,ids[0]);
    const player=uid=>({uid,name:'測試',emoji:'😎',joinedAt:Date.now()});
-   const data={votePrivacy:1,hostUid:ids[0],phase:'lobby',roundIndex:-1,totalRounds:6,seconds:[30,45,60][k%3],questions:Array.from({length:6},(_,i)=>({q:'測試題 '+i,a:['A','B','C','D'],talk:'分享'})),scores:{},streaks:{},usedDoubles:{},lastResult:null,deadline:null,createdAt:Date.now(),theme:['party','panel','minimal'][k%3]};
+   const data={votePrivacy:1,hostUid:ids[0],phase:'lobby',roundIndex:-1,totalRounds:rounds,seconds:[30,45,60][k%3],questions:Array.from({length:rounds},(_,i)=>({q:'測試題 '+i,a:['A','B','C','D'],talk:'分享'})),scores:{},streaks:{},usedDoubles:{},lastResult:null,deadline:null,createdAt:Date.now(),theme:['party','panel','minimal'][k%3]};
+   // Isolated admin fixture only; public default remains 20.
+   if(capacity!==undefined){
+    await env.withSecurityRulesDisabled(ctx=>L.setDoc(L.doc(ctx.firestore(),'rolloutControls/p3Admission'),{createEnabled:true,legacyEnabled:false,maintenance:false,maxPlayers:capacity}));
+    if(capacity!==20)data.maxPlayers=capacity;
+   }
    await p3CreateRoom(L,host,code,data,player(ids[0]));
+   if(edge&&edge!=='lower-cap'){
+    await admissionEdge(env,n,code,ids,dbs,hr,player,data);
+    continue;
+   }
    // Deterministic small waves limit contention while exercising concurrent joins.
-   const limit=n===20?19:n;
+   const raceLast=lastSeat&&edge!=='lower-cap';
+   const limit=raceLast?n-1:n;
    for(let i=1;i<limit;i+=3)await Promise.all(dbs.slice(i,Math.min(i+3,limit)).map((db,j)=>p3JoinRoom(L,db,code,player(ids[i+j]))));
-   if(n===20){
-    assert.equal((await L.getDocFromServer(hr.gate)).data().count,19);
+   if(raceLast){
+    assert.equal((await L.getDocFromServer(hr.gate)).data().count,n-1);
     const rival='matrix-last-rival',extra=env.authenticatedContext(rival).firestore();
-    const race=await Promise.allSettled([p3JoinRoom(L,dbs[19],code,player(ids[19])),p3JoinRoom(L,extra,code,player(rival))]);
+    const race=await Promise.allSettled([p3JoinRoom(L,dbs[n-1],code,player(ids[n-1])),p3JoinRoom(L,extra,code,player(rival))]);
     assert.equal(race.filter(x=>x.status==='fulfilled').length,1);
-    assert.match(String(race.find(x=>x.status==='rejected').reason?.message),/20 人/);
-    if(race[1].status==='fulfilled'){ids[19]=rival;dbs[19]=extra;}
-    assert.equal((await L.getDocsFromServer(L.collection(host,'rooms',code,'players'))).size,20);
+    assert.match(String(race.find(x=>x.status==='rejected').reason?.message),new RegExp(n+' 人'));
+    if(race[1].status==='fulfilled'){ids[n-1]=rival;dbs[n-1]=extra;}
+    // A fresh identity also fails after the race has fully settled.
+    const overflow='matrix-overflow-'+n;
+    await assert.rejects(()=>p3JoinRoom(L,env.authenticatedContext(overflow).firestore(),code,player(overflow)),new RegExp(n+' 人'));
+    const overflowDb=env.authenticatedContext(overflow).firestore(),refs=p3Refs(L,overflowDb,code,overflow),gate=(await L.getDocFromServer(hr.gate)).data();
+    const attack=L.writeBatch(overflowDb);attack.update(refs.gate,{count:n+1,seats:{...gate.seats,[String(n+1)]:true}});attack.set(refs.self,{...player(overflow),seat:String(n+1)});await assertFails(attack.commit());
+    const roster=await L.getDocsFromServer(L.collection(host,'rooms',code,'players'));
+    assert.deepEqual(roster.docs.map(doc=>doc.data().seat).sort(),Object.keys(gate.seats).sort());
+    assert.deepEqual(roster.docs.map(doc=>doc.id).sort(),[...ids].sort());
     console.log('PASS private last-seat race: exactly one winner; game can start');
    }
    assert.equal((await L.getDocFromServer(hr.gate)).data().count,n);
-   const alternate=n===20?env.authenticatedContext(ids[0]).firestore():null;
+   const alternate=lastSeat?env.authenticatedContext(ids[0]).firestore():null;
    const initialScores=Object.fromEntries(ids.map(uid=>[uid,0]));
    await p3StartRoom(L,host,code,ids[0],{phase:'voting',roundIndex:0,...roundTimePatch(L,data),scores:initialScores,streaks:{},usedDoubles:{},lastResult:null});
    let prior={scores:initialScores,streaks:{},usedDoubles:{}};
    const times=[];
-   for(let round=0;round<6;round++){
+   for(let round=0;round<rounds;round++){
+    if(edge==='lower-cap'&&round===1){
+     await env.withSecurityRulesDisabled(ctx=>L.updateDoc(L.doc(ctx.firestore(),'rolloutControls/p3Admission'),{maxPlayers:20}));
+     await Promise.all(dbs.map((db,i)=>p3JoinRoom(L,db,code,player(ids[i]))));
+     assert.equal((await checkRoster(host,hr,code,ids)).maxPlayers,50);
+    }
     const col=L.collection(host,'rooms',code,'privateBallots'),q=L.query(col,L.where('roundIndex','==',round));
     const receiptQuery=L.query(L.collection(host,'rooms',code,'voteReceipts'),L.where('roundIndex','==',round));
     const observed=waitFor(receiptQuery,s=>s.size===n&&!s.metadata.hasPendingWrites);
     // Attach a rejection handler immediately; the awaited promise still propagates.
     observed.catch(()=>{});
     const t=performance.now();
-    const votes=ids.map((uid,i)=>({uid,roundIndex:round,choice:(i+round)%4,guess:round%4,double:round===1,at:Date.now()}));
+    const votes=ids.map((uid,i)=>({uid,roundIndex:round,choice:capacity!==undefined&&round===0?0:(i+round)%4,guess:round%4,double:round===1,at:Date.now()}));
     await Promise.all(dbs.map(async(db,i)=>{
      await sleep((i%4)*15);
      const batch=L.writeBatch(db);batch.set(L.doc(db,'rooms',code,'privateBallots',ids[i]+'_'+round),votes[i]);batch.set(L.doc(db,'rooms',code,'voteReceipts',ids[i]+'_'+round),{uid:ids[i],roundIndex:round});await batch.commit();
@@ -172,6 +280,7 @@ async function main(){
     }
     const result=evaluateRound(prior,ids.map(uid=>({uid})),snap.docs.map(x=>x.data()));
     assert.equal(result.lastResult.totalVotes,n);
+    if(capacity!==undefined&&round===0){assert.deepEqual(result.lastResult.counts,[n,0,0,0]);assert.ok(Object.values(result.scores).every(score=>score===100));}
     assert.deepEqual(result.lastResult.counts,votes.reduce((a,v)=>(a[v.choice]++,a),[0,0,0,0]));
     if(alternate&&(round===1||round===3)){
      const roster=ids.map(uid=>({uid})),ballots=snap.docs.map(x=>x.data());
@@ -182,15 +291,20 @@ async function main(){
     const remote=await Promise.all(dbs.map((db,i)=>L.getDocFromServer(p3Refs(L,db,code,ids[i]).room)));
     for(const s of remote){assert.equal(s.data().phase,'reveal');assert.deepEqual(s.data().scores,result.scores);}
     prior=result;voteTotal+=n;roundTotal++;
-    if(round<5)await L.updateDoc(hr.room,{phase:'voting',roundIndex:round+1,...roundTimePatch(L,data),lastResult:null});
+    if(round+1<rounds)await L.updateDoc(hr.room,{phase:'voting',roundIndex:round+1,...roundTimePatch(L,data),lastResult:null});
     else await L.updateDoc(hr.room,{phase:'finished',deadline:null});
    }
    const finished=await L.getDocFromServer(hr.room);assert.equal(finished.data().phase,'finished');assert.equal(Object.keys(finished.data().scores).length,n);
-   console.log(JSON.stringify({players:n,rounds:6,votes:n*6,localSnapshotMs:times,maxLocalMs:Math.max(...times),status:'PASS'}));
+   console.log(JSON.stringify({players:n,rounds,votes:n*rounds,localSnapshotMs:times,maxLocalMs:Math.max(...times),status:'PASS'}));
   }
  }finally{await cleanup(env,'V3 matrix');}
  // Keep the five offline SDK clients in a separate test environment so
  // cleanup does not have to terminate both batches of transports at once.
+ if(edge&&edge!=='lower-cap')return;
+ if(process.env.MOQI_TEST_CAPACITY!==undefined){
+  console.log('PASS: capacity matrix; '+roundTotal+' rounds; '+voteTotal+' votes; emulator cleanup complete');
+  return;
+ }
  const legacy=await initializeTestEnvironment(config);
  try{await legacyRecovery(legacy);}finally{await cleanup(legacy,'legacy recovery');}
  console.log('PASS: '+roundTotal+' complete private V3 emulator rounds; '+voteTotal+' votes; 21st player denied; private 20/20 recovery; both environments cleaned; no production requests');

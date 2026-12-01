@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const src=fs.readFileSync('app.js','utf8');
-const segment=src.split('// HOST_VOTE_SYNC_START')[1].split('// HOST_VOTE_SYNC_END')[0];
+const segment=src.split('// P3_ADMISSION_HELPERS_START')[1].split('// P3_ADMISSION_HELPERS_END')[0]+src.split('// HOST_VOTE_SYNC_START')[1].split('// HOST_VOTE_SYNC_END')[0];
 function setup(){
   let now=0,watched=0,calls=0,updates=0;
   const state={mode:'online',roomCode:'ABC234',room:{roundIndex:1,phase:'voting'},watchedRound:1,players:[{}, {}, {}],hostVoteSync:null,autoRevealing:false,host:true};
@@ -46,6 +46,22 @@ test('private host aggregation uses receipts rather than restricted raw ballots'
   const x=setup();x.state.room.votePrivacy=1;let requested;
   x.state.firebase.dbLib.getCountFromServer=async q=>{requested=q;return {data:()=>({count:2})}};
   await x.refreshHostVoteCount();assert.equal(requested[0],'receipts/ABC234');assert.equal(x.displayVoteCount(),2);
+});
+test('private host skips redundant COUNT only while authoritative receipt watch is fresh',async()=>{
+  const x=setup();x.state.room.votePrivacy=1;x.state.voteReceiptWatchAt=0;
+  let live=true;x.state.recovery={ready:keys=>live&&keys.includes('votes')};
+  await x.refreshHostVoteCount();x.advance(3999);await x.refreshHostVoteCount();assert.equal(x.calls(),0);
+  x.advance(1);const p=x.refreshHostVoteCount();x.resolve(1);await p;assert.equal(x.calls(),1);
+  x.advance(2000);x.state.voteReceiptWatchAt=6000;await x.refreshHostVoteCount();assert.equal(x.calls(),1);
+  live=false;const q=x.refreshHostVoteCount();x.resolve(2);await q;assert.equal(x.calls(),2);
+  assert.equal(x.displayVoteCount(),2);
+});
+test('private fresh stream suppresses polling across a round; stale stream restores bounded fallback',async()=>{
+  const x=setup();x.state.room.votePrivacy=1;x.state.recovery={ready:()=>true};
+  let time=0;for(let i=0;i<30;i++){x.state.voteReceiptWatchAt=time;await x.refreshHostVoteCount();x.advance(1000);time+=1000;}
+  assert.equal(x.calls(),0);x.advance(3000);const p=x.refreshHostVoteCount();x.resolve(1);await p;assert.equal(x.calls(),1);
+  x.state.room.roundIndex=2;x.state.watchedRound=2;x.state.hostVoteSync=null;x.state.voteReceiptWatchAt=null;
+  const q=x.refreshHostVoteCount();x.resolve(0);await q;assert.equal(x.calls(),2);
 });
 test('automatic settlement attempts are bounded and old callbacks are ignored',async()=>{
   const start=src.indexOf('function maybeAutoReveal()'),end=src.indexOf('function currentTimeTick()',start);
@@ -115,4 +131,88 @@ test('deadline proof rejects pending/existing markers and ignores a delayed prio
  state.room={...state.room,roundIndex:1,roundStartedAt:{toMillis:()=>1100000}};state.deadlineProbeAt=-Infinity;state.deadlineProbeCount=0;state.deadlineProbePending=false;
  release(snap(false,false));await late;assert.equal(state.deadlineVerified,false);assert.equal(f.roundNowMs(),null);assert.equal(state.deadlineProbePending,false);
  answer=snap(false,false);await f.checkExpiredDeadline();assert.equal(state.deadlineVerified,true);assert.equal(f.roundNowMs(),1149000);assert.equal(reads,4);
+});
+
+
+// Exercise the actual recovery and vote subscription code with deterministic snapshots.
+// Counts here are listener attachments/replays in a mock, not billed Firestore reads.
+function setupSealedVoteReads({protocol=3,players=['p1','p2'],roomScores,hostUid='p1'}={}){
+  let now=0,online=true;
+  const timers=[],callbacks=new Map(),attaches=new Map(),detaches=new Map();
+  const state={mode:'online',uid:'p1',roomCode:'ABC234',room:{protocol,hostUid,votePrivacy:1,phase:'voting',roundIndex:0,scores:roomScores??Object.fromEntries(players.map(id=>[id,0]))},players:players.map(uid=>({uid})),votes:[],voteReceipts:[],watchedRound:-1,pendingVote:{confirm(){}}};
+  const recoveryCode=src.split('// RECOVERY_HELPERS_START')[1].split('// RECOVERY_HELPERS_END')[0];
+  const watch=(key,next)=>{attaches.set(key,(attaches.get(key)||0)+1);callbacks.set(key,next);return ()=>{detaches.set(key,(detaches.get(key)||0)+1);if(callbacks.get(key)===next)callbacks.delete(key);};};
+  const snap=(docs=[],metadata={fromCache:false,hasPendingWrites:false})=>({metadata,docs:docs.map(data=>({data:()=>data})),exists:()=>docs.length>0,data:()=>docs[0]});
+  const recovery=new Function(recoveryCode+';return makeSnapshotRecovery;')()({now:()=>now,isOnline:()=>online,schedule:fn=>{timers.push(fn);return fn;},cancel:fn=>{const i=timers.indexOf(fn);if(i>=0)timers.splice(i,1);},random:()=>0});
+  state.recovery=recovery;
+  const L={doc:()=> 'own-vote',query:c=>c,where:()=>null,onSnapshot:(ref,opts,next)=>watch(ref,next)};
+  state.firebase={dbLib:L,db:{}};
+  const myVote=()=>state.votes.find(v=>v.uid===state.uid&&v.roundIndex===state.room.roundIndex);
+  const begin=src.indexOf('  function sealCompletedReceiptWatch()'),end=src.indexOf('// HOST_VOTE_SYNC_START',begin);
+  assert.ok(begin>=0&&end>begin);
+  const api=new Function('state','connectionDiagnostics','voteReceiptsCollection','votesCollection','ballotCollectionName','performance','myVote','document','render','updateVoteStatusUI',src.slice(begin,end)+segment+';return {subscribeVotes,sealCompletedReceiptWatch,personalVoteProgress};')(state,{first:()=>()=>{}},()=> 'votes',()=> 'legacy-votes',()=> 'privateBallots',{now:()=>now},myVote,{getElementById:()=>true},()=>{},()=>{});
+  for(const key of ['room','players']){recovery.watch(key,next=>watch(key,next),()=>{});callbacks.get(key)(snap());}
+  api.subscribeVotes('ABC234',0);
+  const emit=(key,docs,metadata)=>callbacks.get(key)?.(snap(docs,metadata));
+  return {state,recovery,...api,emit,attached:key=>attaches.get(key)||0,detached:key=>detaches.get(key)||0,active:key=>callbacks.has(key),reconnect:()=>{online=false;recovery.offline();now+=13000;online=true;recovery.resume();while(timers.length)timers.shift()();}};
+}
+test('confirmed immutable private ballot and complete receipt roster seal; reconnect does not replay; next round reopens',()=>{
+  const x=setupSealedVoteReads();
+  x.emit('own-vote',[{uid:'p1',roundIndex:0}],{fromCache:true,hasPendingWrites:false});
+  assert.equal(x.active('own-vote'),true);
+  x.emit('own-vote',[{uid:'p1',roundIndex:0}],{fromCache:false,hasPendingWrites:true});
+  assert.equal(x.active('own-vote'),true);
+  x.emit('own-vote',[{uid:'p1',roundIndex:0}]);
+  assert.equal(x.active('own-vote'),false);assert.equal(x.detached('own-vote'),1);
+  x.emit('votes',[{uid:'p1',roundIndex:0}]);
+  assert.equal(x.active('votes'),true);
+  x.emit('votes',[{uid:'p1',roundIndex:0},{uid:'p2',roundIndex:0}]);
+  assert.equal(x.active('votes'),false);assert.equal(x.recovery.ready(['votes','own-vote']),true);
+  x.reconnect();assert.equal(x.attached('votes'),1);assert.equal(x.attached('own-vote'),1);
+  x.state.room.roundIndex=1;x.state.voteReceipts=[];x.state.votes=[];
+  x.subscribeVotes('ABC234',1);
+  assert.equal(x.active('votes'),true);assert.equal(x.active('own-vote'),true);
+  assert.equal(x.attached('votes'),2);assert.equal(x.attached('own-vote'),2);
+});
+test('incomplete, duplicate, wrong-round or unconfirmed receipt cannot seal; legacy roster cannot seal',()=>{
+  const x=setupSealedVoteReads();
+  for(const records of [[{uid:'p1',roundIndex:0}],[{uid:'p1',roundIndex:0},{uid:'p1',roundIndex:0}],[{uid:'p1',roundIndex:0},{uid:'p2',roundIndex:1}],[{uid:'p1',roundIndex:0},{uid:'outsider',roundIndex:0}]]){x.emit('votes',records);assert.equal(x.active('votes'),true);}
+  x.emit('votes',[{uid:'p1',roundIndex:0},{uid:'p2',roundIndex:0}],{fromCache:true,hasPendingWrites:false});
+  assert.equal(x.active('votes'),true);
+  x.reconnect();assert.equal(x.attached('votes'),2);assert.equal(x.attached('own-vote'),2);
+  for(const opts of [{protocol:2},{roomScores:{p1:0,p3:0}}]){const y=setupSealedVoteReads(opts);y.emit('votes',[{uid:'p1',roundIndex:0},{uid:'p2',roundIndex:0}]);assert.equal(y.active('votes'),true);}
+});
+test('20 complete private sessions avoid receipt and own-ballot reattachment in modeled reconnect',()=>{
+  const players=Array.from({length:20},(_,i)=>'p'+(i+1)),receipts=players.map(uid=>({uid,roundIndex:0}));
+  for(let i=0;i<20;i++){const x=setupSealedVoteReads({players});x.emit('votes',receipts);x.emit('own-vote',[{uid:'p1',roundIndex:0}]);x.reconnect();assert.equal(x.attached('votes'),1);assert.equal(x.attached('own-vote'),1);}
+});
+
+test('V3 private guest never attaches global receipts; own ballot remains authoritative and next round reopens',()=>{
+  const x=setupSealedVoteReads({hostUid:'p2'});
+  assert.equal(x.personalVoteProgress(),true);assert.equal(x.attached('votes'),0);
+  assert.equal(x.active('own-vote'),true);
+  x.emit('own-vote',[{uid:'p1',roundIndex:0}],{fromCache:true,hasPendingWrites:false});
+  assert.equal(x.active('own-vote'),true);
+  x.emit('own-vote',[{uid:'p1',roundIndex:0}]);assert.equal(x.active('own-vote'),false);
+  x.reconnect();assert.equal(x.attached('votes'),0);assert.equal(x.attached('own-vote'),1);
+  x.state.room.roundIndex=1;x.state.votes=[];x.subscribeVotes('ABC234',1);
+  assert.equal(x.attached('votes'),0);assert.equal(x.attached('own-vote'),2);
+  const legacy=setupSealedVoteReads({protocol:2,hostUid:'p2'});
+  assert.equal(legacy.attached('votes'),1);
+});
+test('private submission and host aggregation readiness are independent',()=>{
+ const begin=src.indexOf('  function onlineReady('),end=src.indexOf('  function connectionMessage()',begin);
+ const state={mode:'online',room:{protocol:3,votePrivacy:1},recovery:{ready:slots=>slots.every(k=>k!=='votes')}};
+ const ready=new Function('state',src.slice(begin,end)+';return onlineReady;')(state);
+ assert.equal(ready(true),true);state.room.protocol=2;assert.equal(ready(true),false);
+ state.room.votePrivacy=0;assert.equal(ready(true),false);assert.equal(ready(false),true);
+ const tick=src.slice(src.indexOf('  function currentTimeTick()'),src.indexOf('  async function copyInvite()'));
+ assert.match(tick,/isHost\(\)&&onlineReady\(false\)&&navigator\.onLine!==false\)void refreshHostVoteCount/);
+});
+
+test('50-player host count accepts 50 and rejects 51',async()=>{
+ const x=setup();x.state.room.maxPlayers=50;x.state.players=Array.from({length:50},()=>({}));
+ const p=x.refreshHostVoteCount();x.resolve(49);await p;assert.equal(x.displayVoteCount(),49);
+ x.advance(2000);const q=x.refreshHostVoteCount();x.resolve(51);await q;assert.equal(x.displayVoteCount(),49);
+ x.advance(2000);const z=x.refreshHostVoteCount();x.resolve(50);await z;assert.equal(x.displayVoteCount(),50);
 });

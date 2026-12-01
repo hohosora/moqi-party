@@ -301,8 +301,8 @@
   function safeScore(value){
     return typeof value==='number' && Number.isSafeInteger(value) && value>=0 && value<=1000000 ? value : 0;
   }
-  function safeVoteCount(value){
-    return typeof value==='number' && Number.isInteger(value) && value>=0 && value<=20 ? value : 0;
+  function safeVoteCount(value,cap=20){
+    return typeof value==='number' && Number.isInteger(value) && value>=0 && value<=cap ? value : 0;
   }
   state.heroImage=readSavedHero();
   // 讓玩家看到的錯誤訊息一律為台灣繁體中文；技術細節僅留在開發者主控台。
@@ -710,6 +710,11 @@
     state.createProgress.stage=stage;updateCreateProgress();
   }
   // HOST_CREATE_PROGRESS_END
+  function capacityPicker(){
+    if(P3_PUBLIC_CAPACITY===20)return '';
+    const selected=state.maxPlayers||20;
+    return `<label class="field space-top"><span>房間人數上限（含主持人）</span><select name="maxPlayers">${[20,30,50].filter(n=>n<=P3_PUBLIC_CAPACITY).map(n=>`<option value="${n}" ${n===selected?'selected':''}>${n} 人</option>`).join('')}</select></label>`;
+  }
   function renderQuickHost(){
     const qs=prepareQuickQuestions();
     const scene=QUICK_SCENES[state.quickScene]||QUICK_SCENES.general;
@@ -719,6 +724,7 @@
         <label class="field space-top"><span>② 這次是什麼場合？</span><select name="quickScene">${Object.entries(QUICK_SCENES).map(([id,item])=>`<option value="${id}" ${id===state.quickScene?'selected':''}>${esc(item.name)}</option>`).join('')}</select></label>
         <p class="quick-scene-note">✓ ${esc(scene.desc)}</p>
         <label class="field space-top"><span>每題作答時間</span><select name="seconds"><option value="30" ${state.seconds===30?'selected':''}>30 秒｜快速挑戰</option><option value="45" ${state.seconds===45?'selected':''}>45 秒（推薦）</option><option value="60" ${state.seconds===60?'selected':''}>60 秒｜輕鬆作答</option></select></label>
+        ${capacityPicker()}
         <div class="quick-host-summary" aria-label="系統預設遊戲設定"><span>🎲 <strong>8 題</strong> 混合類型</span><span>⏱ <strong>每題 ${state.seconds} 秒</strong></span><span>📚 <strong>內建 100 題</strong> 自動配題</span></div>
         <details class="quick-preview"><summary>👀 想先確認題目？展開預覽（${qs.length} 題）</summary><ol>${qs.map(q=>`<li>${esc(q.q)}</li>`).join('')}</ol></details>
         <button class="btn tertiary full space-top" data-action="quick-reshuffle">🔀 換一組題目</button>
@@ -731,6 +737,7 @@
     return surface(`<div class="entry-heading"><button class="btn tertiary small-btn" data-action="open-home">← 回到首頁</button><div class="eyebrow">主持人入口・設定好就能開始</div><h1 class="page-title">🎤 建立一場默契局</h1><p class="subhead">選好題數與時間，分享房號，就能讓大家加入。</p></div>
       <section class="card entry-card"><label class="field"><span>主持人暱稱</span><input name="nickname" maxlength="14" autocomplete="nickname" placeholder="例如：火鍋教主" value="${esc(state.nickname)}"></label>
         <div class="form-grid space-top"><label class="field"><span>遊戲題數</span><select name="rounds"><option value="6" ${state.rounds===6?'selected':''}>6 題｜快速暖場</option><option value="8" ${state.rounds===8?'selected':''}>8 題｜推薦</option><option value="10" ${state.rounds===10?'selected':''}>10 題｜歡樂加倍</option><option value="12" ${state.rounds===12?'selected':''}>12 題｜完整挑戰</option></select></label><label class="field"><span>每題作答時間</span><select name="seconds"><option value="30" ${state.seconds===30?'selected':''}>30 秒｜快速挑戰</option><option value="45" ${state.seconds===45?'selected':''}>45 秒（推薦）</option><option value="60" ${state.seconds===60?'selected':''}>60 秒｜輕鬆作答</option></select></label></div>
+        ${capacityPicker()}
         <label class="field space-top"><span>本場題庫</span><select name="bankMode"><option value="mixed" ${state.bankMode==='mixed'?'selected':''}>🎲 三種混合｜笑點不重複</option><option value="classic" ${state.bankMode==='classic'?'selected':''}>📚 內建精選｜${QUESTIONS.length} 題</option><option value="custom" ${state.bankMode==='custom'?'selected':''}>✏️ 主持人自訂｜${bank.custom.length} 題</option><option value="ai" ${state.bankMode==='ai'?'selected':''}>✨ Gemini 生成｜${bank.ai.length} 題</option></select></label>
         <div class="host-bank-help"><span>這套題庫目前可用 ${selectedQuestions().length} 題</span><button class="btn dark small-btn" data-action="manage">⚙️ 管理題庫</button></div>
         ${themePicker()}
@@ -745,7 +752,7 @@
   function renderLobby(){
     if(tutorialActive())return renderTutorialLobby();
     const n=state.players.length, host=isHost();
-    return surface(`${title(state.mode==='demo'?'歡迎來到示範局！':'人都到齊了嗎？',state.mode==='demo'?'12 位虛擬玩家已到場。先試試荒謬投票和排行榜，正式活動再開多人房間。':'分享房間網址，讓大家用手機填入暱稱一起加入。')}<div class="card section-gap">${state.mode==='demo'?`<div class="info-box">🎭 <strong>這是單人示範模式</strong>，不能邀請朋友加入；正式多人遊戲請回首頁，選擇主持或加入遊戲。</div>`:`<div class="lobby-code"><div><div class="eyebrow">房間代碼</div><div class="code-digits">${esc(state.roomCode)}</div></div><button class="btn dark small-btn" data-action="copy">🔗 複製邀請</button></div><p class="share-link space-top">${esc(inviteUrl())}</p>`}<div class="split space-top"><h2 class="mini-heading tight">👋 已到場 ${n} 人</h2><span class="chip ${n>=10?'mint':'yellow'}">建議 10–20 人</span></div><div class="avatars space-top">${playerPills()||'<p class="empty">正在等待大家加入…</p>'}</div>${host?`${themePicker(true)}${heroControls(true)}`:`<p class="room-theme-label">🎨 本房間風格：${esc(THEME_NAMES[normalizeTheme(state.room.theme)])}</p>`}<div class="divider"></div><div class="split"><span class="muted">${state.room.totalRounds} 題 × 每題 ${state.room.seconds} 秒</span><span class="chip">${state.mode==='demo'?'🎭 示範模式':'🌐 即時連線'}</span></div><div class="space-top">${host?`${state.room.quickMode?'<p class="quick-host-tip">🎤 主持小提醒：先把邀請連結傳給大家，確認人數到齊，再按開始。遊戲會自動計時，開獎後記得邀請自願分享。</p>':''}<button class="btn full" data-action="start" ${n<2?'disabled':''}>🔥 開始荒謬挑戰（${n} 人）</button><p class="fineprint">主持人也能參賽。請所有玩家從邀請連結重新開啟最新版。開始後不接受新玩家加入；玩家中途離開會保留原有分數。</p>`:`<div class="info-box">⏳ 房主正在準備中！先看看今天會與誰展開默契大戰。</div>`}</div></div><div class="space-top"><button class="btn tertiary full" data-action="leave">← 回首頁</button></div>`, `<span class="status-tag">${esc(state.roomCode)}</span>`);
+    return surface(`${title(state.mode==='demo'?'歡迎來到示範局！':'人都到齊了嗎？',state.mode==='demo'?'12 位虛擬玩家已到場。先試試荒謬投票和排行榜，正式活動再開多人房間。':'分享房間網址，讓大家用手機填入暱稱一起加入。')}<div class="card section-gap">${state.mode==='demo'?`<div class="info-box">🎭 <strong>這是單人示範模式</strong>，不能邀請朋友加入；正式多人遊戲請回首頁，選擇主持或加入遊戲。</div>`:`<div class="lobby-code"><div><div class="eyebrow">房間代碼</div><div class="code-digits">${esc(state.roomCode)}</div></div><button class="btn dark small-btn" data-action="copy">🔗 複製邀請</button></div><p class="share-link space-top">${esc(inviteUrl())}</p>`}<div class="split space-top"><h2 class="mini-heading tight">👋 已到場 ${n} 人</h2><span class="chip ${n>=10?'mint':'yellow'}">${state.mode==='demo'?'建議 10–20 人':`容量 ${p3Capacity(state.room)} 人`}</span></div><div class="avatars space-top">${playerPills()||'<p class="empty">正在等待大家加入…</p>'}</div>${host?`${themePicker(true)}${heroControls(true)}`:`<p class="room-theme-label">🎨 本房間風格：${esc(THEME_NAMES[normalizeTheme(state.room.theme)])}</p>`}<div class="divider"></div><div class="split"><span class="muted">${state.room.totalRounds} 題 × 每題 ${state.room.seconds} 秒</span><span class="chip">${state.mode==='demo'?'🎭 示範模式':'🌐 即時連線'}</span></div><div class="space-top">${host?`${state.room.quickMode?'<p class="quick-host-tip">🎤 主持小提醒：先把邀請連結傳給大家，確認人數到齊，再按開始。遊戲會自動計時，開獎後記得邀請自願分享。</p>':''}<button class="btn full" data-action="start" ${n<2?'disabled':''}>🔥 開始荒謬挑戰（${n} 人）</button><p class="fineprint">主持人也能參賽。請所有玩家從邀請連結重新開啟最新版。開始後不接受新玩家加入；玩家中途離開會保留原有分數。</p>`:`<div class="info-box">⏳ 房主正在準備中！先看看今天會與誰展開默契大戰。</div>`}</div></div><div class="space-top"><button class="btn tertiary full" data-action="leave">← 回首頁</button></div>`, `<span class="status-tag">${esc(state.roomCode)}</span>`);
   }
   function choiceButtons(field,selected,q){return `<div class="option-grid">${q.a.map((a,i)=>`<button type="button" class="option ${selected===i?(field==='choice'?'selected':'guess-selected'):''}" data-${field}="${i}" aria-pressed="${selected===i}"><span class="option-letter">${'ABCD'[i]}</span><span>${esc(a)}</span></button>`).join('')}</div>`;}
   function roundHeader(){return `<div class="round-header"><span class="chip yellow">第 ${state.room.roundIndex+1}／${state.room.totalRounds} 題</span><span class="rank-pill">🏅 第 ${myRank()||'–'} 名 · ${myScore()} 分</span></div><div class="progress" aria-label="題目進度"><div style="width:${Math.round(100*(state.room.roundIndex+1)/state.room.totalRounds)}%"></div></div>`;}
@@ -872,7 +879,7 @@
       <div class="sticky-submit"><button class="btn full" data-action="submit" ${state.guess===null||state.voteSubmitState==='sending'?'disabled':''}>${state.voteSubmitState==='sending'?'⏳ 正在送出…':state.guess===null?'請先選一個預測答案':'✅ 確認送出答案（完成作答）'}</button></div>`;
     }
     return surface(`${roundHeader()}<section class="space-top question-card voting-question"><div class="q-label">😈 靈魂拷問 • 第 ${state.room.roundIndex+1} 題</div><div class="question-text">${esc(q.q)}</div></section>
-      <div class="poll-status"><span id="vote-count" aria-live="polite">📬 已答 ${count} / ${n} 人 ${state.mode==='demo'?'（含虛擬玩家）':''}</span><span class="timer ${!unsynced&&remaining<=10?'urgent':''}" id="timer" role="timer" aria-label="${unsynced?clockStatusText():tutorialActive()&&state.tutorial.pausedAt!==null?'教學暫停':`倒數計時，剩餘 ${remaining} 秒`}"><span class="timer-caption" aria-hidden="true">倒數計時</span><strong class="timer-digits">${unsynced?clockStatusText():tutorialActive()&&state.tutorial.pausedAt!==null?'⏸ 教學暫停':`⏱ ${remaining} 秒`}</strong></span></div>
+      <div class="poll-status"><span id="vote-count" aria-live="polite">${voteProgressText(count,n)}</span><span class="timer ${!unsynced&&remaining<=10?'urgent':''}" id="timer" role="timer" aria-label="${unsynced?clockStatusText():tutorialActive()&&state.tutorial.pausedAt!==null?'教學暫停':`倒數計時，剩餘 ${remaining} 秒`}"><span class="timer-caption" aria-hidden="true">倒數計時</span><strong class="timer-digits">${unsynced?clockStatusText():tutorialActive()&&state.tutorial.pausedAt!==null?'⏸ 教學暫停':`⏱ ${remaining} 秒`}</strong></span></div>
       <div class="vote-sync-indicator" id="vote-sync-indicator" role="status">${voteSyncMessage()}</div><p class="fineprint" id="clock-sync-note" ${unsynced?'':'hidden'}>${clockStatusNote()}</p>
       ${locked?waiting:task}
       <details class="score-lookup"><summary>📘 不清楚分數？查看計分規則</summary>${scoringRules()}</details>
@@ -882,7 +889,7 @@
   function renderPoll(){
     const q=question(),raw=state.room.lastResult||{};
     // Reject malformed Firestore results before rendering percentages or text.
-    const counts=Array.isArray(raw.counts)&&raw.counts.length===4?raw.counts.map(safeVoteCount):[0,0,0,0];
+    const counts=Array.isArray(raw.counts)&&raw.counts.length===4?raw.counts.map(v=>safeVoteCount(v,p3Capacity(state.room))):[0,0,0,0];
     const tops=Array.isArray(raw.top)?raw.top:[],cold=Array.isArray(raw.cold)?raw.cold:[];
     const total=counts.reduce((a,b)=>a+b,0);
     return `<div class="card section-gap"><h2 class="mini-heading">📊 全場民調：答案揭曉</h2>${q.a.map((a,i)=>`<div class="result-bar"><div class="bar-letter">${'ABCD'[i]}</div><div class="bar-track ${tops.includes(i)?'winner':cold.includes(i)?'coldest':''}"><div class="bar-fill" style="width:${total?counts[i]/total*100:0}%"></div><div class="bar-text">${esc(a)} ${tops.includes(i)?'👑 最多票':cold.includes(i)?'🧊 最少票':''}</div></div><div class="bar-votes">${counts[i]} 票</div></div>`).join('')}<p class="fineprint">共 ${total} 人作答；👑 並列最多票都算熱門，🧊 並列非零最少票都算冷門。零票選項不算冷門。</p></div>`;
@@ -1255,23 +1262,97 @@
   // Enable only after compatible Rules and controlled cloud validation.
   const P3_ADMISSION_READS_ENABLED=true;
   const P3_ADMISSION_CREATE_ENABLED=true;
+  // Public build remains 20. The administrator's Rules are authoritative.
+  const P3_PUBLIC_CAPACITY=20;
+  function p3Capacity(data){
+    const cap=data&&Object.hasOwn(data,'maxPlayers')?data.maxPlayers:20;
+    if(![20,30,50].includes(cap))throw new Error('房間容量設定異常，請使用最新版重試。');
+    return cap;
+  }
+  function p3SameCapacity(a,b){
+    return Object.hasOwn(a,'maxPlayers')===Object.hasOwn(b,'maxPlayers')&&p3Capacity(a)===p3Capacity(b);
+  }
   function p3Refs(L,db,code,uid){
     return {gate:L.doc(db,'roomInvites',code),room:L.doc(db,'rooms',code),self:L.doc(db,'rooms',code,'players',uid)};
   }
   async function p3CreateRoom(L,db,code,data,player){
     const r=p3Refs(L,db,code,player.uid),batch=L.writeBatch(db);
-    batch.set(r.gate,{phase:'lobby',count:1,seats:{'1':true}});
+    const cap=p3Capacity(data);
+    batch.set(r.gate,{phase:'lobby',count:1,seats:{'1':true},...(Object.hasOwn(data,'maxPlayers')?{maxPlayers:cap}:{})});
     batch.set(r.room,{...data,protocol:3});
     batch.set(r.self,{...player,seat:'1'});
     await batch.commit();
   }
-  async function p3JoinRoom(L,db,code,player){
+  // After a proven large-room collision, use the same atomic gate/player
+  // Rules as a compare-and-set: the server requires count+1 and exactly one
+  // new, valid seat. A stale batch cannot overwrite another admission.
+  // Do not apply this path to 20-player rooms or an unchanged-state denial.
+  // Vacant seats are a contention heuristic, not a count of waiting clients.
+  // Keep the window bounded; never use it as an admission authorization.
+  function p3JoinWindow(cap,count){
+    return Math.max(500,Math.min(6000,(cap-count)*120));
+  }
+  async function p3JoinLargeAfterContention(L,db,r,player,cap,started,trace,observed){
+    let occupancy=observed;
+    const confirmed=async()=> (await L.getDocFromServer(r.self)).exists();
+    for(let attempt=0;attempt<cap-1;attempt++){
+      if(performance.now()-started>=45000)break;
+      await new Promise(resolve=>setTimeout(resolve,100+Math.floor(Math.random()*p3JoinWindow(cap,occupancy))));
+      if(performance.now()-started>=45000)break;
+      const latest=await L.getDocFromServer(r.gate);
+      if(!latest.exists())throw new Error('找不到這個房間，請再確認代碼。');
+      const g=latest.data();
+      if(p3Capacity(g)!==cap)throw new Error('房間容量設定異常，請使用最新版重試。');
+      if(g.phase!=='lobby'||g.count>=cap){
+        if((await L.getDocFromServer(r.self)).exists())return L.getDocFromServer(r.room);
+        if(g.phase!=='lobby')throw new Error('這場已經開始，請向主持人索取新房間代碼。');
+        throw new Error('這個房間已滿 '+cap+' 人，請主持人另開一局。');
+      }
+      const seat=Array.from({length:cap},(_,i)=>String(i+1)).find(x=>!g.seats[x]);
+      if(!seat)throw new Error('房間名額同步異常，請稍後重試。');
+      const batch=L.writeBatch(db);
+      batch.update(r.gate,{count:g.count+1,seats:{...g.seats,[seat]:true}});
+      batch.set(r.self,{...player,seat});
+      trace('batch-attempt',g.count);
+      try{await batch.commit();}catch(err){
+        if(err?.code!=='permission-denied')throw err;
+        if((await L.getDocFromServer(r.self)).exists()){trace('self-confirmed',g.count);return L.getDocFromServer(r.room);}
+        const next=await L.getDocFromServer(r.gate);
+        if(!next.exists())throw err;
+        const n=next.data();
+        if(p3Capacity(n)!==cap)throw err;
+        if(n.phase!=='lobby'||n.count>=cap){
+          if(await confirmed())return L.getDocFromServer(r.room);
+          if(n.phase!=='lobby')throw new Error('這場已經開始，請向主持人索取新房間代碼。');
+          throw new Error('這個房間已滿 '+cap+' 人，請主持人另開一局。');
+        }
+        if(!Number.isInteger(n.count)||n.count<=g.count){trace('unchanged-denial',g.count);throw err;}
+        occupancy=n.count;
+        trace('batch-collision',n.count);
+        continue;
+      }
+      trace('batch-committed',g.count+1);
+      return L.getDocFromServer(r.room);
+    }
+    if(await confirmed())return L.getDocFromServer(r.room);
+    trace('budget-exhausted',0);
+    throw new Error('多人同時加入，房間名額仍在同步，請稍後重試。');
+  }
+  async function p3JoinRoom(L,db,code,player,trace=()=>{},gateHint=null){
     const r=p3Refs(L,db,code,player.uid);
     // Some concurrent seat conflicts surface as permission-denied before the
     // SDK observes its optimistic transaction precondition. Retry ONLY if a
     // fresh server read proves another admission actually changed the count.
     // Rules remain authoritative; a genuine unchanged-state denial is final.
     const maxAttempts=5;
+    const retryStarted=performance.now();
+    // Reuse joinOnline's server invite read; no extra read for 20-player rooms.
+    // Do not delay members returning after start, or attempts at a full room.
+    if(gateHint&&p3Capacity(gateHint)>20&&gateHint.phase==='lobby'&&gateHint.count<p3Capacity(gateHint)){
+      const delay=Math.floor(Math.random()*p3JoinWindow(p3Capacity(gateHint),gateHint.count));
+      trace('initial-spread-ms',delay);
+      await new Promise(resolve=>setTimeout(resolve,delay));
+    }
     let joined=false;
     for(let attempt=0;attempt<maxAttempts;attempt++){
       let observedCount=null;
@@ -1283,13 +1364,16 @@
           if(!gate.exists())throw new Error('找不到這個房間，請再確認代碼。');
           const g=gate.data();
           if(g.phase!=='lobby')throw new Error('這場已經開始，請向主持人索取新房間代碼。');
-          if(g.count>=20)throw new Error('這個房間已滿 20 人，請主持人另開一局。');
-          const seat=Array.from({length:20},(_,i)=>String(i+1)).find(x=>!g.seats[x]);
+          const cap=p3Capacity(g);
+          if(g.count>=cap)throw new Error('這個房間已滿 '+cap+' 人，請主持人另開一局。');
+          const seat=Array.from({length:cap},(_,i)=>String(i+1)).find(x=>!g.seats[x]);
           if(!seat)throw new Error('房間名額同步異常，請稍後重試。');
           observedCount=g.count;
+          trace('transaction-attempt',g.count);
           tx.update(r.gate,{count:g.count+1,seats:{...g.seats,[seat]:true}});
           tx.set(r.self,{...player,seat});
         },{maxAttempts:5});
+        trace('transaction-committed',observedCount);
         joined=true;break;
       }catch(err){
         if(err?.code!=='permission-denied'||observedCount===null)throw err;
@@ -1297,9 +1381,16 @@
         const latest=await L.getDocFromServer(r.gate);
         if(!latest.exists())throw err;
         const g=latest.data();
-        if(g.phase!=='lobby')throw new Error('這場已經開始，請向主持人索取新房間代碼。');
-        if(g.count>=20)throw new Error('這個房間已滿 20 人，請主持人另開一局。');
-        if(!Number.isInteger(g.count)||g.count<=observedCount||attempt===maxAttempts-1)throw err;
+        const cap=p3Capacity(g);
+        if(g.phase!=='lobby'||g.count>=cap){
+          if(cap>20&&(await L.getDocFromServer(r.self)).exists())return L.getDocFromServer(r.room);
+          if(g.phase!=='lobby')throw new Error('這場已經開始，請向主持人索取新房間代碼。');
+          throw new Error('這個房間已滿 '+cap+' 人，請主持人另開一局。');
+        }
+        if(!Number.isInteger(g.count)||g.count<=observedCount){trace('unchanged-denial',observedCount);throw err;}
+        trace('transaction-collision',g.count);
+        if(cap>20)return p3JoinLargeAfterContention(L,db,r,player,cap,retryStarted,trace,g.count);
+        if(attempt===maxAttempts-1)throw err;
         await new Promise(resolve=>setTimeout(resolve,40*(attempt+1)));
       }
     }
@@ -1312,7 +1403,7 @@
       const gate=await tx.get(r.gate),room=await tx.get(r.room);
       if(!gate.exists()||!room.exists()||gate.data().phase!=='lobby'||room.data().phase!=='lobby')
         throw new Error('房間狀態已改變，請稍後重試。');
-      if(gate.data().count<2||Object.keys(patch.scores).length!==gate.data().count)
+      if(!p3SameCapacity(gate.data(),room.data())||gate.data().count>p3Capacity(room.data())||gate.data().count<2||Object.keys(patch.scores).length!==gate.data().count)
         throw new Error('玩家名單仍在同步，請稍後再開始。');
       tx.update(r.gate,{phase:'voting'});
       tx.update(r.room,patch);
@@ -1324,6 +1415,9 @@
     const preparedQuestions=buildRoomQuestions();
     // Snapshot all choices before the first async operation.
     const data={hostUid:null,phase:'lobby',roundIndex:-1,totalRounds:state.rounds,seconds:state.seconds,questions:preparedQuestions,scores:{},streaks:{},usedDoubles:{},lastResult:null,deadline:null,createdAt:0,heroImage:state.heroImage,theme:state.themeChoice,minimalHue:state.minimalHue,quickMode:state.hostMode==='quick',quickScene:state.hostMode==='quick'?state.quickScene:null,votePrivacy:1};
+    const cap=state.maxPlayers||20;
+    if(![20,30,50].includes(cap)||cap>P3_PUBLIC_CAPACITY)throw new Error('此版本尚未開放所選房間容量。');
+    if(cap!==20)data.maxPlayers=cap;
     state.createProgress={started:Date.now(),stage:'prepare'};updateCreateProgress();
     const f=await getFirebase(setCreateStage),L=f.dbLib;
     setCreateStage('code');
@@ -1358,7 +1452,7 @@
     let snap;
     const player={uid:state.uid,name,emoji:emojiFor(state.uid),joinedAt:Date.now()};
     const gate=P3_ADMISSION_READS_ENABLED?await connectionDiagnostics.measure('invite-read',()=>L.getDocFromServer(p3Refs(L,f.db,code,state.uid).gate)):null;
-    if(gate?.exists())snap=await connectionDiagnostics.measure('v3-join',()=>p3JoinRoom(L,f.db,code,player));
+    if(gate?.exists())snap=await connectionDiagnostics.measure('v3-join',()=>p3JoinRoom(L,f.db,code,player,undefined,gate.data()));
     else{
       snap=await connectionDiagnostics.measure('room-read',()=>L.getDocFromServer(roomRef(code)));
       if(!snap.exists())throw new Error('找不到這個房間，請再確認代碼。');
@@ -1432,7 +1526,15 @@
   }
   // RECOVERY_HELPERS_END
   function onlineReady(includeVotes=false){
-    return state.mode!=='online'||Boolean(state.recovery?.ready(includeVotes?(state.room?.votePrivacy===1?['room','players','votes','own-vote']:['room','players','votes']):['room','players']));
+    const slots=['room','players'];
+    if(includeVotes){
+      if(state.room?.votePrivacy===1){
+        slots.push('own-vote');
+        // V3 private submission depends on own ballot, not global receipt progress.
+        if(state.room.protocol!==3)slots.push('votes');
+      }else slots.push('votes');
+    }
+    return state.mode!=='online'||Boolean(state.recovery?.ready(slots));
   }
   function connectionMessage(){
     if(navigator.onLine===false)return '📡 網路暫時中斷，保留本場遊戲，恢復後會同步。';
@@ -1469,6 +1571,7 @@
       recovery.watch('players',(next,fail)=>L.onSnapshot(L.collection(db,'rooms',code,'players'),{includeMetadataChanges:true},next,err=>{rosterFirst('error');fail(err);}),snap=>{
         rosterFirst('ok');state.players=snap.docs.map(d=>d.data()).sort((a,b)=>a.joinedAt-b.joinedAt);
         syncRosterWatch();
+        sealCompletedReceiptWatch();
         if(state.room?.phase==='voting'&&document.getElementById('vote-count'))updateVoteStatusUI();
         else render();
       });
@@ -1490,17 +1593,36 @@
     });
     watchRoster();
   }
+  // A V3 private roster cannot grow after start. Every accepted receipt is
+  // immutable and uniquely paired with its ballot. Once the entire confirmed
+  // roster has voted, keep the server-confirmed result without replaying the query.
+  function sealCompletedReceiptWatch(){
+    const room=state.room,round=room?.roundIndex;
+    if(state.mode!=='online'||room?.protocol!==3||room.votePrivacy!==1||room.phase!=='voting'
+      ||state.watchedRound!==round||!state.recovery?.ready(['room','players','votes']))return false;
+    const players=new Set(state.players.map(p=>p.uid));
+    if(!players.size||players.size!==state.players.length||!room.scores
+      ||Object.keys(room.scores).length!==players.size||![...players].every(uid=>Object.hasOwn(room.scores,uid)))return false;
+    const receipts=state.voteReceipts;
+    if(receipts.length!==players.size||!receipts.every(v=>v.roundIndex===round&&players.has(v.uid))
+      ||new Set(receipts.map(v=>v.uid)).size!==players.size)return false;
+    return state.recovery.seal('votes');
+  }
   function subscribeVotes(code,ri){
-    state.watchedRound=ri;state.hostVoteSync=null;
+    state.watchedRound=ri;state.hostVoteSync=null;state.voteReceiptWatchAt=null;
     const L=state.firebase.dbLib,votesFirst=connectionDiagnostics.first('votes-first');
     state.recovery.remove('own-vote');
+    state.recovery.remove('votes');
     if(state.room?.votePrivacy===1){
       // Presence-only records never contain choice or guess. Read your own vote by exact document.
       if(state.room.phase==='finished')return;
-      if(state.room.phase==='voting')state.recovery.watch('votes',(next,fail)=>L.onSnapshot(L.query(voteReceiptsCollection(code),L.where('roundIndex','==',ri)),{includeMetadataChanges:true},next,fail),snap=>{
+      if(state.room.phase==='voting'&&!personalVoteProgress())state.recovery.watch('votes',(next,fail)=>L.onSnapshot(L.query(voteReceiptsCollection(code),L.where('roundIndex','==',ri)),{includeMetadataChanges:true},next,fail),snap=>{
         votesFirst('ok');if(state.room?.roundIndex!==ri)return;
         state.voteReceipts=snap.docs.map(d=>d.data());
+        // Recovery accepts only non-cache, non-pending snapshots. Keep freshness per round.
+        state.voteReceiptWatchAt=performance.now();
         state.voteSyncFromCache=false;
+        sealCompletedReceiptWatch();
         updateVoteStatusUI();
       });
       const own=L.doc(state.firebase.db,'rooms',code,ballotCollectionName(state.room),state.uid+'_'+ri);
@@ -1508,7 +1630,12 @@
         if(state.room?.roundIndex!==ri)return;
         const wasSubmitted=Boolean(myVote());
         state.votes=snap.exists()?[snap.data()]:[];
-        if(myVote())state.pendingVote?.confirm();
+        if(myVote()){
+          state.pendingVote?.confirm();
+          // A server-confirmed private ballot cannot be changed or deleted.
+          // Keep its confirmation for this round; a new round/session reattaches.
+          if(state.room.protocol===3)state.recovery.seal('own-vote');
+        }
         if(Boolean(myVote())!==wasSubmitted||!document.getElementById('vote-count'))render();
         else updateVoteStatusUI();
       });
@@ -1525,10 +1652,31 @@
     });
   }
   // HOST_VOTE_SYNC_START
+  // V3 private guests need only their own immutable ballot. Unknown roles and
+  // older protocols keep the compatible global progress path.
+  function personalVoteProgress(){
+    return state.mode==='online'&&state.room?.protocol===3&&state.room.votePrivacy===1
+      &&typeof state.room.hostUid==='string'&&state.room.hostUid.length>0
+      &&typeof state.uid==='string'&&state.uid.length>0&&state.uid!==state.room.hostUid;
+  }
+  function voteProgressText(count,total){
+    if(personalVoteProgress()){
+      if(myVote()||state.voteSubmitState==='sent')return '📬 已完成作答 · 等待開獎';
+      if(['sending','unknown','rejected'].includes(state.voteSubmitState))return '📬 作答狀態確認中';
+      return '📬 請完成個人作答';
+    }
+    return `📬 已答 ${count} / ${total} 人 ${state.mode==='demo'?'（含虛擬玩家）':''}`;
+  }
   // Independent server aggregation bypasses the local watch/cache path.
   // Only the active host polls; never use this count to settle scores.
   const HOST_VOTE_POLL_MS=2000;
   const HOST_VOTE_MAX_POLLS=24;
+  const PRIVATE_RECEIPT_FRESH_MS=4000;
+  function freshPrivateReceiptWatch(now){
+    const at=state.voteReceiptWatchAt;
+    return state.room?.votePrivacy===1&&state.recovery?.ready(['votes'])===true
+      &&Number.isFinite(at)&&now>=at&&now-at<PRIVATE_RECEIPT_FRESH_MS;
+  }
   function activeHostVoteRound(){
     return state.mode==='online'&&isHost()&&state.room?.phase==='voting'&&state.watchedRound===state.room.roundIndex;
   }
@@ -1543,7 +1691,9 @@
   }
   function voteSyncMessage(){
     if(state.mode==='demo')return state.tutorial?'🎓 教學練習 · 虛擬玩家':'🎭 示範模式';
-    if(state.recovery&&!state.recovery.ready(state.room?.votePrivacy===1?['votes','own-vote']:['votes']))return '📡 票數同步中，請等待伺服器確認';
+    if(personalVoteProgress())return state.recovery?.ready(['room','players','own-vote'])
+      ?'☁️ 已連線，個人作答狀態將自動更新':'📡 個人作答同步中，請等待伺服器確認';
+    if(state.recovery&&!state.recovery.ready(state.room?.votePrivacy===1&&state.room.protocol!==3?['votes','own-vote']:['votes']))return '📡 票數同步中，請等待伺服器確認';
     const sync=state.hostVoteSync;
     if(sync&&hostVoteSyncCurrent(sync)){
       if(sync.failed)return '📡 票數同步稍有延遲，將持續確認';
@@ -1561,6 +1711,9 @@
       state.hostVoteSync=sync;
     }
     const now=performance.now();
+    // Fresh server receipt snapshots already provide the count. Keep the original
+    // bounded independent COUNT path when the stream is silent or unconfirmed.
+    if(freshPrivateReceiptWatch(now))return;
     if(sync.pending||sync.attempts>=HOST_VOTE_MAX_POLLS||now-sync.lastAttempt<HOST_VOTE_POLL_MS)return;
     sync.lastAttempt=now;sync.attempts++;sync.pending=true;
     try{
@@ -1568,7 +1721,7 @@
       const result=await L.getCountFromServer(L.query(state.room?.votePrivacy===1?voteReceiptsCollection(sync.code):votesCollection(sync.code),L.where('roundIndex','==',sync.round)));
       if(!hostVoteSyncCurrent(sync))return;
       const count=result.data().count;
-      if(!Number.isSafeInteger(count)||count<0||count>20)throw new Error('Unexpected vote count');
+      if(!Number.isSafeInteger(count)||count<0||count>p3Capacity(state.room))throw new Error('Unexpected vote count');
       sync.confirmed=Math.max(sync.confirmed,count);sync.lastSuccess=performance.now();sync.failed=false;
       updateVoteStatusUI();
     }catch(error){
@@ -1585,7 +1738,7 @@
     const el=document.getElementById('vote-count');
     if(!el)return;
     const count=displayVoteCount(), total=state.players.length;
-    el.textContent=`📬 已答 ${count} / ${total} 人 ${state.mode==='demo'?'（含虛擬玩家）':''}`;
+    el.textContent=voteProgressText(count,total);
     decorateVisibleEmoji(el);
     const host=document.getElementById('host-vote-count');
     if(host)host.textContent=`已作答 ${count}/${total}`;
@@ -1723,7 +1876,7 @@
     if(state.room?.phase==='settling'){maybeAutoReveal();return;}
     if(state.room?.phase!=='voting')return;
     // Host-only count aggregation is throttled independently from the timer.
-    if(onlineReady(true))void refreshHostVoteCount();
+    if(isHost()&&onlineReady(false)&&navigator.onLine!==false)void refreshHostVoteCount();
     if(state.room.votePrivacy===1){observeClockContinuity();void sampleServerClock();void checkExpiredDeadline();}
     const deadline=roundDeadlineMs(state.room),now=roundNowMs(),remaining=remainingRoundSeconds(),unsynced=clockUnsynced();
     const label=unsynced?clockStatusText():`⏱ ${remaining} 秒`;
@@ -1767,6 +1920,7 @@
         .finally(()=>{state.busy=false;render();});
       return;
     }
+    if(e.target.name==='maxPlayers'){const n=Number(e.target.value);if([20,30,50].includes(n)&&n<=P3_PUBLIC_CAPACITY)state.maxPlayers=n;}
     if(e.target.name==='rounds'){state.rounds=Number(e.target.value);state.geminiCount=state.rounds;state.aiPreview=[];render();}
     if(e.target.name==='seconds'){const value=Number(e.target.value);if([30,45,60].includes(value)){state.seconds=value;if(state.page==='quick-host')render();}}
     if(e.target.id==='double')state.double=e.target.checked;
