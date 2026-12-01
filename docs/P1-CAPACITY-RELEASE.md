@@ -135,3 +135,7 @@ P1-07 控制旗標安全回退證據第一批：c08c6bd四workflow全PASS（Node
 ## P1-07 統一發布證據審查（候選）
 
 新增 release-review 離線組合器，重用 cloud-budget、staging-fingerprint、sla-evidence、rollback-evidence，不重造各項驗收。區分產品SHA及含測試/文件的候選SHA（須外部證明產品等價），同候選四CI、先B0及50前30雲端回執、兩專案同now五項預算、同產品/容量/Staging真實雲端證據、Rules與逐檔資產指紋、一般玩家負例/正常及弱網/完整遊戲/實體裝置等明示外部證據、預定SLA分母及同資產/Rules/容量的控制式回退。manifestDigest為排序[path,bytes,sha256]的JSON SHA256，回退前後須同此資產指紋；不是雲端release ID。統計強證據獨立顯示；工程觀察95%且每類>=10才可能進入人工審查，不足59獨立樣本不得宣稱強證據。READY_FOR_OWNER_REVIEW不是發布授權，authorizesRelease永遠false。此工具不驗證外部證據真實性、無雲端讀寫、也不證明實際B0/30/50已完成。5組合成fixture待原生CI；真實雲端與配額缺證仍HOLD。Firebase支援已送出待回覆；不改正式20/Spark/$0，不重跑13組歷史容量。
+
+## P1-04 高負載短回合補充量測
+
+P1-04 補足30/50高負載短回合：96e320d四workflow全PASS（Node31/31、Python3/3、P3 12/12），產品/Rules仍與76bc142一致；歷史六組12題及七組短回合不重跑。既有run-pair.sh、固定正式基線ba30784f與凍結產品/工具76bc142，新增四組獨立Emulator同容量配對：30/50 stress6兩組校正6/12 anchors、30 stress8與50 stress10留出驗證。max-parallel2標準public repo runner，75min job、每archive30m、原50stress heap限制、無雲端憑證/部署。執行回執未取得；下一輪先核對四組及同SHA CI，不更改分支、不重派；完成後鎖定新job dispatch SHA。單樣本非統計信賴區間、計費或SLA。公開Pages/Staging直接讀回本輪工具不可達，既有staging-final-04.yml為main owner單次metadata probe，禁止讀遊戲文件/部署，歷史Monitoring403不重派。正式live Rules/資產/control仍待合法管理者補證；官方支援獨立等待，不阻塞隔離工作。正式20、Spark/$0、Windows status-only、Studio暫停、唯一Writer。
