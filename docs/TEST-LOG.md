@@ -1,5 +1,12 @@
 # 測試紀錄
 
+## 2026-12-01 · P1-01 結案／P1-02 混版候選
+
+P1-01 隔離關卡 PASS：同SHA 9369822f9a63b8065399e84c8c05e78285a46081，UI 46576711102、Rules 46576711027（240斷言）、P3 46576711031（12/12 jobs、36回合1200票、跨瀏覽器12/12、50降容量12回合600票）皆成功。30/50 burst 29/29及49/49、4185/6727ms，零拒絕，Emulator非雲端SLA。正式雲端/手機驗收留P1-05/06；PR #64 draft，正式20與main不變。
+
+P1-02 第一批：已在三實際版本 admission helper 做24/24預期 mock（含 pre-P0 錯報20人滿）；新增 mixed-compatibility.cjs，git show兩個固定歷史SHA，讀取當前候選，真實 loopback SDK/Rules 20/30/50混版入房、容量凍結、原成員重連、最後席位競爭、維護既有房開始/結算/切題、不可改票及唯一結算。重用P3 emulator-games job，僅同repo P1 PR執行，checkout完整歷史且無持久憑證。已驗語法及3版本helper匯出，尚未執行新Emulator案例；未改遊戲或Rules，未改公開容量。
+[UI](https://github.com/hohosora/moqi-party/actions/runs/46576711102) · [Rules](https://github.com/hohosora/moqi-party/actions/runs/46576711027) · [P3](https://github.com/hohosora/moqi-party/actions/runs/46576711031)。新增案例不計入已通過結果。
+
 ## 2026-12-01 · P1-01 首輪 CI 排錯
 
 P1-01 PR #64 首輪集中CI（fb073d4）：Rules 240斷言成功、P3 12/12 jobs成功（36回合1200票；20/30/50 same-uid；30 burst 29/29、3907ms；50 burst49/49、7703ms；0拒絕；皆本機Emulator）。UI host-vote-sync 19/20，test16第182行 expected2 actual1：既有已live receipts與未收到首筆 own-ballot 的重掛時間門檻混用。修正測試明確驗證已live 12秒、未首筆30秒，13秒不重掛、29999ms不重掛、30000ms重掛、server absence可ready但不封存。另加已確認absence的12秒測例。完整host-vote-sync JS adapter舊版19/20、修正21/21；生產 app.js、Rules、index未改。UI後續回歸/刷新案例首輪被跳過，需新SHA原生CI。P0 paired skipped（預定延後）。

@@ -4,6 +4,10 @@
 
 [Issue #46](https://github.com/hohosora/moqi-party/issues/46#issuecomment-7295793778) P1-01～07 已解除20人發布前置依賴；R01–R06 摘要複驗、定向基線及 HOLD 條件見 [P1 容量發布](P1-CAPACITY-RELEASE.md)。P1-01 Codex 原始報告已接收；慢監聽首批修正及 mock 回歸完成，待同 SHA CI；入房 ACK/讀回第二批 mock 修復完成；待同SHA驗收、入房永久pending第五批 mock 完成，同分頁刷新送出標記第六批 mock 完成，4個Playwright時序及20/30/50 same-uid SDK競爭納入集中CI候選，首輪fb073d4 Rules與P3通過，UI host-vote-sync 19/20，修正測試時序後待新SHA全CI；主持結算第四批 mock 完成，待同SHA CI；送票 unknown 第三批手動只讀對帳完成 mock，仍須 CI／真實瀏覽器驗收。先隔離分支，不開放正式30/50、不重跑舊CI、Studio暫停。
 
+P1-01 隔離關卡 PASS：同SHA 9369822f9a63b8065399e84c8c05e78285a46081，UI 46576711102、Rules 46576711027（240斷言）、P3 46576711031（12/12 jobs、36回合1200票、跨瀏覽器12/12、50降容量12回合600票）皆成功。30/50 burst 29/29及49/49、4185/6727ms，零拒絕，Emulator非雲端SLA。正式雲端/手機驗收留P1-05/06；PR #64 draft，正式20與main不變。
+
+P1-02 第一批：已在三實際版本 admission helper 做24/24預期 mock（含 pre-P0 錯報20人滿）；新增 mixed-compatibility.cjs，git show兩個固定歷史SHA，讀取當前候選，真實 loopback SDK/Rules 20/30/50混版入房、容量凍結、原成員重連、最後席位競爭、維護既有房開始/結算/切題、不可改票及唯一結算。重用P3 emulator-games job，僅同repo P1 PR執行，checkout完整歷史且無持久憑證。已驗語法及3版本helper匯出，尚未執行新Emulator案例；未改遊戲或Rules，未改公開容量。
+
 ## 2026-11-29 · G3 容量定向複驗
 
 PR #59 的私房成員監聽器及回執訂閱已縮小範圍。G3 維持 HOLD，須用 staging 的可信遙測核對高負載完整場次與 20% 餘量。
