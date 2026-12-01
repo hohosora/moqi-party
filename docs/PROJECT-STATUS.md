@@ -1,5 +1,9 @@
 # 專案狀態
 
+## 2026-12-01 · P1-01 入房有界等待第五批
+
+P1-01 第五批：入房整體60秒本地有界等待（暫定，非取消 SDK）；late gate/transaction/batch/room read 隔離 continuation，寫入已開始或 ACK不明則本頁同房同UID標記，下一次加入只讀本人 server seat及V3 room，非cache/無pending/uid相符才恢復；缺席不重送。正常路徑不額外查本人，既有 Rules/原子 gate 不變。跨分頁／刷新不共用此記憶體標記，仍依固定 UID 及原子規則；待真實多分頁SDK驗收。不以本地逾時判取消；已送出交易可能晚到。
+
 ## 2026-12-01 · P1-01 主持結算第四批
 
 P1-01 第四批：主工程獨立重現永久 pending 讀票，autoRevealing 不釋放、第二次操作無效。private 結算本地20秒有界等待，僅隔離舊 continuation、不聲稱取消 RPC；未知結果停止自動重送，主持人工恢復最多2次，同題/同host/同原 reason，先查非cache無pending room，再由既有phase/round transaction保護。晚到 close/read 不得啟動下一階段；晚到 commit 仍可能完成，依 transaction compare-and-set 及 Rules，不以本地 timeout 判定未寫。手動私房開獎不占 global busy；只依 room server snapshot 切題，不以ACK直接改分；正常路徑無額外 proof read。legacy 路徑不變。實際SDK競爭/Browser/CI未驗，20秒為暫定參數。

@@ -1312,69 +1312,100 @@
     return Math.max(500,Math.min(6000,(cap-count)*120));
   }
   // Retry settled transient reads only; do not replay ambiguous writes.
+  function p3JoinCurrent(current){
+    if(!current())throw new Error('本次入房等待已結束，請先確認原房間狀態。');
+  }
+  // A local timeout fences continuations, not Firestore writes already sent.
+  function p3BoundJoin(work,{schedule=setTimeout,cancel=clearTimeout,timeout=60000}={}){
+    let open=true,timer;
+    const current=()=>open;
+    return new Promise((resolve,reject)=>{
+      const finish=(fn,value)=>{if(!open)return;open=false;if(timer!==undefined)cancel(timer);fn(value);};
+      timer=schedule(()=>finish(resolve,{status:'uncertain'}),timeout);
+      Promise.resolve().then(()=>current()?work(current):null).then(
+        value=>finish(resolve,{status:'complete',value}),error=>finish(reject,error));
+    });
+  }
+  async function p3RecoverSeat(L,db,code,uid,current=()=>true){
+    const r=p3Refs(L,db,code,uid);
+    const self=await p3AdmissionRead(L,r.self,current);
+    p3JoinCurrent(current);
+    if(!self?.exists()||self.metadata?.fromCache!==false||self.metadata.hasPendingWrites!==false||self.data()?.uid!==uid)return null;
+    const room=await p3AdmissionRead(L,r.room,current);
+    p3JoinCurrent(current);
+    if(!room?.exists()||room.metadata?.fromCache!==false||room.metadata.hasPendingWrites!==false||room.data()?.protocol!==3)return null;
+    return room;
+  }
   function p3AdmissionUncertain(err){
     return ['unavailable','deadline-exceeded','aborted','internal','unknown','cancelled'].includes(err?.code);
   }
-  async function p3AdmissionRead(L,ref){
+  async function p3AdmissionRead(L,ref,current=()=>true){
     for(let attempt=0;;attempt++){
-      try{return await L.getDocFromServer(ref);}
+      p3JoinCurrent(current);
+      try{const snap=await L.getDocFromServer(ref);p3JoinCurrent(current);return snap;}
       catch(err){
+        p3JoinCurrent(current);
         if(!p3AdmissionUncertain(err)||attempt>=2)throw err;
         await new Promise(resolve=>setTimeout(resolve,attempt===0?250:750));
       }
     }
   }
-  async function p3LoadJoinedRoom(L,r){
-    try{return await p3AdmissionRead(L,r.room);}
+  async function p3LoadJoinedRoom(L,r,current=()=>true){
+    try{return await p3AdmissionRead(L,r.room,current);}
     catch(err){
       if(!p3AdmissionUncertain(err))throw err;
-      throw new Error('席位已確認，但房間資料尚未載入。請保留原瀏覽器與原房號，網路恢復後重新加入原房。');
+      throw Object.assign(new Error('席位已確認，但房間資料尚未載入。請保留原瀏覽器與原房號，網路恢復後重新加入原房。'),{admissionUncertain:true});
     }
   }
-  async function p3ResolveUnknownAdmission(L,r,trace,observed,err){
+  async function p3ResolveUnknownAdmission(L,r,trace,observed,err,current=()=>true){
     let self;
-    try{self=await p3AdmissionRead(L,r.self);}
+    try{self=await p3AdmissionRead(L,r.self,current);}
     catch(readErr){if(!p3AdmissionUncertain(readErr))throw readErr;}
+    p3JoinCurrent(current);
     if(self?.exists()&&self.metadata?.fromCache===false&&self.metadata?.hasPendingWrites===false){
-      trace('unknown-self-confirmed',observed);return p3LoadJoinedRoom(L,r);
+      trace('unknown-self-confirmed',observed);return p3LoadJoinedRoom(L,r,current);
     }
     // Absence is a point-in-time observation, not proof of cancellation.
     // Cache/pending overlays cannot prove membership; never resend here.
     trace('unknown-unconfirmed',observed);
-    throw new Error('入房結果尚未確認。請勿反覆送出，保留原瀏覽器與原房號，網路恢復後重新加入原房。',{cause:err});
+    throw Object.assign(new Error('入房結果尚未確認。請勿反覆送出，保留原瀏覽器與原房號，網路恢復後重新加入原房。',{cause:err}),{admissionUncertain:true});
   }
-  async function p3JoinLargeAfterContention(L,db,r,player,cap,started,trace,observed){
+  async function p3JoinLargeAfterContention(L,db,r,player,cap,started,trace,observed,current=()=>true){
     let occupancy=observed;
-    const confirmed=async()=> (await L.getDocFromServer(r.self)).exists();
+    const confirmed=async()=> (await p3AdmissionRead(L,r.self,current)).exists();
     for(let attempt=0;attempt<cap-1;attempt++){
+      p3JoinCurrent(current);
       if(performance.now()-started>=45000)break;
       await new Promise(resolve=>setTimeout(resolve,100+Math.floor(Math.random()*p3JoinWindow(cap,occupancy))));
+      p3JoinCurrent(current);
       if(performance.now()-started>=45000)break;
-      const latest=await L.getDocFromServer(r.gate);
+      const latest=await p3AdmissionRead(L,r.gate,current);
       if(!latest.exists())throw new Error('找不到這個房間，請再確認代碼。');
       const g=latest.data();
       if(p3Capacity(g)!==cap)throw new Error('房間容量設定異常，請使用最新版重試。');
       if(g.phase!=='lobby'||g.count>=cap){
-        if((await L.getDocFromServer(r.self)).exists())return p3LoadJoinedRoom(L,r);
+        if((await p3AdmissionRead(L,r.self,current)).exists())return p3LoadJoinedRoom(L,r,current);
         if(g.phase!=='lobby')throw new Error('這場已經開始，請向主持人索取新房間代碼。');
         throw new Error('這個房間已滿 '+cap+' 人，請主持人另開一局。');
       }
       const seat=Array.from({length:cap},(_,i)=>String(i+1)).find(x=>!g.seats[x]);
       if(!seat)throw new Error('房間名額同步異常，請稍後重試。');
+      p3JoinCurrent(current);
       const batch=L.writeBatch(db);
       batch.update(r.gate,{count:g.count+1,seats:{...g.seats,[seat]:true}});
       batch.set(r.self,{...player,seat});
       trace('batch-attempt',g.count);
-      try{await batch.commit();}catch(err){
-        if(p3AdmissionUncertain(err))return p3ResolveUnknownAdmission(L,r,trace,g.count,err);
+      try{await batch.commit();p3JoinCurrent(current);}catch(err){
+        p3JoinCurrent(current);
+        if(p3AdmissionUncertain(err))return p3ResolveUnknownAdmission(L,r,trace,g.count,err,current);
         if(err?.code!=='permission-denied')throw err;
-        if((await L.getDocFromServer(r.self)).exists()){trace('self-confirmed',g.count);return p3LoadJoinedRoom(L,r);}
-        const next=await L.getDocFromServer(r.gate);
+        if((await p3AdmissionRead(L,r.self,current)).exists()){trace('self-confirmed',g.count);return p3LoadJoinedRoom(L,r,current);}
+        const next=await p3AdmissionRead(L,r.gate,current);
         if(!next.exists())throw err;
         const n=next.data();
         if(p3Capacity(n)!==cap)throw err;
         if(n.phase!=='lobby'||n.count>=cap){
-          if(await confirmed())return p3LoadJoinedRoom(L,r);
+          if(await confirmed())return p3LoadJoinedRoom(L,r,current);
           if(n.phase!=='lobby')throw new Error('這場已經開始，請向主持人索取新房間代碼。');
           throw new Error('這個房間已滿 '+cap+' 人，請主持人另開一局。');
         }
@@ -1384,13 +1415,13 @@
         continue;
       }
       trace('batch-committed',g.count+1);
-      return p3LoadJoinedRoom(L,r);
+      return p3LoadJoinedRoom(L,r,current);
     }
-    if(await confirmed())return p3LoadJoinedRoom(L,r);
+    if(await confirmed())return p3LoadJoinedRoom(L,r,current);
     trace('budget-exhausted',0);
     throw new Error('多人同時加入，房間名額仍在同步，請稍後重試。');
   }
-  async function p3JoinRoom(L,db,code,player,trace=()=>{},gateHint=null){
+  async function p3JoinRoom(L,db,code,player,trace=()=>{},gateHint=null,current=()=>true){
     const r=p3Refs(L,db,code,player.uid);
     // Some concurrent seat conflicts surface as permission-denied before the
     // SDK observes its optimistic transaction precondition. Retry ONLY if a
@@ -1407,12 +1438,15 @@
     }
     let joined=false;
     for(let attempt=0;attempt<maxAttempts;attempt++){
+      p3JoinCurrent(current);
       let observedCount=null;
       try{
         await L.runTransaction(db,async tx=>{
+          p3JoinCurrent(current);
           observedCount=null;
-          if((await tx.get(r.self)).exists())return;
-          const gate=await tx.get(r.gate);
+          const self=await tx.get(r.self);p3JoinCurrent(current);
+          if(self.exists())return;
+          const gate=await tx.get(r.gate);p3JoinCurrent(current);
           if(!gate.exists())throw new Error('找不到這個房間，請再確認代碼。');
           const g=gate.data();
           if(g.phase!=='lobby')throw new Error('這場已經開始，請向主持人索取新房間代碼。');
@@ -1425,30 +1459,32 @@
           tx.update(r.gate,{count:g.count+1,seats:{...g.seats,[seat]:true}});
           tx.set(r.self,{...player,seat});
         },{maxAttempts:5});
+        p3JoinCurrent(current);
         trace('transaction-committed',observedCount);
         joined=true;break;
       }catch(err){
-        if(p3AdmissionUncertain(err))return p3ResolveUnknownAdmission(L,r,trace,observedCount,err);
+        p3JoinCurrent(current);
+        if(p3AdmissionUncertain(err))return p3ResolveUnknownAdmission(L,r,trace,observedCount,err,current);
         if(err?.code!=='permission-denied'||observedCount===null)throw err;
-        if((await L.getDocFromServer(r.self)).exists()){joined=true;break;}
-        const latest=await L.getDocFromServer(r.gate);
+        if((await p3AdmissionRead(L,r.self,current)).exists()){joined=true;break;}
+        const latest=await p3AdmissionRead(L,r.gate,current);
         if(!latest.exists())throw err;
         const g=latest.data();
         const cap=p3Capacity(g);
         if(g.phase!=='lobby'||g.count>=cap){
-          if(cap>20&&(await L.getDocFromServer(r.self)).exists())return p3LoadJoinedRoom(L,r);
+          if(cap>20&&(await p3AdmissionRead(L,r.self,current)).exists())return p3LoadJoinedRoom(L,r,current);
           if(g.phase!=='lobby')throw new Error('這場已經開始，請向主持人索取新房間代碼。');
           throw new Error('這個房間已滿 '+cap+' 人，請主持人另開一局。');
         }
         if(!Number.isInteger(g.count)||g.count<=observedCount){trace('unchanged-denial',observedCount);throw err;}
         trace('transaction-collision',g.count);
-        if(cap>20)return p3JoinLargeAfterContention(L,db,r,player,cap,retryStarted,trace,g.count);
+        if(cap>20)return p3JoinLargeAfterContention(L,db,r,player,cap,retryStarted,trace,g.count,current);
         if(attempt===maxAttempts-1)throw err;
         await new Promise(resolve=>setTimeout(resolve,40*(attempt+1)));
       }
     }
     if(!joined)throw new Error('房間名額同步異常，請稍後重試。');
-    return p3LoadJoinedRoom(L,r);
+    return p3LoadJoinedRoom(L,r,current);
   }
   async function p3StartRoom(L,db,code,uid,patch){
     const r=p3Refs(L,db,code,uid);
@@ -1497,27 +1533,54 @@
     render();
     subscribeOnline(code);
   }
+  // Per-page recovery marker; server rules remain authoritative across tabs.
+  const uncertainJoinKeys=new Set();
+  async function readJoinCandidate(name,code,current,attempt){
+    const f=await getFirebase();p3JoinCurrent(current);
+    const L=f.dbLib,uid=state.uid;
+    attempt.key=code+'_'+uid;
+    if(uncertainJoinKeys.has(attempt.key)){
+      const recovered=await p3RecoverSeat(L,f.db,code,uid,current);
+      if(!recovered)throw new Error('本人席位尚未獲得伺服器確認。請保留原瀏覽器與房號，稍後再確認；不會重送入房。');
+      return {snap:recovered,uid};
+    }
+    let snap;
+    const player={uid:state.uid,name,emoji:emojiFor(state.uid),joinedAt:Date.now()};
+    const gate=P3_ADMISSION_READS_ENABLED?await connectionDiagnostics.measure('invite-read',()=>L.getDocFromServer(p3Refs(L,f.db,code,state.uid).gate)):null;
+    p3JoinCurrent(current);
+    if(gate?.exists())snap=await connectionDiagnostics.measure('v3-join',()=>p3JoinRoom(L,f.db,code,player,kind=>{if(['transaction-attempt','batch-attempt','transaction-committed','batch-committed','self-confirmed','unknown-self-confirmed'].includes(kind))attempt.mayHaveWritten=true;},gate.data(),current));
+    else{
+      snap=await connectionDiagnostics.measure('room-read',()=>L.getDocFromServer(roomRef(code)));
+      p3JoinCurrent(current);
+      if(!snap.exists())throw new Error('找不到這個房間，請再確認代碼。');
+      if(snap.data().protocol===3)throw new Error('請重新整理至最新版再加入房間。');
+      const roster=await connectionDiagnostics.measure('roster-read',()=>L.getDocsFromServer(L.collection(f.db,'rooms',code,'players')));
+      p3JoinCurrent(current);
+      const selfExists=roster.docs.some(d=>d.id===uid);
+      if(snap.data().phase!=='lobby'&&!selfExists)throw new Error('這場已經開始，請向主持人索取新房間代碼。');
+      if(roster.size>=20&&!selfExists)throw new Error('這個房間已滿 20 人，請主持人另開一局。');
+      if(!selfExists)throw new Error('這是舊版房間，為避免超收與隱私問題，請主持人使用最新版另開房間；已加入的玩家仍可回到原房。');
+    }
+    p3JoinCurrent(current);
+    if(!snap.exists())throw new Error('找不到這個房間，請再確認代碼。');
+    return {snap,uid};
+  }
   async function joinOnline(){
     const name=validateName();if(!name)return;
     const code=state.codeInput.trim().toUpperCase();
     if(!/^[A-Z2-9]{6}$/.test(code))throw new Error('請輸入正確的 6 碼房間代碼。');
-    const f=await getFirebase(),L=f.dbLib;
-    let snap;
-    const player={uid:state.uid,name,emoji:emojiFor(state.uid),joinedAt:Date.now()};
-    const gate=P3_ADMISSION_READS_ENABLED?await connectionDiagnostics.measure('invite-read',()=>L.getDocFromServer(p3Refs(L,f.db,code,state.uid).gate)):null;
-    if(gate?.exists())snap=await connectionDiagnostics.measure('v3-join',()=>p3JoinRoom(L,f.db,code,player,undefined,gate.data()));
-    else{
-      snap=await connectionDiagnostics.measure('room-read',()=>L.getDocFromServer(roomRef(code)));
-      if(!snap.exists())throw new Error('找不到這個房間，請再確認代碼。');
-      if(snap.data().protocol===3)throw new Error('請重新整理至最新版再加入房間。');
-      const current=await connectionDiagnostics.measure('roster-read',()=>L.getDocsFromServer(L.collection(f.db,'rooms',code,'players')));
-      const selfExists=current.docs.some(d=>d.id===state.uid);
-      if(snap.data().phase!=='lobby'&&!selfExists)throw new Error('這場已經開始，請向主持人索取新房間代碼。');
-      if(current.size>=20&&!selfExists)throw new Error('這個房間已滿 20 人，請主持人另開一局。');
-      if(!selfExists)throw new Error('這是舊版房間，為避免超收與隱私問題，請主持人使用最新版另開房間；已加入的玩家仍可回到原房。');
+    const attempt={key:null,mayHaveWritten:false};
+    let result;
+    try{result=await p3BoundJoin(current=>readJoinCandidate(name,code,current,attempt));}
+    catch(err){if(attempt.key&&err?.admissionUncertain)uncertainJoinKeys.add(attempt.key);throw err;}
+    if(result.status==='uncertain'){
+      if(attempt.key&&attempt.mayHaveWritten)uncertainJoinKeys.add(attempt.key);
+      throw new Error(attempt.mayHaveWritten?'入房等待逾時，可能已占席。請保留原房號，再按加入以確認本人席位，不會重新送出。':'連線等待逾時，尚未送出新席位。請確認網路後再試。');
     }
-    if(!snap.exists())throw new Error('找不到這個房間，請再確認代碼。');
-    state.mode='online';state.roomCode=code;state.room=snap.data();state.player=state.uid;history.replaceState(null,'',onlineRoomUrl(code));
+    const {snap,uid}=result.value;
+    if(state.firebase?.auth.currentUser?.uid!==uid)throw new Error('登入狀態已改變，請使用原瀏覽器重新加入。');
+    uncertainJoinKeys.delete(attempt.key);
+    state.mode='online';state.roomCode=code;state.room=snap.data();state.player=uid;history.replaceState(null,'',onlineRoomUrl(code));
     subscribeOnline(code);
   }
   // RECOVERY_HELPERS_START

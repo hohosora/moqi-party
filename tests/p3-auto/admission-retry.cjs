@@ -133,3 +133,54 @@ test('unknown ACK with cached or pending own-seat overlay does not confirm or re
   await assert.rejects(m.run(),/入房結果尚未確認/);assert.equal(m.counts.tx,1);assert.equal(m.counts.room,0);
  }
 });
+
+const extra=new Function(src+';return {p3BoundJoin,p3RecoverSeat,p3JoinRoom};')();
+function localClock(){let timer=null;return {schedule:fn=>{timer=fn;return 1;},cancel:()=>{timer=null;},expire:()=>timer?.()};}
+async function drainAdmission(){for(let i=0;i<25;i++)await Promise.resolve();}
+test('local deadline returns uncertain; late promise cannot publish its result',async()=>{
+ const t=localClock();let release,continued=false;
+ const p=extra.p3BoundJoin(async current=>{await new Promise(r=>release=r);continued=current();return 'late';},t);
+ await drainAdmission();t.expire();assert.deepEqual(await p,{status:'uncertain'});
+ release();await drainAdmission();assert.equal(continued,false);
+});
+test('transaction held before gate read cannot write after deadline',async()=>{
+ const t=localClock();let release,writes=0,rooms=0;
+ const L={doc:(_,...p)=>p.join('/'),runTransaction:async(_,fn)=>fn({get:async ref=>ref.includes('/players/')?snap(null):new Promise(r=>release=r),update:()=>writes++,set:()=>writes++}),getDocFromServer:async()=>{rooms++;return snap({});}};
+ const p=extra.p3BoundJoin(current=>join(L,{},'ABCDEF',player,undefined,null,current),t);
+ await drainAdmission();t.expire();assert.deepEqual(await p,{status:'uncertain'});
+ release(snap({phase:'lobby',count:1,seats:{'1':true}}));await drainAdmission();assert.equal(writes,0);assert.equal(rooms,0);
+});
+test('transaction ACK held after writes cannot start a delayed room read or fallback',async()=>{
+ const t=localClock();let release,writes=0,rooms=0;
+ const L={doc:(_,...p)=>p.join('/'),runTransaction:async(_,fn)=>{await fn({get:async ref=>ref.includes('/players/')?snap(null):snap({phase:'lobby',count:1,seats:{'1':true}}),update:()=>writes++,set:()=>writes++});return new Promise(r=>release=r);},getDocFromServer:async()=>{rooms++;return snap({});}};
+ const p=extra.p3BoundJoin(current=>join(L,{},'ABCDEF',player,undefined,null,current),t);
+ await drainAdmission();assert.equal(writes,2);t.expire();assert.deepEqual(await p,{status:'uncertain'});
+ release();await drainAdmission();assert.equal(writes,2);assert.equal(rooms,0);
+});
+test('late batch ACK cannot load room after deadline',async()=>{
+ const t=localClock();let release,batches=0,rooms=0;
+ const m=admissionFault({fallback:true});
+ m.L.writeBatch=()=>({update:()=>{},set:()=>{},commit:()=>{batches++;return new Promise(r=>release=r);}});
+ const oldRead=m.L.getDocFromServer;m.L.getDocFromServer=async ref=>{if(!ref.includes('/players/')&&!ref.startsWith('roomInvites/'))rooms++;return oldRead(ref);};
+ const p=extra.p3BoundJoin(current=>join(m.L,{},'ABCDEF',player,undefined,null,current),t);
+ // Use immediate injected backoff in harness; native runner permits actual randomized delay.
+ for(let i=0;!release&&i<70;i++)await new Promise(r=>setTimeout(r,100));
+ assert.equal(batches,1);t.expire();assert.deepEqual(await p,{status:'uncertain'});
+ release();await drainAdmission();assert.equal(batches,1);assert.equal(rooms,0);
+});
+test('read-only recovery requires own server seat and confirmed V3 room',async()=>{
+ const meta={fromCache:false,hasPendingWrites:false};let reads=[];
+ const L={doc:(_,...p)=>p.join('/'),getDocFromServer:async ref=>{reads.push(ref);return {...snap(ref.includes('/players/')?{uid:'test',seat:'2'}:{protocol:3,phase:'voting'}),metadata:meta};}};
+ const recovered=await extra.p3RecoverSeat(L,{},'ABCDEF','test');
+ assert.equal(recovered.data().phase,'voting');assert.deepEqual(reads,['rooms/ABCDEF/players/test','rooms/ABCDEF']);
+ for(const self of [null,{uid:'other',seat:'2'}]){
+  reads=[];L.getDocFromServer=async ref=>{reads.push(ref);return {...snap(self),metadata:meta};};
+  assert.equal(await extra.p3RecoverSeat(L,{},'ABCDEF','test'),null);assert.equal(reads.length,1);
+ }
+});
+test('cached or pending own-seat proof cannot trigger room read',async()=>{
+ for(const metadata of [{fromCache:true,hasPendingWrites:false},{fromCache:false,hasPendingWrites:true},{}]){
+  let reads=0;const L={doc:(_,...p)=>p.join('/'),getDocFromServer:async()=>{reads++;return {...snap({uid:'test'}),metadata};}};
+  assert.equal(await extra.p3RecoverSeat(L,{},'ABCDEF','test'),null);assert.equal(reads,1);
+ }
+});
