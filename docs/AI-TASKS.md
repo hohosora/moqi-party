@@ -1,5 +1,63 @@
 # AI 任務清單
 
+## 2026-12-01 · P1-04 高負載補充校正結案
+
+P1-04 高負載短回合補充結案：6f6edc5 四workflow全PASS，P3 12/12。量測run46613123211 四組全PASS，凍結產品/工具76bc142及正式基線ba30784f。30 stress6 V2 proxy 2970→2977 (+0.236%)、30 stress8 3515→3526 (+0.313%)、50 stress6 5866→5908 (+0.716%)、50 stress10 7719→7770 (+0.661%)，八場2440票，8/8按實測clock C代入(2N+3)(R+1)+C與observedWriteACK吻合（非計費）。6/12 anchors留出檢驗：30 stress8 基線3500.333/3515（0.417%），候選3523/3526（0.085%）；50 stress10 基線7702.667/7719（0.212%），候選7738.667/7770（0.403%）；單樣本絕對相對誤差非未來上界、計費或SLA。4組候選raw proxy 14067/15427/53453/60554，Rules all 16954/21704/30203/45642，ACK 463/591/771/1170；不混合口徑。50 stress沿用runner heap6144MiB通過。17組歷史配對保留；鎖定新增job只在原派發6f6edc5執行，避免後續提交重跑；不改產品/Rules、正式main ba30784f及20人上限。P1隔離量測已收斂；雲端配額、即時資產/Rules/控制、B0及30/50仍HOLD，官方支援尚無回覆證據。P2及Gemini由另一GPT對話負責，P1不派發P2、不交出Writer、不干擾其準備。零新增支出、Windows status-only、Studio暫停。
+
+## 2026-12-01 · P1-04 高負載補充量測
+
+P1-04 補足30/50高負載短回合：96e320d四workflow全PASS（Node31/31、Python3/3、P3 12/12），產品/Rules仍與76bc142一致；歷史六組12題及七組短回合不重跑。既有run-pair.sh、固定正式基線ba30784f與凍結產品/工具76bc142，新增四組獨立Emulator同容量配對：30/50 stress6兩組校正6/12 anchors、30 stress8與50 stress10留出驗證。max-parallel2標準public repo runner，75min job、每archive30m、原50stress heap限制、無雲端憑證/部署。執行回執未取得；下一輪先核對四組及同SHA CI，不更改分支、不重派；完成後鎖定新job dispatch SHA。單樣本非統計信賴區間、計費或SLA。公開Pages/Staging直接讀回本輪工具不可達，既有staging-final-04.yml為main owner單次metadata probe，禁止讀遊戲文件/部署，歷史Monitoring403不重派。正式live Rules/資產/control仍待合法管理者補證；官方支援獨立等待，不阻塞隔離工作。正式20、Spark/$0、Windows status-only、Studio暫停、唯一Writer。
+
+## 2026-12-01 · P1-07 控制旗標回退證據
+
+P1-07 控制旗標安全回退證據第一批：c08c6bd四workflow全PASS（Node21/21、Python3/3、P3 12/12含50降容量）。沿用rolloutControls/p3Admission、既有mixed-compatibility及50 lower-cap實測；新增純離線rollback-evidence helper，僅判定維護凍結/降容量，不自動恢復或寫雲端。明確project/default、授權時窗內前後證據、完整inventory/quiet window、Rules/資產指紋不變、App Check/匿名/Spark/billing、create=false/legacy=false/maintenance=true/明示容量不得提高。前後按20/30/50聚合房/成員/票/回執/結算須一致；靜止視窗若有合法遊戲進度也HOLD而非宣稱資料破壞，需另行核對，絕不為量測中斷既有玩家。一般玩家拒絕新建/准入及既有活躍容量的獨立受控重連/作答/唯一結算/排名/房容量保存回執另證。EVIDENCE_MATCH僅檢查輸入一致性，非來源真實、授權、逐房完整性或回退完成；必須由合法owner獨立核驗且不得提供UID/房碼/票件。5項JS adapter PASS，原生CI待。官方支援待回覆，A/B0/30/50 HOLD。無產品/Rules/正式/main/雲端變更、無新費用或Work/Codex、不重跑13組。
+
+## 2026-12-01 · P1-05/07 隔離建置指紋
+
+P1-05/07 隔離建置指紋第一批：0442276四workflow全PASS（Node17/17、Python3/3、P3 12/12）。新增純離線staging-fingerprint helper與4項原生fixture（語法驗證，實際CI待回執）：13項固定遊戲資產bytes allowlist，來源SHA必填；只允許精確20常數→指定20/30/50、獨立staging公開config及App Check key（需owner獨立核准SHA256且與正式key不同）、三script cache key更新，其他資產不變；輸出逐檔SHA256/bytes與manifest，不輸出key。verifyReadback比對完整allowlist、舊快取或單byte漂移fail。只在記憶體生成、無網路/寫檔/部署、無實際staging credentials/asset readback。來源SHA與owner核准hash需外部驗證，manifest吻合不代表Rules/控制/真實App Check或授權。保留舊版還原清單，待A/B0安全核准。官方支援已送出待回覆；正式20、Spark/$0、Windows status-only、Studio暫停，不重跑13組，不改產品/Rules/雲端。
+
+## 2026-12-01 · P1-04 雲端預算判定
+
+P1-04 雲端預算fail-closed gate：重用capacity-model available，新增離線cloud-budget.cjs與5定向測試；read/write/delete各Pacific日（含DST）、storage點時、egress官方月度證據；分專案(default)、來源/單位、時間窗與新鮮度、verified外部證據欄、used/background/lag/committed/planned整數上界；20% reserve不得突破，未知任一欄或Hosting/Emulator proxy替代即HOLD。30m日計數、48h storage、24h egress新鮮度為暫定保守工程政策，不是Google保證，lag上界仍必要。WITHIN_BUDGET不等於授權或證明來源真實。JS adapter5/5，原生CI待驗。現有兩環境egress、背景/lag/承諾/計畫上界與時窗仍不足，HOLD。正式20、Spark/$0、唯一Writer、Windows status-only、Studio暫停；不讀雲端資料、不擴權、不部署、不派Work/Codex、不重跑13組容量。
+
+## 2026-12-01 · P1-05 瀏覽器效能證據
+
+P1-05 R09瀏覽器接入第一批：b81e5e8四workflow全PASS，P3 12/12；歷史六組及七組不重跑。重用connection-recovery-browser與sla-evidence collector，新增30/50各10 sync+10 reconnect（共40預定觀察）。以實際rendered round、已同步及題目可操作區塊為完成，觸發前driver單調時鐘、missing/timeout/error保留分母；離線狀態先核對再起算恢復。僅loopback mock route啟用原makeConnectionDiagnostics（stage/ms/outcome、room-first、100上限），不變產品；本樣本同房group1，不能證明獨立性或雲端SLA。記錄工程成功率不因CI負載時間判定發布，功能/完整性硬gate保留。新增瀏覽器測試語法通過，原生CI尚待；正式main/Rules/產品/20/Spark/$0不變。
+
+## 2026-12-01 · P1-04 六組配對結案／短回合
+
+P1-04 六組12回合配對完成（76bc142807bd4e5f4ab2675245991475494d8447 / run46585823461），UI/Rules/P3同SHA全PASS。V2 proxy 20正常2654→2652，高壓2967→2979；30正常4256→4253，高壓4561→4615；50正常8059→8060，高壓8621→8654。50stress raw63385→63450、Rules all53507→54116、ACK1389→1389、clock50→50、重連window proxy523→515、elapsed8967→8603ms。6/6 pair 12場4800票，12/12版本情境以實測C代入成功寫入模型均與ACK吻合。整場V2變化−0.08%至+1.18%，單樣本不可宣稱顯著改善；非Firebase帳務或SLA。切換既有P1 workflow至七組短回合（20/30/50 normal6、20 stress6、30 normal8、50 normal10、20 normal6 reload），固定checkout及產品候選76bc142與原基線ba30784f，無產品/工具變更、不重跑已成功六組。待短回合校正和雲端唯讀/配額證據；30/50 stress短回合未校正；R06–11獨立研究已派發，正式20/Spark/$0/Windows status-only/Studio暫停。
+
+## 2026-12-01 · P1-04 第三批
+
+P1-04第三批：3259f6a同SHA工具CI 7 Node/3 Python/bash syntax與UI/Rules/P3 12/12通過。既有P3 SDK故障測試新增候選端操作窗口計數（server doc/query、query result docs、tx callback attempts/get/set/update/ACK、batch calls/sets/commits/ACK）：20/30/50 admission真實commit後注入失ACK並同UID重入；20人5 offline投票及單一真實commit後失ACK再單次私票proof；20人round1真實close/result commit後注入失ACK，以privateSettlementSteps recover只讀確認不重複結算。計數不是RPC傳輸或計費，也非全局/新舊配對。新game-matrix語法通過，SDK案例仍待CI。啟用既有p0 workflow的獨立P1配對job（needs tool gate，same-repo exact head，固定正式ba30784f，20/30/50×normal/stress×12題，標準runner max2，75min job/每archive30min），舊P0 job仍skipped。六組候選凍結，未啟用短回合/reload，先取得六組實測；不部署/改Rules/正式20，帳務HOLD。
+
+## 2026-12-01 · P1-04 第二批
+
+P1-04第二批：c1a3333 同SHA UI/Rules/P3 12/12全過。P1限定同tab sessionStorage numeric counter（pagehide與明確checkpoint、generation檢查，reload不繼承target identity）；獨立20人6回合normal reload（送票前、已確認票後，保持UID、不重送；非在途ACK注入），不混入六組配對。stress逐回合記錄選定client恢復窗口proxy/raw/ACK與elapsed，非全局增量或雲端SLA。all-finished snapshot後關browser再讀coverage，非原子截止；每archive外部timeout 30m。比較器檢查事件身份與非負計數。新增同branch exact-head輕量CI檢查Node/Python/bash（不開Emulator），大型配對仍不啟用。JS meter fixture 4/4（自製adapter非原生vm）；Python/bash/真實browser待CI。產品/Rules/main未改，配額HOLD。
+
+## 2026-12-01 · P1-03結案／P1-04研究整合第一批
+
+P1-03隔離關卡同SHA 62a4f983f2329c267b269657986fe83d29447b73 UI 46582139052、Rules 46582139056、P3 46582139079全PASS；日誌確認兩主持容量12/12、大房UI12/12、picker13/13。P1-04 R01–05 owner交接已接收，研究固定4370fd0、研究查核68cfa87均為祖先；正式main ba30784f不變。第一批重用p0工具，新增p1 profile同容量雙版本、固定正式main基線、6/8/10/12回合、參數及票件對帳、Rules來源完全匹配及非負delta、ACK計數與proxy分離、規劃model與fail-closed缺遙測。歷史P0 CLI及V2口徑保留，不重新派發歷史CI。JS model fixture 3/3（24情境、缺失遙測及非法輸入）；capacity.cjs語法通過，Python/shell/Emulator尚未執行。P1 workflow未啟用；待刷新前後meter保存、異常成本、截止與工具完整性補齊才凍結派發。未量實際帳務，配額HOLD。
+
+## 2026-12-01 · P1-03 第二批
+
+P1-03 第二批：68cfa87 第一批同SHA UI/Rules/P3 12/12 PASS；UI實際12/12大房320px（30/50×三風格×host/guest）及picker12/12、39既有對比畫面。新增12個host-create-browser隔離場景（quick/custom×build20/30/50×各合法容量），只在本機測試路由替換cap常數；正式app仍20。驗選項、預設20、保留選擇、窄版、房/gate一致、舊20省欄、拒絕不露房號與明確重試。容量選單顯示伺服器核准說明、過期偏好顯示預設20（原create guard仍拒不合法設定）。更新app cache key。定向JS adapter 13/13及三檔語法通過，新增browser未執行；正式實機與雲端仍HOLD。獨立P1-04研究尚未接收，不派新任務。
+
+## 2026-12-01 · P1-03 第一批
+
+P1-03 第一批：P1-02隔離gate 4370fd0 三必要CI全過，正式快取/回退留P1-07。30/50 online大房名單、記名結果與排行榜使用可鍵盤聚焦且獨立垂直捲動區，暱稱換行、不裁減資料；同房同phase/round重繪維持清單捲動與排行榜展開；新題隔離。記名查找改Map（不新增Firestore讀取）。沿用三款主題、計分、權限、20人正式cap。更新app與ui-clarity資產key。12個320px mock SDK browser案例（30/50×三主題×host/guest）涵蓋lobby、voting、reveal、named/anonymous、完整/最終rank及捲動保持，未執行瀏覽器；JS adapter 12/12、語法通過。P1-04獨立研究指令已由owner派發，唯讀無Writer。
+
+## 2026-12-01 · P1 容量開放前置整合
+
+[Issue #46](https://github.com/hohosora/moqi-party/issues/46#issuecomment-7295793778) P1-01～07 已解除20人發布前置依賴；R01–R06 摘要複驗、定向基線及 HOLD 條件見 [P1 容量發布](P1-CAPACITY-RELEASE.md)。P1-01 Codex 原始報告已接收；慢監聽首批修正及 mock 回歸完成，待同 SHA CI；入房 ACK/讀回第二批 mock 修復完成；待同SHA驗收、入房永久pending第五批 mock 完成，同分頁刷新送出標記第六批 mock 完成，4個Playwright時序及20/30/50 same-uid SDK競爭納入集中CI候選，首輪fb073d4 Rules與P3通過，UI host-vote-sync 19/20，修正測試時序後待新SHA全CI；主持結算第四批 mock 完成，待同SHA CI；送票 unknown 第三批手動只讀對帳完成 mock，仍須 CI／真實瀏覽器驗收。先隔離分支，不開放正式30/50、不重跑舊CI、Studio暫停。
+
+P1-01 隔離關卡 PASS：同SHA 9369822f9a63b8065399e84c8c05e78285a46081，UI 46576711102、Rules 46576711027（240斷言）、P3 46576711031（12/12 jobs、36回合1200票、跨瀏覽器12/12、50降容量12回合600票）皆成功。30/50 burst 29/29及49/49、4185/6727ms，零拒絕，Emulator非雲端SLA。正式雲端/手機驗收留P1-05/06；PR #64 draft，正式20與main不變。
+
+P1-02 第一批：已在三實際版本 admission helper 做24/24預期 mock（含 pre-P0 錯報20人滿）；新增 mixed-compatibility.cjs，git show兩個固定歷史SHA，讀取當前候選，真實 loopback SDK/Rules 20/30/50混版入房、容量凍結、原成員重連、最後席位競爭、維護既有房開始/結算/切題、不可改票及唯一結算。重用P3 emulator-games job，僅同repo P1 PR執行，checkout完整歷史且無持久憑證。已驗語法及3版本helper匯出；第一批新Emulator 3/3 通過。
+
+P1-02 第二批：e1c6963 三歷史版本真實 loopback SDK 混版20/30/50全部PASS；UI與Rules PASS、P3 11/12，唯一 lower-cap 50 在deadlineChecks Rules L420權限拒絕，前候選相同產品程式及Rules曾PASS，未確定根因。測試以Emulator serverTimestamp取代runner Date.now作老化起點，兩host非cache/無pending讀回精確fixture再驗證截止，保留截止前拒絕/截止後成功、無重試繞過或Rules放寬，新增失敗定位。新增maintenance空席（3版本拒絕，既有成員重入、新建拒絕、恢復後同UID加入且無幽靈席）及前端新舊分頁指引，保留原瀏覽器/網站資料，不自動刷新，不宣稱舊分頁即時更新。index app.js cache key 20261201-p1-compat-2。picker/guard/guidance JS adapter 11/11，語法通過；新增SDK、瀏覽器CI待實際回執。正式20/Rules/雲端不變。
+
 ## 2026-11-29 · G3 容量定向複驗
 
 PR #59 的私房成員監聽器及回執訂閱已縮小範圍。G3 維持 HOLD，須用 staging 的可信遙測核對高負載完整場次與 20% 餘量。

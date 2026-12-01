@@ -20,6 +20,7 @@ on:
       - 'tests/host-vote-sync.cjs'
       - 'tests/connection-recovery.cjs'
       - 'tests/connection-recovery-browser.cjs'
+      - 'tests/p1-capacity/**'
       - 'tests/room-retention.cjs'
       - 'admin/room-retention.cjs'
       - 'app-check-config.js'
@@ -34,6 +35,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'p1/capacity-release' && github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - name: Check text and surface contrast
         run: node tests/theme-contrast.cjs
       - name: Check pixel and minimal screen typography across every hue
@@ -68,6 +72,8 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/moqi-contrast/node_modules
         run: node tests/connection-recovery-browser.cjs
+      - name: Verify capacity picker and creation guard
+        run: node --test tests/p1-capacity/capacity-picker.cjs
       - name: Verify room retention policy
         run: node --test tests/room-retention.cjs
       - name: Check hot and cold prediction scoring

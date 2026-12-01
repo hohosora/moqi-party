@@ -27,4 +27,18 @@ class Coverage(unittest.TestCase):
             with self.assertRaises(ValueError):
                 meter.counts(path)
 
+    def test_p1_source_and_nonnegative_delta(self):
+        source="get(path);"
+        def report(n, text=source):
+            return {'rules':{'files':[{'content':text}]},'report':[{'sourcePosition':{'currentOffset':0,'endOffset':3},'values':[{'count':n,'value':{'boolValue':True}}]}]}
+        with tempfile.TemporaryDirectory() as d:
+            a,b=Path(d)/'a.json',Path(d)/'b.json'
+            a.write_text(json.dumps(report(1))); b.write_text(json.dumps(report(3)))
+            self.assertEqual(meter.difference(a,b,source),{'all':2,'get':2,'defined':2,'sourceVerified':True})
+            with self.assertRaises(ValueError): meter.difference(a,b,'exists(path);')
+            with self.assertRaises(ValueError): meter.difference(b,a,source)
+            broken=report(3); broken['rules']['files'].append({'content':source})
+            b.write_text(json.dumps(broken))
+            with self.assertRaises(ValueError): meter.difference(a,b,source)
+
 if __name__=='__main__': unittest.main()

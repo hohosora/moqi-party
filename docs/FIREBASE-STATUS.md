@@ -1,5 +1,9 @@
 # Firebase 環境狀態
 
+## 2026-12-01 · 正式20人版本發布後
+
+owner 09:34確認正式控制 createEnabled=true、legacyEnabled=false、maintenance=false、maxPlayers=20、Firestore App Check Enforced、免費配額安全及兩人六題 finished。正規20房 maxPlayers 欄位可缺省（規則預設20）。最終原始後台截圖、精確配額讀回未提供，非獨立雲端查核。正式 release 指向 31a1f65e-758f-442c-a9b4-927770ae9b9e（owner API 回執），候選 SHA256 c3dd9aecedd9f7c5577ef0b30ed330b00ff617f9e125df754605108bc3b823ec。維持 Spark 與正式20；P1雲端量測及30/50開放各需另行核准，無正式或 staging 設定變更。見 [發布結案](https://github.com/hohosora/moqi-party/pull/60#issuecomment-7297665526)。
+
 ## 正式實機第二輪結果
 
 7 項設定下票數更新正常，但手機重新整理後重加延遲；正式金鑰已回復 25 項並讀回核實。正式 Rules 暫緩發布。[實機回報與 staging 對照](P25-P32-CLOUD-ACCEPTANCE.md)。

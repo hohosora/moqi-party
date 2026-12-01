@@ -154,7 +154,7 @@ function setupSealedVoteReads({protocol=3,players=['p1','p2'],roomScores,hostUid
   for(const key of ['room','players']){recovery.watch(key,next=>watch(key,next),()=>{});callbacks.get(key)(snap());}
   api.subscribeVotes('ABC234',0);
   const emit=(key,docs,metadata)=>callbacks.get(key)?.(snap(docs,metadata));
-  return {state,recovery,...api,emit,attached:key=>attaches.get(key)||0,detached:key=>detaches.get(key)||0,active:key=>callbacks.has(key),reconnect:()=>{online=false;recovery.offline();now+=13000;online=true;recovery.resume();while(timers.length)timers.shift()();}};
+  return {state,recovery,...api,emit,attached:key=>attaches.get(key)||0,detached:key=>detaches.get(key)||0,active:key=>callbacks.has(key),reconnect:(ms=13000)=>{online=false;recovery.offline();now+=ms;online=true;recovery.resume();while(timers.length)timers.shift()();}};
 }
 test('confirmed immutable private ballot and complete receipt roster seal; reconnect does not replay; next round reopens',()=>{
   const x=setupSealedVoteReads();
@@ -179,7 +179,14 @@ test('incomplete, duplicate, wrong-round or unconfirmed receipt cannot seal; leg
   for(const records of [[{uid:'p1',roundIndex:0}],[{uid:'p1',roundIndex:0},{uid:'p1',roundIndex:0}],[{uid:'p1',roundIndex:0},{uid:'p2',roundIndex:1}],[{uid:'p1',roundIndex:0},{uid:'outsider',roundIndex:0}]]){x.emit('votes',records);assert.equal(x.active('votes'),true);}
   x.emit('votes',[{uid:'p1',roundIndex:0},{uid:'p2',roundIndex:0}],{fromCache:true,hasPendingWrites:false});
   assert.equal(x.active('votes'),true);
-  x.reconnect();assert.equal(x.attached('votes'),2);assert.equal(x.attached('own-vote'),2);
+  // Receipts have received server data; own ballot has not received its first snapshot.
+  x.reconnect();assert.equal(x.attached('votes'),2);assert.equal(x.attached('own-vote'),1);
+  assert.equal(x.recovery.ready(['own-vote']),false);
+  x.reconnect(16999);assert.equal(x.attached('own-vote'),1);
+  x.reconnect(1);assert.equal(x.attached('own-vote'),2);
+  assert.equal(x.recovery.ready(['own-vote']),false);
+  x.emit('own-vote',[]);assert.equal(x.recovery.ready(['own-vote']),true);
+  assert.equal(x.active('own-vote'),true);assert.deepEqual(x.state.votes,[]);
   for(const opts of [{protocol:2},{roomScores:{p1:0,p3:0}}]){const y=setupSealedVoteReads(opts);y.emit('votes',[{uid:'p1',roundIndex:0},{uid:'p2',roundIndex:0}]);assert.equal(y.active('votes'),true);}
 });
 test('20 complete private sessions avoid receipt and own-ballot reattachment in modeled reconnect',()=>{
@@ -215,4 +222,12 @@ test('50-player host count accepts 50 and rejects 51',async()=>{
  const p=x.refreshHostVoteCount();x.resolve(49);await p;assert.equal(x.displayVoteCount(),49);
  x.advance(2000);const q=x.refreshHostVoteCount();x.resolve(51);await q;assert.equal(x.displayVoteCount(),49);
  x.advance(2000);const z=x.refreshHostVoteCount();x.resolve(50);await z;assert.equal(x.displayVoteCount(),50);
+});
+
+test('own ballot with first server proof of absence uses short stale-live recovery, not first-snapshot window',()=>{
+ const x=setupSealedVoteReads();
+ x.emit('own-vote',[]);assert.equal(x.recovery.ready(['own-vote']),true);
+ x.reconnect(11999);assert.equal(x.attached('own-vote'),1);assert.equal(x.recovery.ready(['own-vote']),false);
+ x.reconnect(1);assert.equal(x.attached('own-vote'),2);
+ x.emit('own-vote',[{uid:'p1',roundIndex:0}]);assert.equal(x.active('own-vote'),false);assert.equal(x.recovery.ready(['own-vote']),true);
 });

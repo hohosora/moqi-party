@@ -12,6 +12,27 @@ concurrency:
   group: p0-capacity-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 jobs:
+  p1-tool-integrity:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'p1/capacity-release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Validate isolated measurement tools without launching Firebase
+        run: |
+          bash -n tests/p0-capacity/run-pair.sh
+          node --check tests/p0-capacity/capacity.cjs
+          node --check tests/p0-capacity/meter.js
+          python3 -m py_compile tests/p0-capacity/{compare,coverage-count,prepare-sdk}.py
+          node --test tests/p0-capacity/meter.test.cjs tests/p0-capacity/capacity-model.test.cjs tests/p0-capacity/sla-evidence.test.cjs tests/p0-capacity/cloud-budget.test.cjs tests/p0-capacity/staging-fingerprint.test.cjs tests/p0-capacity/rollback-evidence.test.cjs tests/p0-capacity/release-review.test.cjs
+          python3 tests/p0-capacity/coverage-count.test.py
+          python3 tests/p0-capacity/compare.test.py
   paired-capacity:
     if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'p0/capacity-50-read-efficiency'
     runs-on: ubuntu-latest
@@ -51,3 +72,89 @@ jobs:
           SCENARIO: ${{ matrix.scenario }}
           PLAYERS: ${{ matrix.players }}
         run: bash tests/p0-capacity/run-pair.sh "$BASELINE_SHA" "$CANDIDATE_SHA" "$SCENARIO" "$PLAYERS"
+
+  p1-short-calibration:
+    needs: p1-tool-integrity
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'p1/capacity-release' && github.event.pull_request.head.sha == '7a9cac06aa7a62ceb1bc71f8fb5744aa1eed532d'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {scenario: normal, players: 20, rounds: 6, fault: none}
+          - {scenario: normal, players: 30, rounds: 6, fault: none}
+          - {scenario: normal, players: 50, rounds: 6, fault: none}
+          - {scenario: stress, players: 20, rounds: 6, fault: none}
+          - {scenario: normal, players: 30, rounds: 8, fault: none}
+          - {scenario: normal, players: 50, rounds: 10, fault: none}
+          - {scenario: normal, players: 20, rounds: 6, fault: reload}
+      max-parallel: 2
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: '76bc142807bd4e5f4ab2675245991475494d8447'
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install existing locked emulator tools
+        run: npm ci --no-audit --no-fund
+      - name: Measure same capacity and rounds on both archives
+        env:
+          BASELINE_SHA: 'ba30784f967658eb27343f5a0a3fc752469b7d09'
+          CANDIDATE_SHA: '76bc142807bd4e5f4ab2675245991475494d8447'
+          SCENARIO: ${{ matrix.scenario }}
+          PLAYERS: ${{ matrix.players }}
+          ROUNDS: ${{ matrix.rounds }}
+          FAULT: ${{ matrix.fault }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          bash tests/p0-capacity/run-pair.sh "$BASELINE_SHA" "$CANDIDATE_SHA" "$SCENARIO" "$PLAYERS" "$ROUNDS" p1 "$FAULT"
+
+  # Supplemental P1 stress calibration only; lock this job to its dispatch SHA after completion.
+  p1-stress-short-calibration:
+    needs: p1-tool-integrity
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'p1/capacity-release' && github.event.pull_request.head.sha == '6f6edc5a4a73a2efad9f1dbd08b469976cb761c2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {scenario: stress, players: 30, rounds: 6, fault: none}
+          - {scenario: stress, players: 50, rounds: 6, fault: none}
+          - {scenario: stress, players: 30, rounds: 8, fault: none}
+          - {scenario: stress, players: 50, rounds: 10, fault: none}
+      max-parallel: 2
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: '76bc142807bd4e5f4ab2675245991475494d8447'
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install existing locked emulator tools
+        run: npm ci --no-audit --no-fund
+      - name: Measure same capacity and rounds on both archives
+        env:
+          BASELINE_SHA: 'ba30784f967658eb27343f5a0a3fc752469b7d09'
+          CANDIDATE_SHA: '76bc142807bd4e5f4ab2675245991475494d8447'
+          SCENARIO: ${{ matrix.scenario }}
+          PLAYERS: ${{ matrix.players }}
+          ROUNDS: ${{ matrix.rounds }}
+          FAULT: ${{ matrix.fault }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          bash tests/p0-capacity/run-pair.sh "$BASELINE_SHA" "$CANDIDATE_SHA" "$SCENARIO" "$PLAYERS" "$ROUNDS" p1 "$FAULT"

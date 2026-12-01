@@ -11,7 +11,13 @@ const project = "demo-moqi-accept",
 // Only this isolated loopback harness may request larger rooms.
 const players = Number(process.env.MOQI_BROWSER_CAPACITY ?? "20");
 assert([20,30,50].includes(players));
-const rounds=12, expectedVotes=players*rounds;
+const rounds=Number(process.env.MOQI_BROWSER_ROUNDS??"12"), profile=process.env.MOQI_CAPACITY_PROFILE??"p0";
+assert([6,8,10,12].includes(rounds));assert(["p0","p1"].includes(profile));
+if(profile==="p0")assert.equal(rounds,12);
+const fault=process.env.MOQI_CAPACITY_FAULTS??"none";
+assert(["none","reload"].includes(fault));
+if(fault!=="none")assert(profile==="p1"&&players===20&&rounds===6,"separate recovery case");
+const expectedVotes=players*rounds;
 const server = http.createServer((q, r) => {
   const path = new URL(q.url, base).pathname;
   if (!/^\/(old|new)\/[\w./-]*$/.test(path) || path.includes("..")) {
@@ -50,7 +56,7 @@ const server = http.createServer((q, r) => {
     }
     assert.equal(source.split(marker).length,2);
     return r.end(source.replace(marker,marker+
-      "capacityState:()=>({round:state.room?.roundIndex,phase:state.room?.phase,ready:onlineReady(true),baseReady:onlineReady(false),receiptReady:state.recovery?.ready(['votes'])===true,ownReady:state.recovery?.ready(['own-vote'])===true,ownConfirmed:Boolean(myVote()),delivery:state.voteSubmitState,receiptCount:currentVoteCount(),slots:state.recovery?.state()||[]}),capacityOffline:()=>state.recovery?.offline(),"));
+      "capacityState:()=>({round:state.room?.roundIndex,phase:state.room?.phase,ready:onlineReady(true),baseReady:onlineReady(false),receiptReady:state.recovery?.ready(['votes'])===true,ownReady:state.recovery?.ready(['own-vote'])===true,ownConfirmed:Boolean(myVote()),delivery:state.voteSubmitState,receiptCount:currentVoteCount(),slots:state.recovery?.state()||[]}),capacityOffline:()=>state.recovery?.offline(),capacityIdentity:()=>state.uid,"));
   }
   fs.createReadStream(f).pipe(r);
 });
@@ -111,7 +117,8 @@ async function page(v) {
       return route.continue();
     return route.abort();
   });
-  await ctx.addInitScript({ path: "meter.js" });
+  if(profile==="p1")await ctx.addInitScript({content:"globalThis.__capacityPersist=true;\n"+fs.readFileSync("meter.js","utf8")});
+  else await ctx.addInitScript({path:"meter.js"});
   let p = await ctx.newPage();
   p.setDefaultTimeout(25000);
   await p.goto(base + "/" + v + "/");
@@ -128,7 +135,7 @@ async function host(v, ok) {
   const p = await page(v);
   await click(p, "open-host");
   await click(p, "choose-host-custom");
-  await p.locator("[name=rounds]").selectOption("12");
+  await p.locator("[name=rounds]").selectOption(String(rounds));
   await p.locator("[name=seconds]").selectOption("60");
   if(players>20)await p.locator("[name=maxPlayers]").selectOption(String(players));
   await p.locator("[name=nickname]").fill("Host");
@@ -190,6 +197,52 @@ async function vote(p,round,index) {
 }
 const mode = process.argv[2];
 assert(["normal", "stress"].includes(mode));
+if(fault==="reload")assert.equal(mode,"normal");
+const events=[];
+async function counters(p){
+  return p.evaluate(()=>{
+    if(globalThis.capacityPersistenceFailed||!globalThis.capacity)throw Error("meter integrity failure");
+    return {...capacity};
+  });
+}
+function delta(before,after){
+  const out={};
+  for(const k of new Set([...Object.keys(before),...Object.keys(after)])){
+    const a=before[k]??0,b=after[k]??0;
+    assert(Number.isSafeInteger(a)&&Number.isSafeInteger(b)&&a>=0&&b>=a,"non-monotonic meter counter");
+    out[k]=b-a;
+  }
+  return out;
+}
+function eventRecord(kind,round,elapsed,values){
+  const sum=values.reduce((acc,row)=>{for(const [k,v] of Object.entries(row))acc[k]=(acc[k]||0)+v;return acc;},{});
+  events.push({kind,round,elapsedMs:Math.ceil(elapsed),clients:values.length,
+    transportProxy:["firstOrChangedTarget","ambiguousTargetReplay","readdedTargetVersion","unknownTargetDelivery","unassignedMessages","listenOpen","listenRemove","batchGet","aggregationSent","runQuery"].reduce((a,k)=>a+(sum[k]||0),0),
+    rawTransportProxy:["listenDocument","listenOpen","listenRemove","batchGet","aggregationSent","runQuery"].reduce((a,k)=>a+(sum[k]||0),0),
+    observedWriteACK:(sum.writeStreamACK||0)+(sum.commitACK||0)});
+}
+async function reloadGuest(p,round,afterVote){
+  const before=await p.evaluate(()=>{
+    if(globalThis.capacityPersistenceFailed||!globalThis.capacityCheckpoint)throw Error("checkpoint unavailable");
+    return capacityCheckpoint();
+  });
+  const uid=await p.evaluate(()=>window.__GAME_TEST__.capacityIdentity());
+  assert(typeof uid==="string"&&uid.length>0,"missing test identity");
+  const start=performance.now();
+  await p.reload({waitUntil:"domcontentloaded"});
+  await p.locator('[name="nickname"]').fill("Guest");
+  await click(p,"join");
+  await ready(p,round,1);
+  assert(await p.evaluate(expected=>window.__GAME_TEST__.capacityIdentity()===expected,uid),"reload identity changed");
+  assert.equal(await p.evaluate(()=>capacityGeneration()),before.generation+1,"checkpoint generation");
+  if(afterVote){
+    await waitProbe(p,s=>s.round===round&&s.ownConfirmed,"reload authoritative own ballot");
+    assert.equal(await p.locator('[data-action="submit"]').count(),0);
+  }
+  const change=delta(before.counters,await counters(p));
+  for(const k of ["confirmedAckAtBarrier","confirmedOwnAtBarrier","committed_privateBallots","committed_voteReceipts"])assert.equal(change[k]??0,0,"unexpected repeat vote");
+  eventRecord(afterVote?"reload-after-confirmed":"reload-before-vote",round,performance.now()-start,[change]);
+}
 async function coverage(path) {
   // Retry only the local coverage endpoint; do not change gameplay or
   // substitute incomplete reports. Preserve the original cutoff before owner reads.
@@ -239,12 +292,21 @@ async function net(p, on) {
     await Promise.all(
       group.map((p) => p.locator("[data-choice]").first().waitFor()),
     );
+    if(fault==="reload"&&round===0){stage="reload before vote";await reloadGuest(group[1],round,false);}
     if (mode === "stress") {
       const cycle = group.slice(1, 1+Math.ceil(players/4));
+      const before=profile==="p1"?await Promise.all(cycle.map(counters)):null;
+      const started=performance.now();
       await Promise.all(cycle.map(p=>p.evaluate(()=>window.__GAME_TEST__.capacityOffline())));
       await Promise.all(cycle.map((p) => net(p, false)));
       await new Promise(r=>setTimeout(r,250)); // fixed offline dwell, not a readiness guess
       await Promise.all(cycle.map((p) => net(p, true)));
+      if(profile==="p1"){
+        stage="reconnect readiness "+(round+1);
+        await Promise.all(cycle.map((p,i)=>ready(p,round,i+1)));
+        const after=await Promise.all(cycle.map(counters));
+        eventRecord("sdk-reconnect",round,performance.now()-started,after.map((v,i)=>delta(before[i],v)));
+      }
     }
     stage = "readiness " + (round + 1);
     await Promise.all(group.map((p,i)=>ready(p,round,i)));
@@ -254,6 +316,7 @@ async function net(p, on) {
       await Promise.all(group.slice(j, j + n).map((p,i)=>vote(p,round,j+i)));
       j += n;
     }
+    if(fault==="reload"&&round===1){stage="reload after confirmed vote";await reloadGuest(group[1],round,true);}
     stage = "host receipts " + (round + 1);
     await waitProbe(h,s=>s.phase==="voting"&&s.round===round&&s.receiptReady&&s.receiptCount===players,"host confirmed receipt roster "+(round+1));
     stage = "settle " + (round + 1);
@@ -270,10 +333,12 @@ async function net(p, on) {
   stage="finished";
   await Promise.all(group.map((p,i)=>waitProbe(p,s=>s.phase==="finished"&&s.round===rounds-1,"finished client "+i)));
   const totals = {};
-  const snapshots=await Promise.all(group.map(p=>p.evaluate(()=>({...capacity}))));
+  const snapshots=await Promise.all(group.map(counters));
   for (const snapshot of snapshots) for(const [k,n] of Object.entries(snapshot))totals[k]=(totals[k]||0)+n;
   // Rules cutoff before owner-only verification queries; clocks are not a billing meter.
   stage="final coverage";
+  // Non-atomic cutoff: close browsers after final snapshots before retrieving coverage.
+  if(profile==="p1"){await browser.close();browser=null;}
   // Preserve both independent game evidence and the failure status even
   // if the emulator coverage endpoint cannot serialize its full report.
   let coverageFailure=null;
@@ -300,6 +365,8 @@ async function net(p, on) {
     assert.equal(totals["confirmed_" + coll], coll === "players" ? players : expectedVotes);
   }
   assert.equal((totals.confirmedOwnAtBarrier||0)+(totals.confirmedAckAtBarrier||0),expectedVotes,"each vote must have authoritative delivery evidence");
+  if(profile==="p1")Object.assign(totals,{profile,players,rounds,scenario:mode,fault,confirmed_delivery:expectedVotes,recoveryEvents:events});
+  if(fault==="reload")assert.equal(events.filter(e=>e.kind.startsWith("reload-")).length,2);
   fs.writeFileSync(mode + "-result.json", JSON.stringify(totals));
   console.log(JSON.stringify(totals));
   if(coverageFailure){stage='final coverage';throw coverageFailure;}

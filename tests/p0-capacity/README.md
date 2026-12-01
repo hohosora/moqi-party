@@ -123,3 +123,19 @@ returned HTTP 500; the local log contained three Java heap space errors.
 Only 50/stress receives a measured memory-limit-based JVM heap allocation
 (40%, capped at 6144 MiB, at least 3072 MiB), with GC diagnostics. This is a
 hypothesis-driven isolated fix, not a production config or verified result.
+
+## P1 paired profile (2026-12-01)
+
+Use `bash tests/p0-capacity/run-pair.sh ba30784f967658eb27343f5a0a3fc752469b7d09 CANDIDATE_SHA normal 30 6 p1` in the existing isolated Linux runner only. P1 supports 20/30/50 and 6/8/10/12, both archives get identical local-only capacity overrides; legacy P0 defaults remain unchanged. P1 checks scenario identity, all immutable ballots/receipts, authoritative confirmation evidence, exact archived Rules source and nonnegative coverage delta. Output keeps V2/raw transport, Rules evaluation, observed ACK counts separate; none is a cloud bill. Model uses historical P0 numbers only for interpolation; missing quota evidence yields null/HOLD. Do not launch the P1 matrix until the unique Writer freezes the measurement candidate. Reload-preserved meter accounting, explicit recovery costs and timing diagnostics still pending. No deployment or cloud calls.
+
+## P1 controlled recovery and tool integrity
+
+Six default pairs retain fault=none. A separate `normal 20 6 p1 reload` pair performs before-vote and after-confirmed-vote reload on the same guest tab. Cumulative numeric counters survive controlled navigation; target identities start fresh. Missing/corrupt checkpoints or changed identity fail the scenario. Not crash-proof or proof of events after pagehide. Stress logs selected-client reconnect-window counters including offline dwell, not incremental billing/global cost. Browser snapshots then close precede Rules coverage, not an atomic cutoff. External 30-minute case deadline; no automatic retries. Tool-only CI before enabling large paired jobs. Unknown ACK, host settlement and admission fault costs remain follow-up work.
+
+## P1 frozen six-pair launch
+
+The P1 workflow reuses the existing public standard runner, tool gate and driver, paired against ba30784f. Only exact same-repo P1 PR head, 20/30/50 normal/stress, twelve rounds; max parallel two. Keep the candidate unchanged while the matrix runs. A failed pair is not a comparison; no automatic rerun. Short rounds and reload remain a separate subsequent gate. Candidate-only SDK fault measurements in P3 report application SDK operation counts and actual emulator successful commit with synthetic lost ACK; neither billed reads/writes nor wire counters. No cloud access.
+
+## P1 short-round calibration
+
+The six 12-round pairs finished on 76bc142 (run 46585823461). The next matrix checks out that exact product and tool SHA, not the new orchestration commit; 20/30/50 normal six rounds, 20 stress six rounds, 30 normal eight, 50 normal ten, and isolated 20 normal six reload. No repeat of the completed six pairs. Six/twelve anchors and eight/ten holdouts are single-sample calibration, not confidence intervals or cloud billing. Stress short-round models at 30/50 remain uncalibrated until measured.

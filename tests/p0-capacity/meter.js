@@ -5,6 +5,27 @@ globalThis.capacity = Object.fromEntries([
   "firstOrChangedTarget","sameTargetReplay","resumedTargetReplay","ambiguousTargetReplay",
   "readdedTargetVersion","unknownTargetDelivery","unassignedMessages","targetOpens","resumeOpens"
 ].map(k=>[k,0]));
+// P1 only: controlled same-tab reload preserves numeric totals, not target identity.
+if(globalThis.__capacityPersist===true&&globalThis.location?.origin==="http://127.0.0.1:18159"){
+  const key="moqi_capacity_meter_v1";
+  let generation=0;
+  try{
+    const saved=sessionStorage.getItem(key);
+    if(saved!==null){
+      const previous=JSON.parse(saved);
+      if(!Number.isSafeInteger(previous.generation)||previous.generation<0||!previous.counters||Object.entries(previous.counters).some(([k,v])=>!/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)||!Number.isSafeInteger(v)||v<0))throw Error("invalid checkpoint");
+      generation=previous.generation+1;
+      Object.assign(capacity,previous.counters);
+    }
+    globalThis.capacityCheckpoint=()=>{
+      const checkpoint={generation,counters:{...capacity}};
+      sessionStorage.setItem(key,JSON.stringify(checkpoint));
+      return checkpoint;
+    };
+    globalThis.capacityGeneration=()=>generation;
+    globalThis.addEventListener("pagehide",()=>{try{capacityCheckpoint();}catch{globalThis.capacityPersistenceFailed=true;}});
+  }catch{globalThis.capacityPersistenceFailed=true;}
+}
 globalThis.addCount = (key, n = 1) => {
   capacity[key] = (capacity[key] || 0) + n;
 };
