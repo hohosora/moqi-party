@@ -172,3 +172,75 @@ test('explicit check action is wired outside global busy lock and only reads the
  assert.match(src,/readConfirmation:canReadOwn\?\(\)=>L\.getDocFromServer\(ref\):undefined/);
  assert.match(src,/if\(state\.room\.protocol===3&&wasSubmitted&&!snap\.exists\(\)\)return;/);
 });
+
+const settlementSrc=src.split('// PRIVATE_SETTLEMENT_HELPERS_START')[1].split('// PRIVATE_SETTLEMENT_HELPERS_END')[0];
+const settlementAPI=()=>new Function('evaluateRound',settlementSrc+';return {boundPrivateSettlement,privateSettlementSteps};')((room,players,votes)=>({phase:'reveal',scores:{p1:(room.scores?.p1||0)+100}}));
+function settlementFixture({hang,proofPhase,proofMeta=server.metadata}={}){
+ const t=clock(),calls={close:0,read:0,commit:0,proof:0,score:0},late={};let active=true,room={hostUid:'p1',roundIndex:0,votePrivacy:1,phase:'voting',scores:{p1:0}},reason='timeout';
+ const snap=()=>({metadata:server.metadata,exists:()=>true,data:()=>({...room})});
+ const wait=(key)=>new Promise((resolve,reject)=>{late[key]={resolve,reject};});
+ const L={getDocFromServer:async()=>{calls.proof++;return {metadata:proofMeta,exists:()=>true,data:()=>({...room,...(proofPhase?{phase:proofPhase}:{})})};},
+ runTransaction:async(_,fn)=>{
+  const phase=room.phase,kind=phase==='voting'?'close':'commit';
+  // A no-op close transaction while already settling is distinguished by its patch.
+  const patches=[];const result=await fn({get:async()=>snap(),update:(_,patch)=>patches.push(patch)});
+  if(!patches.length)return result;
+  const k=patches[0].phase==='settling'?'close':'commit';calls[k]++;
+  if(hang===k&&calls[k]===1){await wait(k);}
+  // Model Firestore compare-and-set at the transaction commit boundary.
+  if(room.phase!==phase||room.roundIndex!==0)return false;
+  Object.assign(room,patches[0]);if(k==='commit')calls.score++;
+  return result;
+ }};
+ const readVotes=async()=>{calls.read++;if(hang==='read'&&calls.read===1)await wait('read');return {...server,docs:[{data:()=>({uid:'p1',roundIndex:0})}]};};
+ const api=settlementAPI();
+ const run=recover=>api.boundPrivateSettlement(current=>api.privateSettlementSteps({L,db:{},ref:'room',round:0,hostUid:'p1',reason,recover,readVotes,players:[{uid:'p1'}],current,stillPlaying:()=>active&&['voting','settling'].includes(room.phase),onVotes:()=>{}}),{active:()=>active,...t,timeout:20000});
+ return {t,calls,late,run,getRoom:()=>room,setRoom:patch=>Object.assign(room,patch),deactivate:()=>{active=false;}};
+}
+async function drain(){for(let i=0;i<30;i++)await Promise.resolve();}
+test('normal private settlement completes without proof read and applies one score',async()=>{
+ const x=settlementFixture();assert.equal((await x.run(false)).status,'complete');
+ assert.deepEqual(x.calls,{close:1,read:1,commit:1,proof:0,score:1});assert.equal(x.t.size(),0);
+});
+test('hung close expires, late close cannot continue to read, explicit recovery reuses phase and reason',async()=>{
+ const x=settlementFixture({hang:'close'});const old=x.run(false);await drain();
+ assert.equal(x.calls.close,1);x.t.advance(20000);assert.equal((await old).status,'uncertain');
+ x.late.close.resolve();await drain();assert.equal(x.calls.read,0);
+ assert.equal(x.getRoom().phase,'settling');assert.equal((await x.run(true)).status,'complete');
+ assert.equal(x.calls.proof,1);assert.equal(x.calls.close,1);assert.equal(x.calls.score,1);assert.equal(x.getRoom().settlingReason,'timeout');
+});
+test('hung ballot read expires; late read never launches result commit',async()=>{
+ const x=settlementFixture({hang:'read'});const old=x.run(false);await drain();assert.equal(x.calls.read,1);
+ x.t.advance(20000);assert.equal((await old).status,'uncertain');
+ x.late.read.resolve();await drain();assert.equal(x.calls.commit,0);
+ assert.equal((await x.run(true)).status,'complete');assert.equal(x.calls.score,1);assert.equal(x.calls.proof,1);
+});
+test('hung result transaction can race explicit recovery but phase guard applies score once',async()=>{
+ const x=settlementFixture({hang:'commit'});const old=x.run(false);await drain();assert.equal(x.calls.commit,1);
+ x.t.advance(20000);assert.equal((await old).status,'uncertain');
+ assert.equal((await x.run(true)).status,'complete');x.late.commit.resolve();await drain();
+ assert.equal(x.calls.commit,2);assert.equal(x.calls.score,1);assert.equal(x.getRoom().scores.p1,100);
+});
+test('confirmed reveal after a lost ACK requires no new write or ballot read',async()=>{
+ const x=settlementFixture({hang:'commit'});const old=x.run(false);await drain();x.t.advance(20000);await old;
+ x.late.commit.resolve();await drain();assert.equal(x.calls.score,1);
+ assert.equal((await x.run(true)).status,'awaiting');assert.equal(x.calls.close,1);assert.equal(x.calls.commit,1);assert.equal(x.calls.read,1);assert.equal(x.calls.proof,1);
+});
+test('cache/pending proof refuses recovery writes; wrong round/host cannot be used',async()=>{
+ for(const proofMeta of [cache.metadata,optimistic.metadata]){
+  const x=settlementFixture({proofMeta});assert.equal((await x.run(true)).status,'uncertain');assert.equal(x.calls.close,0);
+ }
+ const x=settlementFixture();x.setRoom({roundIndex:1});assert.equal((await x.run(true)).status,'awaiting');assert.equal(x.calls.close,0);
+ const y=settlementFixture();y.setRoom({hostUid:'other'});assert.equal((await y.run(true)).status,'denied');assert.equal(y.calls.close,0);
+});
+test('old session and late rejection after local deadline cannot start another stage',async()=>{
+ const x=settlementFixture({hang:'read'});const old=x.run(false);await drain();x.deactivate();x.t.advance(20000);
+ assert.equal((await old).status,'uncertain');x.late.read.reject({code:'unavailable'});await drain();assert.equal(x.calls.commit,0);
+});
+test('private manual recovery bypasses global busy, preserves reason and suppresses auto replay',()=>{
+ assert.match(src,/if\(action==='reveal'&&state.mode==='online'&&state.room\?\.votePrivacy===1\)/);
+ assert.match(src,/void revealRound\(\)\.catch/);
+ assert.match(src,/reason=state\.settlementRecovery\.reason/);
+ assert.match(src,/state\.autoRevealing\|\|state\.settlementRecovery\|\|!onlineReady/);
+ assert.match(src,/state\.settlementRecoveryAttempts>=2/);
+});

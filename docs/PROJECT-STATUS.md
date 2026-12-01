@@ -1,5 +1,9 @@
 # 專案狀態
 
+## 2026-12-01 · P1-01 主持結算第四批
+
+P1-01 第四批：主工程獨立重現永久 pending 讀票，autoRevealing 不釋放、第二次操作無效。private 結算本地20秒有界等待，僅隔離舊 continuation、不聲稱取消 RPC；未知結果停止自動重送，主持人工恢復最多2次，同題/同host/同原 reason，先查非cache無pending room，再由既有phase/round transaction保護。晚到 close/read 不得啟動下一階段；晚到 commit 仍可能完成，依 transaction compare-and-set 及 Rules，不以本地 timeout 判定未寫。手動私房開獎不占 global busy；只依 room server snapshot 切題，不以ACK直接改分；正常路徑無額外 proof read。legacy 路徑不變。實際SDK競爭/Browser/CI未驗，20秒為暫定參數。
+
 ## 2026-12-01 · P1-01 投票送達對帳第三批
 
 P1-01 第三批：V3 private 作答 unknown/rejected 提供手動查詢本人固定票件（非重新送票）；每次 delivery 最多3次、單一在途、非全域 busy、權限拒絕停止；僅非cache且無pending、uid/round相符的票件確認，缺席不解鎖，遲到ACK/切題隔離保留，V3晚到absence不得覆蓋已確認本人票。無正常作答額外讀取、無Rules/schema變更。永久pending查詢不釋放單一在途，但不阻擋切題；無自動重送、無真實 SDK/瀏覽器/CI 驗收。

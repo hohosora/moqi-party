@@ -28,7 +28,7 @@
 
 | 工程 | 定向驗收 | 目前狀態 |
 |---|---|---|
-|P1-01|交易或批次 commit 前失敗、commit 已成功但 ACK 遺失、房間 server read 失敗、同 UID 並行、刷新/離線/晚到 ACK；未知狀態不可盲重送，唯有 server self proof 判成功；唯一玩家與席位、無重覆計數；真實網路時延統計|原始報告已接收；慢監聽、入房及送票只讀對帳第三批 mock PASS；永久 pending／跨分頁競爭、主持結算及刷新待修，CI待驗|
+|P1-01|交易或批次 commit 前失敗、commit 已成功但 ACK 遺失、房間 server read 失敗、同 UID 並行、刷新/離線/晚到 ACK；未知狀態不可盲重送，唯有 server self proof 判成功；唯一玩家與席位、無重覆計數；真實網路時延統計|原始報告已接收；慢監聽、入房及送票只讀對帳第三批 mock PASS；主持結算第四批 mock PASS；入房永久 pending／跨分頁競爭及刷新待修，CI待驗|
 |P1-02|舊20房/舊前端與新版20；舊前端加入30/50空位及超20界線；快取更新指引；最後席位、同UID、start/join、強制fallback、降低cap、maintenance，對 existing/new member 分別測試|已定位舊20寫死及既有 Rules 測試；新混版情境未驗|
 |P1-03|兩主持流程×20/30/50 gate；三主題、手機窄版、最大名單/排行榜、記名/不記名、計分/王牌/連勝與刷新；伺服器拒絕時不誤導|新增10個 mock 定向案例；全瀏覽器及大房完整UI未驗|
 |P1-04|兩專案 Spark、當期用量及背景、單場6/8/10/12回合和多房間正常/高負載，實際雲端用量校正及20%保留；拒絕/重連額外成本計入|基線、公式與HOLD規則已確認；缺合法雲端校正|
@@ -56,3 +56,7 @@ Work 已由 owner 停止；GitHub 讀回原分支 dee3a62、main 未變、無新
 ## P1-01 投票送達對帳第三批
 
 P1-01 第三批：V3 private 作答 unknown/rejected 提供手動查詢本人固定票件（非重新送票）；每次 delivery 最多3次、單一在途、非全域 busy、權限拒絕停止；僅非cache且無pending、uid/round相符的票件確認，缺席不解鎖，遲到ACK/切題隔離保留，V3晚到absence不得覆蓋已確認本人票。無正常作答額外讀取、無Rules/schema變更。永久pending查詢不釋放單一在途，但不阻擋切題；無自動重送、無真實 SDK/瀏覽器/CI 驗收。
+
+## P1-01 主持結算第四批
+
+P1-01 第四批：主工程獨立重現永久 pending 讀票，autoRevealing 不釋放、第二次操作無效。private 結算本地20秒有界等待，僅隔離舊 continuation、不聲稱取消 RPC；未知結果停止自動重送，主持人工恢復最多2次，同題/同host/同原 reason，先查非cache無pending room，再由既有phase/round transaction保護。晚到 close/read 不得啟動下一階段；晚到 commit 仍可能完成，依 transaction compare-and-set 及 Rules，不以本地 timeout 判定未寫。手動私房開獎不占 global busy；只依 room server snapshot 切題，不以ACK直接改分；正常路徑無額外 proof read。legacy 路徑不變。實際SDK競爭/Browser/CI未驗，20秒為暫定參數。
