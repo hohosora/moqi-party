@@ -1,0 +1,464 @@
+name: Staging FINAL-04 read-only preflight
+
+# Read-only management metadata and aggregate monitoring; never deploy or read game documents.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/staging-final-04.yml'
+
+permissions: {}
+
+concurrency:
+  group: moqi-staging-final-04
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    if: github.repository == 'hohosora/moqi-party' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.actor_id == '359014506' && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: staging
+    permissions:
+      id-token: write
+    steps:
+      - name: Exchange OIDC for short-lived staging service account token
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          project_id: moqi-party-staging
+          workload_identity_provider: projects/608129531009/locations/global/workloadIdentityPools/moqi-staging-github-actions/providers/github-actions
+          service_account: moqi-staging-deploy@moqi-party-staging.iam.gserviceaccount.com
+          create_credentials_file: false
+          export_environment_variables: false
+          token_format: access_token
+          access_token_lifetime: 300s
+      - name: Verify staging metadata and aggregate usage (read-only)
+        shell: bash
+        env:
+          PROBE_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import datetime as dt
+          import hashlib
+          import json
+          import os
+          import re
+          import sys
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+          from zoneinfo import ZoneInfo
+          
+          PROJECT = "moqi-party-staging"
+          NUMBER = "608129531009"
+          BASE = "https://cloudresourcemanager.googleapis.com/v3/projects/"
+          TOKEN = os.environ.pop("PROBE_TOKEN", "")
+          SUMMARY = os.environ["GITHUB_STEP_SUMMARY"]
+          ALLOWED = {
+              "resourcemanager.projects.get", "firebase.projects.get",
+              "firebase.billingPlans.get", "monitoring.timeSeries.list",
+              "monitoring.metricDescriptors.get", "firebasehosting.sites.get",
+              "firebasehosting.sites.list", "firebaserules.releases.get",
+              "firebaserules.rulesets.get", "firebaseappcheck.services.get",
+          }
+          DENIED = {
+              "datastore.entities.get", "datastore.entities.list",
+              "datastore.entities.create", "datastore.entities.update",
+              "datastore.entities.delete", "firebasehosting.sites.update",
+              "firebaserules.rulesets.create", "firebaserules.releases.update",
+              "firebaseappcheck.services.update", "resourcemanager.projects.setIamPolicy",
+              "resourcemanager.projects.createBillingAssignment",
+              "firebase.billingPlans.update",
+          }
+          
+          class Stop(Exception):
+              pass
+          
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          
+          opener = urllib.request.build_opener(NoRedirect())
+          
+          def report(message):
+              with open(SUMMARY, "a", encoding="utf-8") as f:
+                  f.write(message + "\n")
+          
+          def require(condition, label):
+              if not condition:
+                  raise Stop(label)
+          
+          def safe_error_category(error):
+              # Never publish the API's message, metadata, headers, URL, or error body.
+              # Emit only constant categories for recognized Google RPC errors.
+              if error.code != 403:
+                  return "OTHER_HTTP_ERROR"
+              try:
+                  raw = error.read(65537)
+                  if len(raw) > 65536:
+                      return "UNKNOWN_403"
+                  parsed = json.loads(raw)
+                  obj = parsed.get("error", {})
+                  reasons = {
+                      "BILLING_DISABLED": "BILLING_DISABLED",
+                      "BILLING_NOT_ENABLED": "BILLING_DISABLED",
+                      "USER_PROJECT_DENIED": "USER_PROJECT_DENIED",
+                      "SERVICE_DISABLED": "SERVICE_DISABLED",
+                      "IAM_PERMISSION_DENIED": "IAM_PERMISSION_DENIED",
+                      "ACCESS_TOKEN_SCOPE_INSUFFICIENT": "ACCESS_TOKEN_SCOPE_INSUFFICIENT",
+                      "SECURITY_POLICY_VIOLATED": "SECURITY_POLICY_VIOLATED",
+                      "VPC_SERVICE_CONTROLS": "SECURITY_POLICY_VIOLATED",
+                      "CONSUMER_INVALID": "CONSUMER_INVALID",
+                      "API_TARGET_BLOCKED": "API_TARGET_BLOCKED",
+                  }
+                  recognized = set()
+                  for detail in obj.get("details", []):
+                      if (isinstance(detail, dict)
+                              and detail.get("@type") == "type.googleapis.com/google.rpc.ErrorInfo"
+                              and detail.get("domain") in ("googleapis.com", "iam.googleapis.com")):
+                          reason = detail.get("reason")
+                          if isinstance(reason, str) and reason in reasons:
+                              recognized.add(reasons[reason])
+                  if len(recognized) == 1:
+                      return next(iter(recognized))
+                  if len(recognized) > 1:
+                      return "MULTIPLE_RECOGNIZED_REASONS"
+                  # Older Monitoring errors can lack ErrorInfo. Match documented
+                  # message patterns, and report a hint rather than a confirmed cause.
+                  message = obj.get("message")
+                  if isinstance(message, str):
+                      low = message.lower()
+                      if "billing check failed" in low or "billing account disabled" in low:
+                          return "BILLING_MESSAGE_HINT"
+                      if "permission monitoring.timeseries.list denied" in low:
+                          return "MONITORING_PERMISSION_MESSAGE_HINT"
+                  return "UNKNOWN_403"
+              except Exception:
+                  return "UNKNOWN_403"
+              finally:
+                  try:
+                      error.close()
+                  except Exception:
+                      pass
+
+          def call(label, url, params=None, iam_test=None):
+              if params:
+                  url += "?" + urllib.parse.urlencode(params)
+              headers = {"Authorization": "Bearer " + TOKEN, "Accept": "application/json"}
+              data = None
+              if iam_test is not None:
+                  require(url == BASE + PROJECT + ":testIamPermissions", "Unexpected IAM endpoint")
+                  headers["Content-Type"] = "application/json"
+                  data = json.dumps({"permissions": sorted(iam_test)}).encode()
+              req = urllib.request.Request(url, data=data, headers=headers,
+                                           method="POST" if data else "GET")
+              try:
+                  with opener.open(req, timeout=12) as response:
+                      raw = response.read(4000001)
+                      require(len(raw) <= 4000000, label + ": response too large")
+                      parsed = json.loads(raw)
+                      require(isinstance(parsed, dict), label + ": unexpected response")
+                      return parsed
+              except urllib.error.HTTPError as e:
+                  category = safe_error_category(e)
+                  raise Stop(label + ": HTTP " + str(e.code) + " [" + category + "]") from None
+              except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+                  raise Stop(label + ": request or response failed") from None
+          
+          def utc(value):
+              return value.astimezone(dt.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+          
+          def main():
+              require(bool(TOKEN), "Missing short-lived identity token")
+              report("## Staging read-only preflight")
+              report("Scope: staging only; no Firestore documents or deployments; no automatic quota approval.")
+              project = call("Project identity", BASE + NUMBER)
+              require(project.get("projectId") == PROJECT and project.get("name") == "projects/" + NUMBER,
+                      "Project identity mismatch")
+              report("- Project identity: PASS")
+              billing = call("Billing", "https://cloudbilling.googleapis.com/v1/projects/" + PROJECT + "/billingInfo")
+              require(billing.get("billingEnabled") is False, "Billing is enabled or unknown")
+              report("- Cloud Billing: disabled")
+              iam = call("IAM capability test", BASE + PROJECT + ":testIamPermissions", iam_test=ALLOWED | DENIED)
+              granted = set(iam.get("permissions", []))
+              report("- Project-level IAM permission samples returned: " + str(len(granted & ALLOWED)) + "/10")
+              report("- Forbidden permission samples granted: " + str(len(granted & DENIED)) + "/" + str(len(DENIED)))
+              require(ALLOWED <= granted and not (granted & DENIED), "IAM capability test did not match expected scope")
+              report("- Permission samples are not a complete IAM audit or proof of resource-level access.")
+              fb = call("Firebase project", "https://firebase.googleapis.com/v1beta1/projects/" + PROJECT)
+              require(fb.get("projectId") == PROJECT and str(fb.get("projectNumber")) == NUMBER,
+                      "Firebase project identity mismatch")
+              report("- Firebase project: PASS")
+              host = "https://firebasehosting.googleapis.com/v1beta1/"
+              site_path = "projects/" + PROJECT + "/sites"
+              sites = call("Hosting sites", host + site_path)
+              require(not sites.get("nextPageToken"), "Hosting site list incomplete")
+              site_names = {s.get("name") for s in sites.get("sites", [])}
+              expected = {"projects/" + p + "/sites/" + PROJECT for p in (PROJECT, NUMBER)}
+              require(bool(site_names & expected), "Expected staging site not found")
+              site = call("Hosting site", host + site_path + "/" + PROJECT)
+              require(site.get("name") in expected, "Hosting site identity mismatch")
+              channel = call("Hosting live channel", host + "sites/" + PROJECT + "/channels/live")
+              release = channel.get("release") or {}
+              version = (release.get("version") or {}).get("name", "")
+              require(bool(re.fullmatch(r"sites/" + PROJECT + r"/versions/[A-Za-z0-9_-]+", version)),
+                      "Hosting live version missing or invalid")
+              report("- Hosting live version: " + version.rsplit("/", 1)[-1])
+              rules = "https://firebaserules.googleapis.com/v1/"
+              current = call("Rules release", rules + "projects/" + PROJECT + "/releases/cloud.firestore")
+              ruleset = current.get("rulesetName", "")
+              require(bool(re.fullmatch(r"projects/(?:" + PROJECT + "|" + NUMBER + r")/rulesets/[A-Za-z0-9_-]+", ruleset)),
+                      "Ruleset identity missing or invalid")
+              source = call("Rules source", rules + ruleset).get("source", {}).get("files", [])
+              require(bool(source) and all(isinstance(f.get("content"), str) and isinstance(f.get("name"), str) for f in source),
+                      "Rules source incomplete")
+              canonical = json.dumps(sorted((f["name"], f["content"].replace("\r\n", "\n")) for f in source),
+                                     ensure_ascii=False, separators=(",", ":"))
+              report("- Rules source SHA-256 (sorted name/content JSON, LF): " + hashlib.sha256(canonical.encode()).hexdigest())
+              appcheck = call("App Check", "https://firebaseappcheck.googleapis.com/v1beta/projects/" + NUMBER +
+                              "/services/firestore.googleapis.com")
+              require(appcheck.get("name") == "projects/" + NUMBER + "/services/firestore.googleapis.com"
+                      and appcheck.get("enforcementMode") == "ENFORCED", "Firestore App Check identity or enforcement unknown")
+              report("- Firestore App Check: ENFORCED")
+              now = dt.datetime.now(dt.timezone.utc)
+              local = now.astimezone(ZoneInfo("America/Los_Angeles"))
+              start = local.replace(hour=0, minute=0, second=0, microsecond=0)
+              report("- Pacific quota day window (UTC): " + utc(start) + " to " + utc(now))
+              # Use the already verified project number as the canonical parent.
+              # Retain the explicit project selector to avoid cross-project scope reads.
+              mon = "https://monitoring.googleapis.com/v3/projects/" + NUMBER + "/"
+              unknown_metrics = []
+              for verb in ("read", "write", "delete"):
+                  metric = "firestore.googleapis.com/document/" + verb + "_ops_count"
+                  descriptor = call("Monitoring descriptor " + verb, mon + "metricDescriptors/" + metric)
+                  require(descriptor.get("type") == metric and descriptor.get("metricKind") == "DELTA"
+                          and descriptor.get("valueType") == "INT64", "Unexpected metric definition " + verb)
+                  query = {
+                      "filter": 'project = "' + PROJECT + '" AND metric.type = "' + metric +
+                                '" AND resource.type = "firestore.googleapis.com/Database" AND resource.labels.database_id = "(default)"',
+                      "interval.startTime": utc(start), "interval.endTime": utc(now),
+                      "view": "FULL", "pageSize": "10000",
+                  }
+                  series = call("Monitoring " + verb, mon + "timeSeries", query)
+                  require(not series.get("nextPageToken") and not series.get("executionErrors"),
+                          "Monitoring response incomplete " + verb)
+                  count, points, latest = 0, 0, ""
+                  for ts in series.get("timeSeries", []):
+                      resource = ts.get("resource", {})
+                      labels = resource.get("labels", {})
+                      require(resource.get("type") == "firestore.googleapis.com/Database"
+                              and ts.get("metric", {}).get("type") == metric
+                              and labels.get("resource_container") in (PROJECT, NUMBER, "projects/" + PROJECT, "projects/" + NUMBER)
+                              and labels.get("database_id") == "(default)", "Unexpected monitoring resource")
+                      for point in ts.get("points", []):
+                          interval = point.get("interval", {})
+                          value = int(point["value"]["int64Value"])
+                          end = interval["endTime"]
+                          require(value >= 0 and bool(re.fullmatch(r"[0-9T:.Z-]+", end)), "Unexpected monitoring point")
+                          count += value
+                          points += 1
+                          latest = max(latest, end)
+                  if points:
+                      report("- Observed " + verb + " operations: " + str(count) + "; points " + str(points) +
+                             "; latest " + latest + " (not exact billing quota)")
+                  else:
+                      report("- Observed " + verb + " operations: UNKNOWN (no data points)")
+                      unknown_metrics.append(verb)
+              report("- Monitoring timeSeries API responses: 3/3 accepted")
+              require(not unknown_metrics, "Monitoring usage incomplete (no data points; not zero)")
+              report("## Result: read-only API probe completed; deployment remains HOLD")
+              report("Cloud telemetry is delayed and is not the quota ledger. Production billing, exact remaining quota,")
+              report("existing room safety, original lease release, rollback and deployment permissions are not verified.")
+          
+          if __name__ == "__main__":
+              try:
+                  main()
+              except Stop as e:
+                  report("## HOLD: " + str(e))
+                  sys.exit(1)
+              except Exception:
+                  report("## HOLD: unexpected response or local processing error")
+                  sys.exit(1)
+          PY
+  offline-preflight-check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compile exact embedded preflight and exercise offline fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'TEST'
+          import io
+          import json
+          import os
+          import pathlib
+          import tempfile
+          import textwrap
+          import unittest
+          import urllib.error
+          from unittest.mock import patch
+          
+          path = pathlib.Path(".github/workflows/staging-final-04.yml")
+          source = path.read_text(encoding="utf-8")
+          payload = textwrap.dedent(source.split("          python3 - <<'PY'\n", 1)[1].split("\n          PY\n", 1)[0])
+          code = compile(payload, str(path) + ":preflight", "exec")
+          project = "moqi-party-staging"
+          number = "608129531009"
+          
+          class FakeResponse(io.BytesIO):
+              pass
+          
+          class ProbeTests(unittest.TestCase):
+              def setUp(self):
+                  self.tmp = tempfile.TemporaryDirectory()
+                  self.addCleanup(self.tmp.cleanup)
+                  self.summary = pathlib.Path(self.tmp.name) / "summary"
+                  self.ns = {"__name__": "offline_probe"}
+                  with patch.dict(os.environ, {"PROBE_TOKEN": "fake-test-token", "GITHUB_STEP_SUMMARY": str(self.summary)}):
+                      exec(code, self.ns)
+                  self.mode = "normal"
+                  self.calls = []
+                  self.ns["call"] = self.fake_call
+          
+              def fake_call(self, label, url, params=None, iam_test=None):
+                  self.calls.append(label)
+                  self.assertNotIn("projects/moqi-party/", url)
+                  if label == "Project identity":
+                      self.assertTrue(url.endswith(number))
+                      return {"projectId": project if self.mode != "wrong_project" else "wrong", "name": "projects/" + number}
+                  if label == "Billing":
+                      return {} if self.mode == "unknown_billing" else {"billingEnabled": self.mode == "billing"}
+                  if label == "IAM capability test":
+                      self.assertEqual(iam_test, self.ns["ALLOWED"] | self.ns["DENIED"])
+                      granted = set(self.ns["ALLOWED"])
+                      if self.mode == "extra_permission":
+                          granted.add("datastore.entities.get")
+                      if self.mode == "missing_permission":
+                          granted.remove("firebase.projects.get")
+                      return {"permissions": sorted(granted)}
+                  if label == "Firebase project":
+                      return {"projectId": project, "projectNumber": number}
+                  if label == "Hosting sites":
+                      return {"sites": [{"name": "projects/" + number + "/sites/" + project}]}
+                  if label == "Hosting site":
+                      return {"name": "projects/" + number + "/sites/" + project}
+                  if label == "Hosting live channel":
+                      if self.mode == "hosting_denied":
+                          raise self.ns["Stop"]("Hosting live channel: HTTP 403")
+                      return {"release": {"version": {"name": "sites/" + project + "/versions/fixture"}}}
+                  if label == "Rules release":
+                      return {"rulesetName": "projects/" + (number if self.mode != "foreign_rules" else "999") + "/rulesets/fixture"}
+                  if label == "Rules source":
+                      return {"source": {"files": [{"name": "firestore.rules", "content": "fixture"}]}}
+                  if label == "App Check":
+                      return {"name": "projects/" + number + "/services/firestore.googleapis.com",
+                              "enforcementMode": "UNENFORCED" if self.mode == "appcheck_off" else "ENFORCED"}
+                  if label.startswith("Monitoring descriptor "):
+                      return {"type": url.split("metricDescriptors/")[1], "metricKind": "DELTA", "valueType": "INT64"}
+                  if label.startswith("Monitoring "):
+                      self.assertEqual(url, "https://monitoring.googleapis.com/v3/projects/" + number + "/timeSeries")
+                      self.assertIn('project = "' + project + '"', params["filter"])
+                      if self.mode == "partial_metrics":
+                          return {"nextPageToken": "fixture"}
+                      if self.mode == "no_metrics":
+                          return {}
+                      metric = "firestore.googleapis.com/document/" + label.split()[-1] + "_ops_count"
+                      return {"timeSeries": [{"metric": {"type": metric}, "resource": {"type": "firestore.googleapis.com/Database", "labels": {"resource_container": number if self.mode != "foreign_metric" else "999", "database_id": "(default)"}},
+                          "points": [{"interval": {"endTime": "2026-11-30T10:00:00Z"}, "value": {"int64Value": "2"}}]}]}
+                  self.fail("Unexpected fixture request: " + label)
+          
+              def output(self):
+                  return self.summary.read_text(encoding="utf-8")
+          
+              def test_normal(self):
+                  self.ns["main"]()
+                  self.assertIn("Observed read operations: 2", self.output())
+                  self.assertIn("deployment remains HOLD", self.output())
+                  self.assertNotIn("fake-test-token", self.output())
+          
+              def test_missing_metrics_not_zero(self):
+                  self.mode = "no_metrics"
+                  with self.assertRaises(self.ns["Stop"]):
+                      self.ns["main"]()
+                  self.assertEqual(self.output().count("UNKNOWN (no data points)"), 3)
+                  self.assertIn("API responses: 3/3 accepted", self.output())
+          
+              def test_fail_closed_cases(self):
+                  for mode, last in [
+                      ("wrong_project", "Project identity"), ("billing", "Billing"),
+                      ("unknown_billing", "Billing"), ("extra_permission", "IAM capability test"),
+                      ("missing_permission", "IAM capability test"), ("hosting_denied", "Hosting live channel"),
+                      ("foreign_rules", "Rules release"), ("appcheck_off", "App Check"),
+                      ("partial_metrics", "Monitoring read"), ("foreign_metric", "Monitoring read"),
+                  ]:
+                      with self.subTest(mode=mode):
+                          self.mode, self.calls = mode, []
+                          with self.assertRaises(self.ns["Stop"]):
+                              self.ns["main"]()
+                          self.assertEqual(self.calls[-1], last)
+          
+              def test_request_boundary(self):
+                  ns = {"__name__": "offline_probe"}
+                  with patch.dict(os.environ, {"PROBE_TOKEN": "fake-test-token", "GITHUB_STEP_SUMMARY": str(self.summary)}):
+                      exec(code, ns)
+                  class Opener:
+                      def open(self, req, timeout):
+                          self.request = req
+                          return FakeResponse(b"{}")
+                  opener = Opener()
+                  ns["opener"] = opener
+                  ns["call"]("fixture", ns["BASE"] + number)
+                  self.assertEqual(opener.request.get_method(), "GET")
+                  with self.assertRaises(ns["Stop"]):
+                      ns["call"]("fixture", "https://example.invalid", iam_test={"fixture"})
+                  ns["call"]("fixture", ns["BASE"] + project + ":testIamPermissions", iam_test={"firebase.projects.get"})
+                  self.assertEqual(opener.request.get_method(), "POST")
+                  self.assertEqual(json.loads(opener.request.data), {"permissions": ["firebase.projects.get"]})
+          
+              def test_error_categories_and_redaction(self):
+                  ns = self.ns
+                  def error(reason, domain="googleapis.com", message="secret-test-marker"):
+                      obj = {"error": {"message": message, "details": [{
+                          "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+                          "reason": reason, "domain": domain,
+                          "metadata": {"consumer": "secret-test-marker"}
+                      }]}}
+                      return urllib.error.HTTPError("https://example.invalid/secret-test-marker", 403,
+                          "secret-test-marker", {}, io.BytesIO(json.dumps(obj).encode()))
+                  for reason in ("BILLING_DISABLED", "USER_PROJECT_DENIED", "IAM_PERMISSION_DENIED",
+                                 "SERVICE_DISABLED", "ACCESS_TOKEN_SCOPE_INSUFFICIENT"):
+                      self.assertEqual(ns["safe_error_category"](error(reason)), reason)
+                  self.assertEqual(ns["safe_error_category"](error("secret-test-marker")), "UNKNOWN_403")
+                  self.assertEqual(ns["safe_error_category"](error("BILLING_DISABLED", "untrusted.example")), "UNKNOWN_403")
+                  self.assertEqual(ns["safe_error_category"](error("unknown", message="Billing check failed for project secret-test-marker")),
+                                   "BILLING_MESSAGE_HINT")
+                  for body in (b"invalid JSON", b"x" * 65537):
+                      exc = urllib.error.HTTPError("https://example.invalid", 403, "", {}, io.BytesIO(body))
+                      self.assertEqual(ns["safe_error_category"](exc), "UNKNOWN_403")
+                  real = {"__name__": "offline_probe"}
+                  with patch.dict(os.environ, {"PROBE_TOKEN": "fake-test-token", "GITHUB_STEP_SUMMARY": str(self.summary)}):
+                      exec(code, real)
+                  class DenyingOpener:
+                      calls = 0
+                      def open(self, req, timeout):
+                          self.calls += 1
+                          raise error("BILLING_DISABLED")
+                  opener = DenyingOpener()
+                  real["opener"] = opener
+                  with self.assertRaises(real["Stop"]) as cm:
+                      real["call"]("Monitoring read", "https://monitoring.googleapis.com/v3/projects/" + number + "/timeSeries")
+                  self.assertEqual(str(cm.exception), "Monitoring read: HTTP 403 [BILLING_DISABLED]")
+                  self.assertEqual(opener.calls, 1)
+                  self.assertNotIn("secret-test-marker", str(cm.exception))
+
+          unittest.main(verbosity=2)
+          TEST
