@@ -69,3 +69,11 @@ test('large-room list affordance applies only to 30/50 online rooms, retaining a
  }
  state.mode='demo';assert.equal(api.largeRoomListAttrs('roster','完整名單'),'');
 });
+
+test('capacity picker defaults to 20 when stale preference exceeds allowed cap, explains server authority',()=>{
+ const html=new Function('state','P3_PUBLIC_CAPACITY',picker+'\nreturn capacityPicker();')({maxPlayers:50},30);
+ assert.match(html,/<option value="20" selected>/);
+ assert.doesNotMatch(html,/<option value="50"/);
+ assert.match(html,/aria-describedby="capacity-policy-note"/);
+ assert.match(html,/以伺服器目前開放狀態為準/);
+});

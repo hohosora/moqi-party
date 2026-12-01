@@ -712,8 +712,8 @@
   // HOST_CREATE_PROGRESS_END
   function capacityPicker(){
     if(P3_PUBLIC_CAPACITY===20)return '';
-    const selected=state.maxPlayers||20;
-    return `<label class="field space-top"><span>房間人數上限（含主持人）</span><select name="maxPlayers">${[20,30,50].filter(n=>n<=P3_PUBLIC_CAPACITY).map(n=>`<option value="${n}" ${n===selected?'selected':''}>${n} 人</option>`).join('')}</select></label>`;
+    const selected=[20,30,50].includes(state.maxPlayers)&&state.maxPlayers<=P3_PUBLIC_CAPACITY?state.maxPlayers:20;
+    return `<label class="field space-top"><span>房間人數上限（含主持人）</span><select name="maxPlayers" aria-describedby="capacity-policy-note">${[20,30,50].filter(n=>n<=P3_PUBLIC_CAPACITY).map(n=>`<option value="${n}" ${n===selected?'selected':''}>${n} 人</option>`).join('')}</select><small id="capacity-policy-note" class="fineprint">選擇包含主持人的總人數；能否建立房間仍以伺服器目前開放狀態為準。</small></label>`;
   }
   function renderQuickHost(){
     const qs=prepareQuickQuestions();
