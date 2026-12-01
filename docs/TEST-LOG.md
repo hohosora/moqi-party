@@ -1,5 +1,10 @@
 # 測試紀錄
 
+## 2026-12-01 · P1-01 入房異常回歸
+
+P1-01 第二批：主工程復現已 commit 後 room read unavailable，以及 transaction/batch unknown ACK；共用讀取 helper 僅對已返回的 transient error 最多再讀2次（250/750ms），permission-denied 不重試；已確認席位但讀取耗盡提示原房恢復；未知寫入先對帳自身 server doc，非cache且無pending才確認存在，不存在或仍未知不在當次重送。原子 gate、固定 UID、競爭 fallback 條件不變。未處理永久 pending RPC 或跨分頁 inflight；未驗真實 SDK/Rules/瀏覽器。
+實際基準 app.js helper 與新增測例（自製 node:test/assert/fs adapter、替代 timer/performance、非原生 Node runner；前兩次 adapter 異常，未計入結果）舊版 9/19、候選 19/19 PASS；既有8項及新增11項，含交易/批次已提交讀回失敗、未知ACK存在/不存在、讀取耗盡、拒絕終止及cache/pending負例。非 SDK/emulator/CI。未操作正式或 staging。
+
 ## 2026-12-01 · P1-01 慢監聽定向回歸
 
 P1-01 Codex 唯讀報告已由 owner 貼回；基準 ba30784f，無 Codex commit。主工程獨立 mock 重現慢首筆快照（13s、90s內4次訂閱/0接受/blocked），首批採30s first-server 等待、已確認後 cache stale 保留12s；終端 transient 仍3次有界重試、權限拒絕停止、generation 與 server-only readiness 不變。尚待真實 SDK/瀏覽器及同 SHA CI。入房 ACK/讀回、送票 unknown、主持 pending、刷新時序未修正。
