@@ -57,3 +57,15 @@ test('entry and large-room host guidance preserves existing browser identity',()
  assert.match(lobby,/關閉舊分頁；不要清除網站資料/);
  assert.doesNotMatch(join,/localStorage\.clear\(|sessionStorage\.clear\(|location\.reload\(/);
 });
+
+test('large-room list affordance applies only to 30/50 online rooms, retaining all entries',()=>{
+ const helper=between('  function largeRoomListAttrs(','  function renderLobby(){');
+ const state={mode:'online',room:{maxPlayers:20,hostUid:'p0'},uid:'p1',players:[]};
+ const api=new Function('state','p3Capacity','esc','emojiFor',helper+';return {largeRoomListAttrs,playerPills};')(state,r=>r.maxPlayers||20,v=>String(v),()=> 'x');
+ for(const n of [20,30,50]){
+  state.room.maxPlayers=n;state.players=Array.from({length:n},(_,i)=>({uid:'p'+i,name:'玩家'+i,emoji:'x'}));
+  assert.equal((api.playerPills().match(/class="avatar-pill"/g)||[]).length,n);
+  assert.equal(api.largeRoomListAttrs('roster','完整名單').includes('tabindex="0"'),n>20);
+ }
+ state.mode='demo';assert.equal(api.largeRoomListAttrs('roster','完整名單'),'');
+});

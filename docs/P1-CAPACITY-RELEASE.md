@@ -29,8 +29,8 @@
 | 工程 | 定向驗收 | 目前狀態 |
 |---|---|---|
 |P1-01|交易或批次 commit 前失敗、commit 已成功但 ACK 遺失、房間 server read 失敗、同 UID 並行、刷新/離線/晚到 ACK；未知狀態不可盲重送，唯有 server self proof 判成功；唯一玩家與席位、無重覆計數；真實網路時延統計|隔離關卡 PASS（9369822 三必要CI全過）；真實雲端/手機時延留後續 staging gate|
-|P1-02|舊20房/舊前端與新版20；舊前端加入30/50空位及超20界線；快取更新指引；最後席位、同UID、start/join、強制fallback、降低cap、maintenance，對 existing/new member 分別測試|24/24預期混版mock、3/3真實Emulator混版PASS；第二批maintenance空席與快取指引待CI，50 lower-cap截止測試須複驗|
-|P1-03|兩主持流程×20/30/50 gate；三主題、手機窄版、最大名單/排行榜、記名/不記名、計分/王牌/連勝與刷新；伺服器拒絕時不誤導|新增10個 mock 定向案例；全瀏覽器及大房完整UI未驗|
+|P1-02|舊20房/舊前端與新版20；舊前端加入30/50空位及超20界線；快取更新指引；最後席位、同UID、start/join、強制fallback、降低cap、maintenance，對 existing/new member 分別測試|隔離gate PASS（4370fd0），正式快取與回退留P1-07|
+|P1-03|兩主持流程×20/30/50 gate；三主題、手機窄版、最大名單/排行榜、記名/不記名、計分/王牌/連勝與刷新；伺服器拒絕時不誤導|第一批大房名單、排行榜、記名UI及12瀏覽器案例已提交；定向12/12，真實browser CI待驗|
 |P1-04|兩專案 Spark、當期用量及背景、單場6/8/10/12回合和多房間正常/高負載，實際雲端用量校正及20%保留；拒絕/重連額外成本計入|基線、公式與HOLD規則已確認；缺合法雲端校正|
 |P1-05|先30人獨立 staging 授權；合法不同身分App Check、WebChannel、正常/弱網、同步、重連、完整場次、權限負例與唯一結算補證；物理裝置與SDK模擬分列|HOLD，須前置工程、可信配額及測試授權|
 |P1-06|30完成及安全決策後，獨立50人 staging 授權；同上且壓力、長時間、多主題、不同裝置|HOLD|
@@ -87,3 +87,7 @@ P1-02 第一批：已在三實際版本 admission helper 做24/24預期 mock（�
 
 P1-02 第二批：e1c6963 三歷史版本真實 loopback SDK 混版20/30/50全部PASS；UI與Rules PASS、P3 11/12，唯一 lower-cap 50 在deadlineChecks Rules L420權限拒絕，前候選相同產品程式及Rules曾PASS，未確定根因。測試以Emulator serverTimestamp取代runner Date.now作老化起點，兩host非cache/無pending讀回精確fixture再驗證截止，保留截止前拒絕/截止後成功、無重試繞過或Rules放寬，新增失敗定位。新增maintenance空席（3版本拒絕，既有成員重入、新建拒絕、恢復後同UID加入且無幽靈席）及前端新舊分頁指引，保留原瀏覽器/網站資料，不自動刷新，不宣稱舊分頁即時更新。index app.js cache key 20261201-p1-compat-2。picker/guard/guidance JS adapter 11/11，語法通過；新增SDK、瀏覽器CI待實際回執。正式20/Rules/雲端不變。
 安全回退：先降低新建／新准入上限（必要時 maintenance），保持已有房間容量與V3 Rules，驗證舊房成員重連、作答、結算、切題；前端最低回退基線需支援既有30/50房（不得回退至pre-P0 81216f9）；優先保留P1-01已驗收9369822。待所有活躍大房結束或取得向下相容證據，才可進一步調整。切勿清網站資料或強制更新遊戲中分頁。正式發布仍需人工核准、真實雲端/快取證據。
+
+## P1-03 第一批
+
+P1-03 第一批：P1-02隔離gate 4370fd0 三必要CI全過，正式快取/回退留P1-07。30/50 online大房名單、記名結果與排行榜使用可鍵盤聚焦且獨立垂直捲動區，暱稱換行、不裁減資料；同房同phase/round重繪維持清單捲動與排行榜展開；新題隔離。記名查找改Map（不新增Firestore讀取）。沿用三款主題、計分、權限、20人正式cap。更新app與ui-clarity資產key。12個320px mock SDK browser案例（30/50×三主題×host/guest）涵蓋lobby、voting、reveal、named/anonymous、完整/最終rank及捲動保持，未執行瀏覽器；JS adapter 12/12、語法通過。P1-04獨立研究指令已由owner派發，唯讀無Writer。

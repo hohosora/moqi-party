@@ -42,13 +42,15 @@ async function main(){
   privateCases.push({width:390,host:true,privateRoom:true,theme:'panel',lateClock:true,exhaustedClock:true});
   privateCases.push({width:390,host:false,privateRoom:true,theme:'party',joinDenied:true});
   for(const reloadStage of ['before-submit','pending-absent','committed-no-ack','after-ack'])privateCases.push({width:390,host:false,privateRoom:true,theme:'party',reloadStage});
-  for(const {width,host,privateRoom=false,theme='party',lateClock=false,exhaustedClock=false,joinDenied=false,reloadStage=null} of [{width:390,host:false},{width:1280,host:false},{width:390,host:true},...privateCases]){
+  for(const theme of ['party','panel','minimal'])for(const capacity of [30,50])for(const host of [true,false])privateCases.push({width:320,host,privateRoom:true,theme,capacity,largeRoom:true});
+  for(const {width,host,privateRoom=false,theme='party',lateClock=false,exhaustedClock=false,joinDenied=false,reloadStage=null,capacity=20,largeRoom=false} of [{width:390,host:false},{width:1280,host:false},{width:390,host:true},...privateCases]){
    const ctx=await browser.newContext({viewport:{width,height:844}}),page=await ctx.newPage(),errors=[];
    page.on('pageerror',e=>errors.push(String(e)));
-   await ctx.addInitScript(({host,privateRoom,theme,lateClock,exhaustedClock,joinDenied})=>{
-    const players=Array.from({length:20},(_,i)=>({uid:'p'+i,name:'玩家'+i,emoji:'😎',joinedAt:i}));
+   await ctx.addInitScript(({host,privateRoom,theme,lateClock,exhaustedClock,joinDenied,capacity,largeRoom})=>{
+    const players=Array.from({length:capacity},(_,i)=>({uid:'p'+i,name:largeRoom?'長暱稱ABCDEFGHI'+String(i).padStart(2,'0'):'玩家'+i,emoji:'😎',joinedAt:i}));
     if(privateRoom)players[0].name='測試長暱稱ABCDEFGHI';
     const m=window.__recoveryMock={players,writes:[],updates:[],subs:[],rawReads:0,votes:(host||privateRoom)?[{uid:'p0',roundIndex:0,choice:0,guess:0,double:false,at:Date.now()}]:[],room:{hostUid:host?'p1':'p0',phase:'voting',roundIndex:0,totalRounds:6,seconds:45,questions:Array.from({length:6},(_,i)=>({q:'測試題 '+i,a:['A','B','C','D'],talk:'分享'})),scores:Object.fromEntries(players.map(p=>[p.uid,0])),streaks:{},usedDoubles:{},lastResult:null,deadline:Date.now()+60000,theme}};
+    if(largeRoom){m.room.maxPlayers=capacity;m.room.phase='lobby';m.room.roundIndex=-1;}
     // Synthetic backend state is carried across navigation separately from app state.
     const fixture=JSON.parse(sessionStorage.getItem('moqi-recovery-test-fixture')||'null');
     if(fixture)m.votes=fixture;
@@ -60,7 +62,7 @@ async function main(){
     m.listSnap=(arr,cache)=>({size:arr.length,metadata:m.meta(cache),docs:arr.map(v=>({id:v.uid,data:()=>structuredClone(v),metadata:m.meta(cache)}))});
     m.send=a=>{if(!a||a.off)return;if(a.k==='room')a.next(m.roomSnap(false));else if(a.k==='players')a.next(m.listSnap(m.players,false));else if(a.k==='own-vote'){const v=m.votes.find(v=>v.uid+'_'+v.roundIndex===a.ref.split('/').at(-1));a.next({metadata:m.meta(false),exists:()=>!!v,data:()=>structuredClone(v)});}else if(a.k==='receipts')a.next(m.listSnap(m.votes.filter(v=>v.roundIndex===a.ref.round).map(({uid,roundIndex})=>({uid,roundIndex})),false));else a.next(m.listSnap(m.votes.filter(v=>v.roundIndex===a.ref.round),false));};
     m.live=k=>m.subs.filter(a=>a.k===k&&!a.off).at(-1);
-   },{host,privateRoom,theme,lateClock,exhaustedClock,joinDenied});
+   },{host,privateRoom,theme,lateClock,exhaustedClock,joinDenied,capacity,largeRoom});
    await ctx.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin===url)return r.continue();const key=u.pathname.split('/').at(-1);if(u.hostname==='www.gstatic.com'&&modules[key])return r.fulfill({status:200,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:modules[key]});return r.abort();});
    await page.goto(url+'/?room=ABC234',{waitUntil:'domcontentloaded'});
    await page.locator('[name="nickname"]').fill('測試玩家');
@@ -79,6 +81,51 @@ async function main(){
     assert.deepEqual(errors,[]);console.log('PASS join denial: maintenance guidance, unchanged count, existing member rejoin');await ctx.close();continue;
    }
    await page.waitForFunction(()=>document.getElementById('room-connection-status')?.textContent.includes('房間已同步'));
+   if(largeRoom){
+    const fits=async(selector)=>assert.ok(await page.locator(selector).evaluateAll(els=>els.length>0&&els.every(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth+1)),theme+' '+capacity+' '+selector+' horizontal overflow');
+    const scrollable=async(kind,count,rows)=>{
+     const list=page.locator('[data-large-list="'+kind+'"]');await list.waitFor();
+     assert.equal(await list.locator(rows).count(),count);
+     assert.ok(await list.evaluate(el=>el.scrollHeight>el.clientHeight&&el.clientHeight<=440));
+     await list.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+     assert.ok(await list.evaluate(el=>el.scrollTop>0));
+     await fits(rows);
+    };
+    await scrollable('roster',capacity,'.avatar-pill');
+    assert.equal(await page.locator('[data-action="start"]').count(),host?1:0);
+    await page.evaluate(()=>{const m=window.__recoveryMock;m.send(m.live('players'));});
+    assert.ok(await page.locator('[data-large-list="roster"]').evaluate(el=>el.scrollTop>0),'Roster scroll survives same-phase snapshot');
+    await page.evaluate(()=>{const m=window.__recoveryMock;m.room.phase='voting';m.room.roundIndex=0;m.room.roundStartedAt=m.realNow();m.send(m.live('room'));});
+    await page.locator('#timer').waitFor();
+    assert.equal(await page.locator('.named-vote-entry,[data-action="named-votes"]').count(),0);
+    // Settle through the real client for host; guest receives authoritative mock result.
+    if(host){
+     await page.locator('.host-vote-tools summary').click();
+     await page.locator('[data-action="reveal"]').click();
+     await page.locator('[data-action="next"]').waitFor();
+     assert.equal(await page.locator('.named-vote-entry').count(),0);
+     await page.locator('[data-action="named-votes"]').click();
+     await scrollable('named',capacity,'.named-vote-entry');
+     assert.equal(await page.evaluate(()=>window.__recoveryMock.rawReads),1);
+     await page.locator('[data-action="anonymous-votes"]').click();
+     assert.equal(await page.locator('.named-vote-entry').count(),0);
+    }else{
+     await page.evaluate(()=>{const m=window.__recoveryMock;m.room.phase='reveal';m.room.lastResult={counts:[1,0,0,0],top:[0],cold:[],totalVotes:1,gains:{}};m.send(m.live('room'));});
+     await page.locator('.quick-ranking').waitFor();
+     assert.equal(await page.locator('.named-vote-entry,[data-action="named-votes"]').count(),0);
+     assert.equal(await page.evaluate(()=>window.__recoveryMock.rawReads),0);
+    }
+    await page.locator('.full-rank-toggle summary').click();
+    await scrollable('ranking',capacity,'.rank-item');
+    await page.evaluate(()=>{const m=window.__recoveryMock;m.send(m.live('players'));});
+    assert.equal(await page.locator('.full-rank-toggle').evaluate(el=>el.open),true);
+    assert.ok(await page.locator('[data-large-list="ranking"]').evaluate(el=>el.scrollTop>0));
+    await page.evaluate(()=>{const m=window.__recoveryMock;m.room.phase='finished';m.send(m.live('room'));});
+    await page.getByText('最終排行榜',{exact:false}).waitFor();await scrollable('ranking',capacity,'.rank-item');
+    assert.deepEqual(errors,[]);
+    console.log('PASS large-room UI '+capacity+' '+theme+' '+(host?'host':'guest')+' '+width+'px (mock SDK)');
+    await ctx.close();continue;
+   }
    if(reloadStage){
     const choose=async()=>{await page.locator('[data-choice="1"]').click();await page.locator('[data-guess="2"]').click();};
     await choose();

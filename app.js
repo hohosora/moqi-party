@@ -748,11 +748,15 @@
       <details class="how-to-play"><summary>📘 查看本場計分規則</summary>${scoringRules()}<p class="fineprint">Gemini 的生成題數會跟著首頁選擇的遊戲題數，也能在題庫管理多準備幾題。</p></details>
     `);
   }
-  function playerPills(){return state.players.map(p=>`<div class="avatar-pill"><span class="avatar-circle">${esc(p.emoji||emojiFor(p.uid))}</span>${esc(p.name)}${p.uid===state.room?.hostUid?'<span class="host-badge">房主</span>':''}${p.uid===state.uid?'<span class="host-badge">你</span>':''}</div>`).join('');}
+  function largeRoomListAttrs(kind,label){
+    return state.mode==='online'&&p3Capacity(state.room)>20
+      ?' data-large-list="'+kind+'" tabindex="0" role="region" aria-label="'+label+'"':'';
+  }
+  function playerPills(){return state.players.map(p=>`<div class="avatar-pill"><span class="avatar-circle">${esc(p.emoji||emojiFor(p.uid))}</span><span class="avatar-name">${esc(p.name)}</span>${p.uid===state.room?.hostUid?'<span class="host-badge">房主</span>':''}${p.uid===state.uid?'<span class="host-badge">你</span>':''}</div>`).join('');}
   function renderLobby(){
     if(tutorialActive())return renderTutorialLobby();
     const n=state.players.length, host=isHost();
-    return surface(`${title(state.mode==='demo'?'歡迎來到示範局！':'人都到齊了嗎？',state.mode==='demo'?'12 位虛擬玩家已到場。先試試荒謬投票和排行榜，正式活動再開多人房間。':'分享房間網址，讓大家用手機填入暱稱一起加入。')}<div class="card section-gap">${state.mode==='demo'?`<div class="info-box">🎭 <strong>這是單人示範模式</strong>，不能邀請朋友加入；正式多人遊戲請回首頁，選擇主持或加入遊戲。</div>`:`<div class="lobby-code"><div><div class="eyebrow">房間代碼</div><div class="code-digits">${esc(state.roomCode)}</div></div><button class="btn dark small-btn" data-action="copy">🔗 複製邀請</button></div><p class="share-link space-top">${esc(inviteUrl())}</p>`}<div class="split space-top"><h2 class="mini-heading tight">👋 已到場 ${n} 人</h2><span class="chip ${n>=10?'mint':'yellow'}">${state.mode==='demo'?'建議 10–20 人':`容量 ${p3Capacity(state.room)} 人`}</span></div><div class="avatars space-top">${playerPills()||'<p class="empty">正在等待大家加入…</p>'}</div>${host?`${themePicker(true)}${heroControls(true)}`:`<p class="room-theme-label">🎨 本房間風格：${esc(THEME_NAMES[normalizeTheme(state.room.theme)])}</p>`}<div class="divider"></div><div class="split"><span class="muted">${state.room.totalRounds} 題 × 每題 ${state.room.seconds} 秒</span><span class="chip">${state.mode==='demo'?'🎭 示範模式':'🌐 即時連線'}</span></div><div class="space-top">${host?`${state.room.quickMode?'<p class="quick-host-tip">🎤 主持小提醒：先把邀請連結傳給大家，確認人數到齊，再按開始。遊戲會自動計時，開獎後記得邀請自願分享。</p>':''}<button class="btn full" data-action="start" ${n<2?'disabled':''}>🔥 開始荒謬挑戰（${n} 人）</button><p class="fineprint">主持人也能參賽。請所有玩家從邀請連結重新開啟最新版。開始後不接受新玩家加入；玩家中途離開會保留原有分數。</p>${state.mode==='online'&&p3Capacity(state.room)>20?'<p class="fineprint">大房間提醒：若有人仍看到 20 人已滿，請他用原本的瀏覽器重新開啟邀請連結並關閉舊分頁；不要清除網站資料。</p>':''}`:`<div class="info-box">⏳ 房主正在準備中！先看看今天會與誰展開默契大戰。</div>`}</div></div><div class="space-top"><button class="btn tertiary full" data-action="leave">← 回首頁</button></div>`, `<span class="status-tag">${esc(state.roomCode)}</span>`);
+    return surface(`${title(state.mode==='demo'?'歡迎來到示範局！':'人都到齊了嗎？',state.mode==='demo'?'12 位虛擬玩家已到場。先試試荒謬投票和排行榜，正式活動再開多人房間。':'分享房間網址，讓大家用手機填入暱稱一起加入。')}<div class="card section-gap">${state.mode==='demo'?`<div class="info-box">🎭 <strong>這是單人示範模式</strong>，不能邀請朋友加入；正式多人遊戲請回首頁，選擇主持或加入遊戲。</div>`:`<div class="lobby-code"><div><div class="eyebrow">房間代碼</div><div class="code-digits">${esc(state.roomCode)}</div></div><button class="btn dark small-btn" data-action="copy">🔗 複製邀請</button></div><p class="share-link space-top">${esc(inviteUrl())}</p>`}<div class="split space-top"><h2 class="mini-heading tight">👋 已到場 ${n} 人</h2><span class="chip ${n>=10?'mint':'yellow'}">${state.mode==='demo'?'建議 10–20 人':`容量 ${p3Capacity(state.room)} 人`}</span></div><div class="avatars space-top"${largeRoomListAttrs('roster','完整玩家名單，可捲動')}>${playerPills()||'<p class="empty">正在等待大家加入…</p>'}</div>${host?`${themePicker(true)}${heroControls(true)}`:`<p class="room-theme-label">🎨 本房間風格：${esc(THEME_NAMES[normalizeTheme(state.room.theme)])}</p>`}<div class="divider"></div><div class="split"><span class="muted">${state.room.totalRounds} 題 × 每題 ${state.room.seconds} 秒</span><span class="chip">${state.mode==='demo'?'🎭 示範模式':'🌐 即時連線'}</span></div><div class="space-top">${host?`${state.room.quickMode?'<p class="quick-host-tip">🎤 主持小提醒：先把邀請連結傳給大家，確認人數到齊，再按開始。遊戲會自動計時，開獎後記得邀請自願分享。</p>':''}<button class="btn full" data-action="start" ${n<2?'disabled':''}>🔥 開始荒謬挑戰（${n} 人）</button><p class="fineprint">主持人也能參賽。請所有玩家從邀請連結重新開啟最新版。開始後不接受新玩家加入；玩家中途離開會保留原有分數。</p>${state.mode==='online'&&p3Capacity(state.room)>20?'<p class="fineprint">大房間提醒：若有人仍看到 20 人已滿，請他用原本的瀏覽器重新開啟邀請連結並關閉舊分頁；不要清除網站資料。</p>':''}`:`<div class="info-box">⏳ 房主正在準備中！先看看今天會與誰展開默契大戰。</div>`}</div></div><div class="space-top"><button class="btn tertiary full" data-action="leave">← 回首頁</button></div>`, `<span class="status-tag">${esc(state.roomCode)}</span>`);
   }
   function choiceButtons(field,selected,q){return `<div class="option-grid">${q.a.map((a,i)=>`<button type="button" class="option ${selected===i?(field==='choice'?'selected':'guess-selected'):''}" data-${field}="${i}" aria-pressed="${selected===i}"><span class="option-letter">${'ABCD'[i]}</span><span>${esc(a)}</span></button>`).join('')}</div>`;}
   function roundHeader(){return `<div class="round-header"><span class="chip yellow">第 ${state.room.roundIndex+1}／${state.room.totalRounds} 題</span><span class="rank-pill">🏅 第 ${myRank()||'–'} 名 · ${myScore()} 分</span></div><div class="progress" aria-label="題目進度"><div style="width:${Math.round(100*(state.room.roundIndex+1)/state.room.totalRounds)}%"></div></div>`;}
@@ -919,7 +923,7 @@
     const top=sorted.slice(0,3), pad=3-top.length;
     const podium=p=>p?`<div class="podium ${sorted[0]?.uid===p.uid?'first':''}"><div class="medal">${sorted.indexOf(p)===0?'🥇':sorted.indexOf(p)===1?'🥈':'🥉'}</div><div class="person">${esc(p.emoji||emojiFor(p.uid))}</div><div class="name">${esc(p.name)}${p.uid===state.uid?' (你)':''}</div><div class="points">${safeScore(map[p.uid])}</div><div class="fineprint">分</div></div>`:'<div></div>';
     const slots=[top[1]||null,top[0]||null,top[2]||null];
-    return `<section class="card section-gap"><div class="split"><h2 class="mini-heading tight">🏆 ${compact?'即時排行榜':'最終排行榜'}</h2><span class="chip yellow">${sorted.length} 位玩家</span></div><div class="leader-top">${slots.map(podium).join('')}</div><div class="rank-list">${sorted.map((p,i)=>`<div class="rank-item ${p.uid===state.uid?'me':''}"><span class="rank-index">${i+1}</span><span>${esc(p.emoji||emojiFor(p.uid))}</span><span class="rank-name">${esc(p.name)} ${p.uid===state.uid?'👈':''}</span><span class="rank-points">${safeScore(map[p.uid])} 分</span></div>`).join('')}</div></section>`;
+    return `<section class="card section-gap"><div class="split"><h2 class="mini-heading tight">🏆 ${compact?'即時排行榜':'最終排行榜'}</h2><span class="chip yellow">${sorted.length} 位玩家</span></div><div class="leader-top">${slots.map(podium).join('')}</div><div class="rank-list"${largeRoomListAttrs('ranking','完整排行榜，可捲動')}>${sorted.map((p,i)=>`<div class="rank-item ${p.uid===state.uid?'me':''}"><span class="rank-index">${i+1}</span><span>${esc(p.emoji||emojiFor(p.uid))}</span><span class="rank-name">${esc(p.name)} ${p.uid===state.uid?'👈':''}</span><span class="rank-points">${safeScore(map[p.uid])} 分</span></div>`).join('')}</div></section>`;
   }
   // 平時只顯示前三名及自己的名次，完整名單在最後一頁（或玩家主動展開）查看。
   function renderQuickRanking(){
@@ -949,12 +953,13 @@
     if(state.mode!=='online'||!isHost()||state.room?.votePrivacy!==1||state.room.phase!=='reveal')return '';
     const q=question(), records=state.namedVotes;
     if(!state.namedVisible||records===null)return '<section class="card section-gap named-vote-panel"><h2 class="mini-heading">主持人專用 · 不記名結果</h2><p class="fineprint">僅在開獎計分後查看記名答案，邀請玩家自願分享。</p><button class="btn secondary full" data-action="named-votes">切換為記名結果</button></section>';
+    const byUid=new Map(records.map(v=>[v.uid,v]));
     const rows=state.players.map(p=>{
-      const vote=records.find(v=>v.uid===p.uid);
+      const vote=byUid.get(p.uid);
       const details=vote?'<div class="named-vote-answer"><b>選自己</b><span>'+esc(q.a[vote.choice])+'</span></div><div class="named-vote-answer"><b>猜大家</b><span>'+esc(q.a[vote.guess])+'</span></div>':'<span class="named-vote-answer">未作答</span>';
       return '<li class="named-vote-entry"><strong class="named-vote-player">'+esc(p.name)+'</strong>'+details+'</li>';
     }).join('');
-    return '<section class="card section-gap named-vote-panel"><h2 class="mini-heading">主持人專用 · 記名結果</h2><p class="fineprint">僅供邀請自願分享，不建議公開個人答案。</p><ul class="named-vote-list">'+rows+'</ul><button class="btn tertiary full space-top" data-action="anonymous-votes">切換為不記名結果</button></section>';
+    return '<section class="card section-gap named-vote-panel"><h2 class="mini-heading">主持人專用 · 記名結果</h2><p class="fineprint">僅供邀請自願分享，不建議公開個人答案。</p><ul class="named-vote-list"'+largeRoomListAttrs('named','完整記名答案，可捲動')+'>'+rows+'</ul><button class="btn tertiary full space-top" data-action="anonymous-votes">切換為不記名結果</button></section>';
   }
   async function showNamedVotes(){
     if(state.mode!=='online'||!isHost()||state.room?.votePrivacy!==1||state.room.phase!=='reveal')return;
@@ -1000,12 +1005,21 @@
     const questionKey=state.room.phase==='voting'? `${state.mode}:${state.roomCode}:${state.room.roundIndex}` :null;
     const showQuestionTop=questionKey!==null && questionKey!==state.lastVisibleQuestionKey;
     if(showQuestionTop)state.lastVisibleQuestionKey=questionKey;
+    // Preserve local scroll positions only within the same room and phase.
+    const listKey=state.mode+':'+state.roomCode+':'+state.room.phase+':'+state.room.roundIndex;
+    const previousListKey=$app.dataset.largeListKey;
+    const listScroll=new Map();
+    if(previousListKey===listKey)$app.querySelectorAll('[data-large-list]').forEach(el=>listScroll.set(el.dataset.largeList,el.scrollTop));
+    const wasRankOpen=previousListKey===listKey&&Boolean($app.querySelector('.full-rank-toggle[open]'));
     if(state.room.phase==='lobby') $app.innerHTML=renderLobby();
     else if(state.room.phase==='voting') $app.innerHTML=renderVote();
     else if(state.room.phase==='settling') $app.innerHTML=renderSettling();
     else if(state.room.phase==='reveal') $app.innerHTML=renderReveal();
     else if(state.room.phase==='finished') $app.innerHTML=renderFinished();
     else $app.innerHTML=surface('<div class="loading-page">正在同步遊戲房間…</div>');
+    $app.dataset.largeListKey=listKey;
+    if(wasRankOpen&&state.mode==='online'&&p3Capacity(state.room)>20){const rank=$app.querySelector('.full-rank-toggle');if(rank)rank.open=true;}
+    $app.querySelectorAll('[data-large-list]').forEach(el=>{if(listScroll.has(el.dataset.largeList))el.scrollTop=listScroll.get(el.dataset.largeList);});
     decorateVisibleEmoji($app);
     applyTutorialFocus();
     if(showQuestionTop){

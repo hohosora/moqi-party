@@ -1402,3 +1402,13 @@ html[data-theme="minimal"] .result-bar .bar-track .bar-text{color:#101416}
 .named-vote-answer{display:grid;gap:3px}.named-vote-answer b{font-size:.85em}.named-vote-panel button{white-space:normal;overflow-wrap:anywhere;min-height:44px}
 .vote-privacy-notice{margin:12px 0;overflow-wrap:anywhere}
 @media(max-width:560px){.named-vote-entry{grid-template-columns:minmax(0,1fr);gap:5px}}
+
+/* P1 large rooms: retain every participant; isolate vertical list scrolling. */
+html[data-theme] [data-large-list]{box-sizing:border-box;max-width:100%;min-width:0;max-height:clamp(220px,46vh,440px);overflow-y:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable;}
+html[data-theme] [data-large-list]:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+html[data-theme] [data-large-list="roster"]{align-content:flex-start;align-items:flex-start;}
+html[data-theme] [data-large-list="roster"] .avatar-pill{max-width:100%;min-width:0;flex-wrap:wrap;}
+html[data-theme] [data-large-list="roster"] .avatar-name{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal;}
+html[data-theme] [data-large-list="ranking"] .rank-name{min-width:0;overflow-wrap:anywhere;white-space:normal;}
+html[data-theme] [data-large-list="ranking"] .rank-points{flex-shrink:0;max-width:45%;overflow-wrap:anywhere;white-space:normal;}
+html[data-theme] [data-large-list="named"] .named-vote-entry{min-width:0;max-width:100%;}

@@ -1,5 +1,9 @@
 # AI 任務清單
 
+## 2026-12-01 · P1-03 第一批
+
+P1-03 第一批：P1-02隔離gate 4370fd0 三必要CI全過，正式快取/回退留P1-07。30/50 online大房名單、記名結果與排行榜使用可鍵盤聚焦且獨立垂直捲動區，暱稱換行、不裁減資料；同房同phase/round重繪維持清單捲動與排行榜展開；新題隔離。記名查找改Map（不新增Firestore讀取）。沿用三款主題、計分、權限、20人正式cap。更新app與ui-clarity資產key。12個320px mock SDK browser案例（30/50×三主題×host/guest）涵蓋lobby、voting、reveal、named/anonymous、完整/最終rank及捲動保持，未執行瀏覽器；JS adapter 12/12、語法通過。P1-04獨立研究指令已由owner派發，唯讀無Writer。
+
 ## 2026-12-01 · P1 容量開放前置整合
 
 [Issue #46](https://github.com/hohosora/moqi-party/issues/46#issuecomment-7295793778) P1-01～07 已解除20人發布前置依賴；R01–R06 摘要複驗、定向基線及 HOLD 條件見 [P1 容量發布](P1-CAPACITY-RELEASE.md)。P1-01 Codex 原始報告已接收；慢監聽首批修正及 mock 回歸完成，待同 SHA CI；入房 ACK/讀回第二批 mock 修復完成；待同SHA驗收、入房永久pending第五批 mock 完成，同分頁刷新送出標記第六批 mock 完成，4個Playwright時序及20/30/50 same-uid SDK競爭納入集中CI候選，首輪fb073d4 Rules與P3通過，UI host-vote-sync 19/20，修正測試時序後待新SHA全CI；主持結算第四批 mock 完成，待同SHA CI；送票 unknown 第三批手動只讀對帳完成 mock，仍須 CI／真實瀏覽器驗收。先隔離分支，不開放正式30/50、不重跑舊CI、Studio暫停。
