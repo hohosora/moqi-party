@@ -1,5 +1,10 @@
 # 測試紀錄
 
+## 2026-12-01 · P1-01 慢監聽定向回歸
+
+P1-01 Codex 唯讀報告已由 owner 貼回；基準 ba30784f，無 Codex commit。主工程獨立 mock 重現慢首筆快照（13s、90s內4次訂閱/0接受/blocked），首批採30s first-server 等待、已確認後 cache stale 保留12s；終端 transient 仍3次有界重試、權限拒絕停止、generation 與 server-only readiness 不變。尚待真實 SDK/瀏覽器及同 SHA CI。入房 ACK/讀回、送票 unknown、主持 pending、刷新時序未修正。
+以實際 app.js helper 及既有 connection-recovery.cjs，在隔離 JS harness 使用自製 node:test/assert/fs adapter 執行全部 14 項，候選 14/14 PASS；舊版新增慢首筆案例未通過。新增11/13/20s（有/無cache）、永無首筆有界等待、已live後重掛20s測例。非 Node 原生 runner、非真實 SDK、非雲端計費。正式及 staging 無變更。
+
 ## 2026-12-01 · P1 容量基線獨立複驗
 
 main ba30784f967658eb27343f5a0a3fc752469b7d09 與候選 a075ce8 compare 無檔案差異；P3 run 46544339150 10/10、容量 run 46544339162 6/6；同時入房30/50為29/29、49/49（4311/7292ms），六組正常/壓力12題成功。V2 proxy 20:2673/2932、30:4315/4570、50:8057/8601，不是計費。主工程以基準 app.js 實際函式及受控JS mock 查核 capacityPicker 3種 cap、create guard/payload 7組，共10/10，無網路；新增可重跑 Node 測試，尚未執行 Node runner 或瀏覽器。完整矩陣與待驗證項見 [P1 容量發布](P1-CAPACITY-RELEASE.md)。

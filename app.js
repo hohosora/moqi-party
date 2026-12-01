@@ -1484,6 +1484,9 @@
   }
   function makeSnapshotRecovery({onState=()=>{},isOnline=()=>true,now=Date.now,schedule=setTimeout,cancel=clearTimeout,random=Math.random}={}){
     const slots=new Map();let disposed=false;
+    // First server snapshot may be slow on mobile. Do not spend the terminal
+    // retry budget at the shorter post-live cache recovery threshold.
+    const firstServerWait=30000,staleServerWait=12000;
     const transient=new Set(['unavailable','deadline-exceeded','aborted','internal','unknown']);
     function status(s,value){if(s.status!==value){s.status=value;s.since=now();onState();}}
     function detach(s){s.generation++;if(s.timer!==null){cancel(s.timer);s.timer=null;}const off=s.off;s.off=null;try{off?.();}catch{}}
@@ -1495,13 +1498,13 @@
       s.timer=schedule(()=>{s.timer=null;if(!disposed&&slots.get(s.key)===s){if(isOnline())connect(s);else status(s,'retrying');}},delay);
     }
     function connect(s){
-      detach(s);status(s,'connecting');const generation=s.generation;
+      detach(s);s.connectedAt=now();s.hasServer=false;status(s,'connecting');const generation=s.generation;
       const current=()=>!disposed&&slots.get(s.key)===s&&s.generation===generation;
       const next=snap=>{
         if(!current())return;
         // Ignore cached/optimistic data: preserve last server-confirmed state.
         if(snap.metadata?.fromCache!==false||snap.metadata?.hasPendingWrites){status(s,'cached');return;}
-        s.attempts=0;status(s,'live');s.accept(snap);
+        s.hasServer=true;s.attempts=0;status(s,'live');s.accept(snap);
       };
       const fail=err=>{
         if(!current())return;
@@ -1511,13 +1514,16 @@
       try{const off=s.subscribe(next,fail);if(current())s.off=off;else off?.();}catch(err){fail(err);}
     }
     return {
-      watch(key,subscribe,accept){this.remove(key);if(disposed)return;const s={key,subscribe,accept,status:'new',since:now(),attempts:0,generation:0,timer:null,off:null};slots.set(key,s);connect(s);},
+      watch(key,subscribe,accept){this.remove(key);if(disposed)return;const s={key,subscribe,accept,status:'new',since:now(),connectedAt:now(),hasServer:false,attempts:0,generation:0,timer:null,off:null};slots.set(key,s);connect(s);},
       remove(key){const s=slots.get(key);if(s){slots.delete(key);detach(s);}},
       seal(key){const s=slots.get(key);if(s?.status!=='live')return false;detach(s);status(s,'sealed');return true;},
       offline(){if(disposed)return;for(const s of slots.values())if(s.status==='live')status(s,'cached');},
       resume(){if(disposed||!isOnline())return;for(const s of slots.values()){
         if(s.status==='retrying'&&s.timer===null)retry(s);
-        else if(['cached','connecting'].includes(s.status)&&now()-s.since>=12000){detach(s);retry(s);}
+        else if(['cached','connecting'].includes(s.status)){
+          const elapsed=now()-(s.hasServer?s.since:s.connectedAt);
+          if(elapsed>=(s.hasServer?staleServerWait:firstServerWait)){detach(s);retry(s);}
+        }
       }onState();},
       ready(keys){return !disposed&&isOnline()&&keys.every(k=>['live','sealed'].includes(slots.get(k)?.status));},
       state(){return [...slots.values()].map(s=>s.status);},

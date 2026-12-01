@@ -52,9 +52,9 @@ test('offline pauses retry; resume schedules one retry, healthy foreground does 
  x.attempts[1].next(server);x.t.advance(60000);x.r.resume();assert.equal(x.attempts.length,2);assert.equal(x.r.ready(['room']),true);
 });
 test('stale cached foreground watch refreshes without duplicating listeners',()=>{
- const x=watches();x.watch('room');x.attempts[0].next(cache);x.t.advance(12000);x.r.resume();x.r.resume();x.t.advance(1000);
- assert.equal(x.attempts.length,2);assert.equal(x.attempts[0].off,true);x.attempts[0].next(server);assert.equal(x.accepted.length,0);
- x.attempts[1].next(server);assert.equal(x.accepted.length,1);
+ const x=watches();x.watch('room');x.attempts[0].next(server);x.attempts[0].next(cache);x.t.advance(12000);x.r.resume();x.r.resume();x.t.advance(1000);
+ assert.equal(x.attempts.length,2);assert.equal(x.attempts[0].off,true);x.attempts[0].next(server);assert.equal(x.accepted.length,1);
+ x.attempts[1].next(server);assert.equal(x.accepted.length,2);
 });
 test('production wiring uses same vote ID, never awaits ACK in submitVote and gates settlement',()=>{
  const start=src.indexOf('async function submitVote(){'),end=src.indexOf('async function revealRound(',start);
@@ -83,4 +83,31 @@ test('a closed roster uses only verified session data and still requires a live 
  room.next(server);assert.equal(x.r.ready(['room','players']),true);
  x.watch('players');assert.equal(x.r.ready(['room','players']),false);
  x.attempts.at(-1).next(server);assert.equal(x.r.ready(['room','players']),true);
+});
+
+test('slow first server snapshots at 11, 13 and 20 seconds survive foreground polling',()=>{
+ for(const delay of [11000,13000,20000]){
+  for(const initialCache of [false,true]){
+   const x=watches();x.watch('room');const a=x.attempts[0];
+   if(initialCache)a.next(cache);
+   x.t.schedule(()=>{if(!a.off)a.next(server)},delay);
+   for(let i=0;i<90;i++){x.t.advance(1000);x.r.resume();}
+   assert.equal(x.attempts.length,1);assert.equal(x.accepted.length,1);
+   assert.equal(x.r.ready(['room']),true);
+  }
+ }
+});
+test('never-confirmed watch has bounded retries even with cache updates',()=>{
+ const x=watches();x.watch('room');
+ for(let i=0;i<140;i++){x.attempts.at(-1).next(cache);x.t.advance(1000);x.r.resume();}
+ assert.equal(x.attempts.length,4);assert.equal(x.accepted.length,0);
+ assert.deepEqual(x.r.state(),['blocked']);assert.equal(x.t.size(),0);
+});
+test('fresh connection after stale live watch receives a full first-snapshot window',()=>{
+ const x=watches();x.watch('room');x.attempts[0].next(server);x.attempts[0].next(cache);
+ x.t.advance(12000);x.r.resume();x.t.advance(1000);
+ const a=x.attempts[1];a.next(cache);
+ x.t.schedule(()=>{if(!a.off)a.next(server)},20000);
+ for(let i=0;i<21;i++){x.t.advance(1000);x.r.resume();}
+ assert.equal(x.attempts.length,2);assert.equal(x.accepted.length,2);assert.equal(x.r.ready(['room']),true);
 });

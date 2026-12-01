@@ -1,5 +1,9 @@
 # 專案狀態
 
+## 2026-12-01 · P1-01 首批隔離修正
+
+P1-01 Codex 唯讀報告已由 owner 貼回；基準 ba30784f，無 Codex commit。主工程獨立 mock 重現慢首筆快照（13s、90s內4次訂閱/0接受/blocked），首批採30s first-server 等待、已確認後 cache stale 保留12s；終端 transient 仍3次有界重試、權限拒絕停止、generation 與 server-only readiness 不變。尚待真實 SDK/瀏覽器及同 SHA CI。入房 ACK/讀回、送票 unknown、主持 pending、刷新時序未修正。
+
 ## 2026-12-01 · 正式20人營運發布完成／P1 接續
 
 正式 main ba30784f967658eb27343f5a0a3fc752469b7d09（PR #60）；候選18/18、正式main 5/5。公開資產8/8、兩人六題8/8及最終控制/配額/App Check 為 owner 確認，最終後台原始截圖與實際配額數字待補；不宣告20人滿載或獨立雲端稽核完成。正式維持20，P1 研究與定向驗收見 [P1 容量發布](P1-CAPACITY-RELEASE.md)，30/50各須獨立人工核准。

@@ -1,6 +1,6 @@
 # P1 容量分階段開放：主工程整合基線（2026-12-01）
 
-授權及狀態：[Issue #46](https://github.com/hohosora/moqi-party/issues/46#issuecomment-7295793778)、[20人營運發布結案](https://github.com/hohosora/moqi-party/pull/60#issuecomment-7297665526)。基準 main `ba30784f967658eb27343f5a0a3fc752469b7d09`，與候選 a075ce807332f396725d77ccc01bee796717fe79 內容相同（GitHub compare files=[]）。目前僅允許20人正式建房；30/50各需獨立人工發布核准。保留唯一 Writer、Spark、零額外支出、最小權限、Windows status-only；Studio 暫停。Codex 第一輪研究完成與消耗5%為 owner 回報，完整報告尚未接收，不重複派工或宣告已複驗。此文件採用 owner 貼回 R01–R06 摘要；未取得完整六份研究原文，以下細項為主工程新增驗收要求，非原 R06 逐字重現。
+授權及狀態：[Issue #46](https://github.com/hohosora/moqi-party/issues/46#issuecomment-7295793778)、[20人營運發布結案](https://github.com/hohosora/moqi-party/pull/60#issuecomment-7297665526)。基準 main `ba30784f967658eb27343f5a0a3fc752469b7d09`，與候選 a075ce807332f396725d77ccc01bee796717fe79 內容相同（GitHub compare files=[]）。目前僅允許20人正式建房；30/50各需獨立人工發布核准。保留唯一 Writer、Spark、零額外支出、最小權限、Windows status-only；Studio 暫停。Codex 第一輪研究原始報告已由 owner 貼回（唯讀、無 commit）；首批慢監聽已獨立 mock 複驗及修正，其餘見交接紀錄。不重複派工。此文件採用 owner 貼回 R01–R06 摘要；未取得完整六份研究原文，以下細項為主工程新增驗收要求，非原 R06 逐字重現。
 
 ## 來源與量測
 
@@ -28,7 +28,7 @@
 
 | 工程 | 定向驗收 | 目前狀態 |
 |---|---|---|
-|P1-01|交易或批次 commit 前失敗、commit 已成功但 ACK 遺失、房間 server read 失敗、同 UID 並行、刷新/離線/晚到 ACK；未知狀態不可盲重送，唯有 server self proof 判成功；唯一玩家與席位、無重覆計數；真實網路時延統計|待 Codex 原始報告；既有 recovery 與 admission-retry 重用|
+|P1-01|交易或批次 commit 前失敗、commit 已成功但 ACK 遺失、房間 server read 失敗、同 UID 並行、刷新/離線/晚到 ACK；未知狀態不可盲重送，唯有 server self proof 判成功；唯一玩家與席位、無重覆計數；真實網路時延統計|原始報告已接收；慢監聽首批 mock PASS，入房及其他故障待修，CI待驗|
 |P1-02|舊20房/舊前端與新版20；舊前端加入30/50空位及超20界線；快取更新指引；最後席位、同UID、start/join、強制fallback、降低cap、maintenance，對 existing/new member 分別測試|已定位舊20寫死及既有 Rules 測試；新混版情境未驗|
 |P1-03|兩主持流程×20/30/50 gate；三主題、手機窄版、最大名單/排行榜、記名/不記名、計分/王牌/連勝與刷新；伺服器拒絕時不誤導|新增10個 mock 定向案例；全瀏覽器及大房完整UI未驗|
 |P1-04|兩專案 Spark、當期用量及背景、單場6/8/10/12回合和多房間正常/高負載，實際雲端用量校正及20%保留；拒絕/重連額外成本計入|基線、公式與HOLD規則已確認；缺合法雲端校正|
@@ -40,4 +40,10 @@
 
 ## 交付狀態
 
-僅隔離分支，未建立 PR/觸發重複歷史 CI，未修改 main、正式或 staging Firebase。待 Codex 報告到位後先複驗 P1-01，將實際修正和定向測試整合至同一分支再依新 SHA 啟動適用驗收。不得將本文件或 mock 結果視為 P1 已實作完成。
+僅隔離分支，未建立 PR/觸發重複歷史 CI，未修改 main、正式或 staging Firebase。P1-01 首批修正與定向測試已整合至同一分支；後續需新 SHA 適用驗收。不得將本文件或 mock 結果視為 P1 已實作完成。
+
+## P1-01 Codex 原始研究交接摘要
+
+基準 ba30784f967658eb27343f5a0a3fc752469b7d09，唯讀無修改/PR/commit。Codex 記憶體檢查：13s 首筆慢監聽在90s內4次訂閱、0接受、blocked；交易已成功但 room read unavailable 則加入失敗；送票 unavailable 後 own-vote 不存在，狀態 unknown、鎖定、寫入一次。後二項為 Codex 報告，主工程尚未動態複驗。主持結算長 pending 僅靜態分析，刷新前/ACK途中/ACK後真實瀏覽器尚未驗。正式故障因果未證實。固定 UID、gate 原子准入、固定 vote ID、私票/回執原子寫入、server proof 與舊回合隔離不得放寬。
+
+P1-01 Codex 唯讀報告已由 owner 貼回；基準 ba30784f，無 Codex commit。主工程獨立 mock 重現慢首筆快照（13s、90s內4次訂閱/0接受/blocked），首批採30s first-server 等待、已確認後 cache stale 保留12s；終端 transient 仍3次有界重試、權限拒絕停止、generation 與 server-only readiness 不變。尚待真實 SDK/瀏覽器及同 SHA CI。入房 ACK/讀回、送票 unknown、主持 pending、刷新時序未修正。
