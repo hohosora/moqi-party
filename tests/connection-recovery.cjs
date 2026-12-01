@@ -111,3 +111,64 @@ test('fresh connection after stale live watch receives a full first-snapshot win
  for(let i=0;i<21;i++){x.t.advance(1000);x.r.resume();}
  assert.equal(x.attempts.length,2);assert.equal(x.accepted.length,2);assert.equal(x.r.ready(['room']),true);
 });
+
+function voteCheckFixture({readConfirmation,acceptBallot=()=>true,writeError='unavailable'}={}){
+ const t=clock(),reports=[],updates=[];let writes=0,reads=0,active=true;
+ const delivery=makeVoteDelivery({...t,active:()=>active,report:s=>reports.push(s),
+  write:()=>{writes++;return Promise.reject({code:writeError});},
+  readConfirmation:()=>{reads++;return readConfirmation();},acceptBallot,
+  onCheck:()=>updates.push('check')});
+ return {delivery,reports,updates,writes:()=>writes,reads:()=>reads,deactivate:()=>{active=false;}};
+}
+const ownProof=()=>({...server,exists:()=>true,data:()=>({uid:'self',roundIndex:0,choice:0,guess:1})});
+test('explicit own-ballot proof resolves unknown delivery without another write',async()=>{
+ let ballot;const x=voteCheckFixture({readConfirmation:async()=>ownProof(),acceptBallot:v=>{ballot=v;return true;}});
+ x.delivery.start();await flush();
+ assert.equal(x.delivery.checkState().available,true);await x.delivery.check();
+ assert.deepEqual(x.reports,['sending','unknown','sent']);assert.equal(x.writes(),1);assert.equal(x.reads(),1);assert.equal(ballot.uid,'self');
+ await x.delivery.check();assert.equal(x.reads(),1);
+});
+test('server absence never unlocks or resends; explicit checks bounded per delivery',async()=>{
+ const x=voteCheckFixture({readConfirmation:async()=>({...server,exists:()=>false})});
+ x.delivery.start();await flush();for(let i=0;i<5;i++)await x.delivery.check();
+ assert.deepEqual(x.reports,['sending','unknown']);assert.equal(x.writes(),1);assert.equal(x.reads(),3);
+ assert.equal(x.delivery.checkState().available,false);assert.equal(x.delivery.checkState().result,'absent');
+});
+test('cached pending or wrong own ballot cannot confirm delivery',async()=>{
+ for(const s of [cache,optimistic,server]){
+  const x=voteCheckFixture({readConfirmation:async()=>({...s,exists:()=>true,data:()=>({uid:'other'})}),acceptBallot:()=>false});
+  x.delivery.start();await flush();await x.delivery.check();
+  assert.deepEqual(x.reports,['sending','unknown']);assert.equal(x.delivery.checkState().result,'unverified');assert.equal(x.writes(),1);
+ }
+});
+test('explicit vote check is single-flight and ignores old round response',async()=>{
+ let resolve;const x=voteCheckFixture({readConfirmation:()=>new Promise(r=>resolve=r)});
+ x.delivery.start();await flush();const first=x.delivery.check();await x.delivery.check();
+ assert.equal(x.reads(),1);assert.equal(x.delivery.checkState().pending,true);
+ x.deactivate();resolve(ownProof());await first;
+ assert.deepEqual(x.reports,['sending','unknown']);assert.equal(x.writes(),1);
+});
+test('own-ballot read permission denial blocks further checks without resending',async()=>{
+ const x=voteCheckFixture({readConfirmation:async()=>{throw {code:'permission-denied'};}});
+ x.delivery.start();await flush();await x.delivery.check();await x.delivery.check();
+ assert.equal(x.reads(),1);assert.equal(x.delivery.checkState().result,'denied');assert.equal(x.delivery.checkState().available,false);assert.equal(x.writes(),1);
+});
+test('late ACK wins over concurrent explicit vote check absence',async()=>{
+ let resolve;const x=voteCheckFixture({readConfirmation:()=>new Promise(r=>resolve=r)});
+ x.delivery.start();await flush();const first=x.delivery.check();x.delivery.confirm();
+ resolve({...server,exists:()=>false});await first;
+ assert.deepEqual(x.reports,['sending','unknown','sent']);assert.equal(x.writes(),1);assert.equal(x.delivery.checkState().available,false);
+});
+test('lost ACK timeout allows one explicit read but never automatically resends',async()=>{
+ const t=clock(),reports=[];let writes=0,reads=0;
+ const v=makeVoteDelivery({...t,active:()=>true,report:s=>reports.push(s),write:()=>{writes++;return new Promise(()=>{});},
+ readConfirmation:async()=>{reads++;return ownProof();},acceptBallot:()=>true});
+ v.start();t.advance(5000);assert.equal(v.checkState().available,true);assert.equal(reads,0);
+ await v.check();assert.deepEqual(reports,['sending','unknown','sent']);assert.equal(writes,1);assert.equal(reads,1);
+});
+test('explicit check action is wired outside global busy lock and only reads the fixed own document',()=>{
+ assert.match(src,/data-action="check-vote"/);
+ assert.match(src,/if\(action==='check-vote'\).*void state\.pendingVote\?\.check\(\);return;/);
+ assert.match(src,/readConfirmation:canReadOwn\?\(\)=>L\.getDocFromServer\(ref\):undefined/);
+ assert.match(src,/if\(state\.room\.protocol===3&&wasSubmitted&&!snap\.exists\(\)\)return;/);
+});

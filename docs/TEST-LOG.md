@@ -1,5 +1,10 @@
 # 測試紀錄
 
+## 2026-12-01 · P1-01 投票對帳回歸
+
+P1-01 第三批：V3 private 作答 unknown/rejected 提供手動查詢本人固定票件（非重新送票）；每次 delivery 最多3次、單一在途、非全域 busy、權限拒絕停止；僅非cache且無pending、uid/round相符的票件確認，缺席不解鎖，遲到ACK/切題隔離保留，V3晚到absence不得覆蓋已確認本人票。無正常作答額外讀取、無Rules/schema變更。永久pending查詢不釋放單一在途，但不阻擋切題；無自動重送、無真實 SDK/瀏覽器/CI 驗收。
+使用實際 app.js helper 與定向測試、自製 node:test/assert/fs adapter（非原生 Node runner）：舊版 14/22、候選 22/22 PASS；含8項新增測試（確認、缺席、cache/pending/錯票、單一在途、拒絕、ACK競爭、timeout及接線靜態）。未動雲端。正式20/Spark/$0不變。
+
 ## 2026-12-01 · P1-01 入房異常回歸
 
 P1-01 第二批：主工程復現已 commit 後 room read unavailable，以及 transaction/batch unknown ACK；共用讀取 helper 僅對已返回的 transient error 最多再讀2次（250/750ms），permission-denied 不重試；已確認席位但讀取耗盡提示原房恢復；未知寫入先對帳自身 server doc，非cache且無pending才確認存在，不存在或仍未知不在當次重送。原子 gate、固定 UID、競爭 fallback 條件不變。未處理永久 pending RPC 或跨分頁 inflight；未驗真實 SDK/Rules/瀏覽器。

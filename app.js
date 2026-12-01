@@ -865,12 +865,20 @@
   function canManualReveal(count=displayVoteCount()){
     return count>0||clockUnsynced()||(roundDeadlineMs(state.room)!==null&&roundNowMs()!==null&&remainingRoundSeconds()===0);
   }
+  function voteDeliveryCheckMarkup(){
+    if(state.mode!=='online'||state.room?.protocol!==3||state.room.votePrivacy!==1||myVote()||!['unknown','rejected'].includes(state.voteSubmitState))return '';
+    const status=state.pendingVote?.checkState();
+    if(!status)return '';
+    const notes={idle:'可主動向伺服器查詢本人答案，不會重新送出。',checking:'正在查詢送達狀態，仍可跟隨主持人切題。',absent:'目前尚無已確認的答案，仍可能稍後送達；本題不重送。',unverified:'目前無法取得可信的送達證據；本題不重送。',denied:'無法存取本人答案，請保留原房號並等待主持人切題。',failed:'本次查詢未成功，答案仍保留，不會重送。'};
+    const exhausted=status.attempts>=3&&!status.pending?' 本題已達查詢上限。':'';
+    return '<p class="fineprint" role="status">'+esc((notes[status.result]||notes.idle)+exhausted)+'</p><button class="btn dark small-btn" data-action="check-vote" '+(status.available?'':'disabled')+'>'+ (status.pending?'查詢中…':'查詢送達狀態')+'</button>';
+  }
   function renderVote(){
     const q=question(), v=myVote(), n=state.players.length, count=displayVoteCount(), remaining=tutorialActive()?tutorialRemaining():remainingRoundSeconds(), unsynced=clockUnsynced();
     const step=state.choice===null?'choice':state.voteStep;
     const locked=voteInputLocked();
     const confirmedVote=v||(locked?{choice:state.choice,guess:state.guess}:null);
-    const waiting=locked?`<section class="card section-gap submitted"><div class="icon">📨</div><strong>${v||state.voteSubmitState==='sent'?'✅ 答案已成功送達，等大家一起開獎！':state.voteSubmitState==='sending'?'⏳ 正在送出答案，請保持網頁開啟…':state.voteSubmitState==='rejected'?'⚠️ 伺服器拒絕本次送出，請等待本題結束。':'📡 送達尚未確認，正在等待同步；仍可跟隨主持人進入下一題。'}</strong><p class="muted">你選：${esc(q.a[confirmedVote.choice])}<br>你猜大家：${esc(q.a[confirmedVote.guess])}</p><span class="chip mint">${v||state.voteSubmitState==='sent'?'✓ 答案已鎖定':'答案已保留，不會重複送出'}</span></section>`:'';
+    const waiting=locked?`<section class="card section-gap submitted"><div class="icon">📨</div><strong>${v||state.voteSubmitState==='sent'?'✅ 答案已成功送達，等大家一起開獎！':state.voteSubmitState==='sending'?'⏳ 正在送出答案，請保持網頁開啟…':state.voteSubmitState==='rejected'?'⚠️ 伺服器拒絕本次送出，請等待本題結束。':'📡 送達尚未確認，正在等待同步；仍可跟隨主持人進入下一題。'}</strong><p class="muted">你選：${esc(q.a[confirmedVote.choice])}<br>你猜大家：${esc(q.a[confirmedVote.guess])}</p><span class="chip mint">${v||state.voteSubmitState==='sent'?'✓ 答案已鎖定':'答案已保留，不會重複送出'}</span>${voteDeliveryCheckMarkup()}</section>`:'';
     let task='';
     if(!locked&&step==='choice'){
       task=`<section class="vote-area one-step vote-step-choice"><div class="answer-stepper" aria-label="第一步：選自己的答案"><span class="current" aria-current="step">① 選自己</span><span>② 猜大家</span></div><h2 class="vote-label">如果是你，你會選哪一個？</h2><p class="vote-tip">選自己不直接得分，放心選你真正喜歡的答案。點一下進入下一步。</p>${choiceButtons('choice',state.choice,q)}</section>`;
@@ -1504,14 +1512,38 @@
   // RECOVERY_HELPERS_START
   // Firebase writes cannot be cancelled by a local timeout. Never resend an
   // ambiguous write: a fixed vote ID is settled only by ACK/server snapshot.
-  function makeVoteDelivery({write,active,report,schedule=setTimeout,cancel=clearTimeout,timeout=5000}){
-    let closed=false,confirmed=false,started=false,timer;
+  function makeVoteDelivery({write,active,report,readConfirmation,acceptBallot=()=>{},onCheck=()=>{},schedule=setTimeout,cancel=clearTimeout,timeout=5000}){
+    let closed=false,confirmed=false,started=false,uncertain=false,timer;
+    let checks=0,checking=false,checkResult='idle',checkBlocked=false;
     const current=()=>!closed&&active();
     function stop(){if(timer!==undefined){cancel(timer);timer=undefined;}}
     function confirm(){if(!current()||confirmed)return;confirmed=true;stop();report('sent');}
-    function reject(err){if(!current()||confirmed)return;stop();report(['permission-denied','unauthenticated','invalid-argument'].includes(err?.code)?'rejected':'unknown');}
+    function reject(err){if(!current()||confirmed)return;stop();uncertain=true;report(['permission-denied','unauthenticated','invalid-argument'].includes(err?.code)?'rejected':'unknown');}
+    // An immutable own-ballot read can confirm delivery, but absence cannot
+    // prove that a pending write was cancelled. This path never writes.
+    function checkState(){return {available:Boolean(readConfirmation)&&uncertain&&!confirmed&&!checking&&!checkBlocked&&checks<3,pending:checking,attempts:checks,result:checkResult};}
+    async function check(){
+      if(!current()||!checkState().available)return;
+      checks++;checking=true;checkResult='checking';onCheck();
+      try{
+        const snap=await readConfirmation();
+        if(!current()||confirmed)return;
+        if(snap?.metadata?.fromCache!==false||snap.metadata.hasPendingWrites!==false){checkResult='unverified';return;}
+        if(!snap.exists()){checkResult='absent';return;}
+        if(acceptBallot(snap.data())!==true){checkResult='unverified';return;}
+        checkResult='confirmed';confirm();
+      }catch(err){
+        if(!current()||confirmed)return;
+        checkBlocked=['permission-denied','unauthenticated','invalid-argument'].includes(err?.code);
+        checkResult=checkBlocked?'denied':'failed';
+      }finally{
+        checking=false;
+        if(current()&&!confirmed)onCheck();
+      }
+    }
     return {
-      start(){if(!current()||started)return;started=true;report('sending');timer=schedule(()=>{timer=undefined;if(current()&&!confirmed)report('unknown');},timeout);
+      check,checkState,
+      start(){if(!current()||started)return;started=true;report('sending');timer=schedule(()=>{timer=undefined;if(current()&&!confirmed){uncertain=true;report('unknown');}},timeout);
         try{Promise.resolve(write()).then(confirm,reject);}catch(err){reject(err);}},
       confirm,dispose(){closed=true;stop();}
     };
@@ -1669,6 +1701,9 @@
       state.recovery.watch('own-vote',(next,fail)=>L.onSnapshot(own,{includeMetadataChanges:true},next,fail),snap=>{
         if(state.room?.roundIndex!==ri)return;
         const wasSubmitted=Boolean(myVote());
+        // V3 own ballots are immutable. A delayed absence cannot erase a
+        // positive server proof obtained by the explicit status check.
+        if(state.room.protocol===3&&wasSubmitted&&!snap.exists())return;
         state.votes=snap.exists()?[snap.data()]:[];
         if(myVote()){
           state.pendingVote?.confirm();
@@ -1832,7 +1867,15 @@
         batch.set(L.doc(state.firebase.db,'rooms',code,'voteReceipts',uid+'_'+round),{uid,roundIndex:round});
         return batch.commit();
       };
-      const delivery=makeVoteDelivery({write,active,report:status=>{
+      const canReadOwn=privateRoom&&state.room.protocol===3;
+      const delivery=makeVoteDelivery({write,active,
+        readConfirmation:canReadOwn?()=>L.getDocFromServer(ref):undefined,
+        acceptBallot:ballot=>{
+          if(!active()||ballot?.uid!==uid||ballot.roundIndex!==round)return false;
+          state.votes=[ballot];return true;
+        },
+        onCheck:()=>{if(active()&&state.room.phase==='voting')render();},
+        report:status=>{
         if(!active())return;
         state.voteSubmitState=status;
         if(state.room.phase==='voting')render();
@@ -2010,6 +2053,7 @@
       render();return;
     }
     if(action==='open-join'){state.page='join';state.error='';render();window.scrollTo(0,0);return;}
+    if(action==='check-vote'){if(state.mode==='online'&&state.room?.phase==='voting')void state.pendingVote?.check();return;}
     if(action==='edit-choice'&&!voteInputLocked()){state.voteStep='choice';if(tutorialActive())tutorialGuideForAction('choice');render();window.scrollTo(0,0);return;}
     if(action==='reset-hero'){
       try{await setHero('');state.toast='已還原預設 🤪 吐舌表情。';state.error='';}

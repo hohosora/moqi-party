@@ -2,7 +2,7 @@
 
 ## 2026-12-01 · P1 容量開放前置整合
 
-[Issue #46](https://github.com/hohosora/moqi-party/issues/46#issuecomment-7295793778) P1-01～07 已解除20人發布前置依賴；R01–R06 摘要複驗、定向基線及 HOLD 條件見 [P1 容量發布](P1-CAPACITY-RELEASE.md)。P1-01 Codex 原始報告已接收；慢監聽首批修正及 mock 回歸完成，待同 SHA CI；入房 ACK/讀回第二批 mock 修復完成；待同SHA驗收、永久pending/跨分頁inflight及送票 unknown 等故障。先隔離分支，不開放正式30/50、不重跑舊CI、Studio暫停。
+[Issue #46](https://github.com/hohosora/moqi-party/issues/46#issuecomment-7295793778) P1-01～07 已解除20人發布前置依賴；R01–R06 摘要複驗、定向基線及 HOLD 條件見 [P1 容量發布](P1-CAPACITY-RELEASE.md)。P1-01 Codex 原始報告已接收；慢監聽首批修正及 mock 回歸完成，待同 SHA CI；入房 ACK/讀回第二批 mock 修復完成；待同SHA驗收、永久pending/跨分頁inflight、主持結算及刷新；送票 unknown 第三批手動只讀對帳完成 mock，仍須 CI／真實瀏覽器驗收。先隔離分支，不開放正式30/50、不重跑舊CI、Studio暫停。
 
 ## 2026-11-29 · G3 容量定向複驗
 
