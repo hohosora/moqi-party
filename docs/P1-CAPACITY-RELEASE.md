@@ -111,3 +111,7 @@ P1-04第三批：3259f6a同SHA工具CI 7 Node/3 Python/bash syntax與UI/Rules/P3
 ## P1-04 六組配對結案與短回合派發
 
 P1-04 六組12回合配對完成（76bc142807bd4e5f4ab2675245991475494d8447 / run46585823461），UI/Rules/P3同SHA全PASS。V2 proxy 20正常2654→2652，高壓2967→2979；30正常4256→4253，高壓4561→4615；50正常8059→8060，高壓8621→8654。50stress raw63385→63450、Rules all53507→54116、ACK1389→1389、clock50→50、重連window proxy523→515、elapsed8967→8603ms。6/6 pair 12場4800票，12/12版本情境以實測C代入成功寫入模型均與ACK吻合。整場V2變化−0.08%至+1.18%，單樣本不可宣稱顯著改善；非Firebase帳務或SLA。切換既有P1 workflow至七組短回合（20/30/50 normal6、20 stress6、30 normal8、50 normal10、20 normal6 reload），固定checkout及產品候選76bc142與原基線ba30784f，無產品/工具變更、不重跑已成功六組。待短回合校正和雲端唯讀/配額證據；30/50 stress短回合未校正；R06–11獨立研究已派發，正式20/Spark/$0/Windows status-only/Studio暫停。
+
+## R09 統計證據工具（待原生 CI 與實測）
+
+純離線 sla-evidence reducer 與 driver collector：先鎖計畫分母；sync/reconnect各別；未回報、error、unknown、timeout、成功但>3000ms均不達標。P50/P95/max只描述成功完成樣本，並列n及所有結果。工程觀察每類>=10且達95%；只有明確外部獨立性證據且每group一樣本才給單側95%精確二項下限，59/59零失敗達標、58/58不足。分組不等同獨立性。記錄純序號、group、種類、結果、monotonic elapsed；不含UID/房碼/憑證。5項JS adapter測試PASS，原生CI及實際Playwright/diagnostics尚未接入；非真實SLA。短回合工作流程鎖原派發SHA，後續PR不重跑。不得於46588814941全部完成前套用提交。正式20、Spark/$0、cloud HOLD。

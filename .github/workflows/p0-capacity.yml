@@ -30,7 +30,7 @@ jobs:
           node --check tests/p0-capacity/capacity.cjs
           node --check tests/p0-capacity/meter.js
           python3 -m py_compile tests/p0-capacity/{compare,coverage-count,prepare-sdk}.py
-          node --test tests/p0-capacity/meter.test.cjs tests/p0-capacity/capacity-model.test.cjs
+          node --test tests/p0-capacity/meter.test.cjs tests/p0-capacity/capacity-model.test.cjs tests/p0-capacity/sla-evidence.test.cjs
           python3 tests/p0-capacity/coverage-count.test.py
           python3 tests/p0-capacity/compare.test.py
   paired-capacity:
@@ -75,7 +75,7 @@ jobs:
 
   p1-short-calibration:
     needs: p1-tool-integrity
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'p1/capacity-release'
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'p1/capacity-release' && github.event.pull_request.head.sha == '7a9cac06aa7a62ceb1bc71f8fb5744aa1eed532d'
     runs-on: ubuntu-latest
     timeout-minutes: 75
     strategy:
