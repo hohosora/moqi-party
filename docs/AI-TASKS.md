@@ -1,5 +1,9 @@
 # AI 任務清單
 
+## 2026-12-01 · P1 容量開放前置整合
+
+[Issue #46](https://github.com/hohosora/moqi-party/issues/46#issuecomment-7295793778) P1-01～07 已解除20人發布前置依賴；R01–R06 摘要複驗、定向基線及 HOLD 條件見 [P1 容量發布](P1-CAPACITY-RELEASE.md)。P1-01 優先接收 Codex 原始報告，不重複派工。先隔離分支，不開放正式30/50、不重跑舊CI、Studio暫停。
+
 ## 2026-11-29 · G3 容量定向複驗
 
 PR #59 的私房成員監聽器及回執訂閱已縮小範圍。G3 維持 HOLD，須用 staging 的可信遙測核對高負載完整場次與 20% 餘量。

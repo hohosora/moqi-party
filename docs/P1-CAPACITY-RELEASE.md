@@ -1,0 +1,43 @@
+# P1 容量分階段開放：主工程整合基線（2026-12-01）
+
+授權及狀態：[Issue #46](https://github.com/hohosora/moqi-party/issues/46#issuecomment-7295793778)、[20人營運發布結案](https://github.com/hohosora/moqi-party/pull/60#issuecomment-7297665526)。基準 main `ba30784f967658eb27343f5a0a3fc752469b7d09`，與候選 a075ce807332f396725d77ccc01bee796717fe79 內容相同（GitHub compare files=[]）。目前僅允許20人正式建房；30/50各需獨立人工發布核准。保留唯一 Writer、Spark、零額外支出、最小權限、Windows status-only；Studio 暫停。Codex 第一輪研究完成與消耗5%為 owner 回報，完整報告尚未接收，不重複派工或宣告已複驗。此文件採用 owner 貼回 R01–R06 摘要；未取得完整六份研究原文，以下細項為主工程新增驗收要求，非原 R06 逐字重現。
+
+## 來源與量測
+
+- [P3 10/10](https://github.com/hohosora/moqi-party/actions/runs/46544339150)：30 burst [job](https://github.com/hohosora/moqi-party/actions/runs/46544339150/job/142290976311) 29/29、0拒絕、4311ms，23交易成功、6交易競爭、7批次嘗試、6批次成功；50 burst [job](https://github.com/hohosora/moqi-party/actions/runs/46544339150/job/142290976495) 49/49、0拒絕、7292ms，42交易成功、7交易競爭、7批次成功。整批耗時不是雲端 P95，也不能當手機連線 SLA。
+- [容量 6/6](https://github.com/hohosora/moqi-party/actions/runs/46544339162)，同候選；schema moqi-p0-coverage-v2，十二回合，逐組完成既有驗收。重用既有工具，不重跑歷史 CI。
+
+| 人數 | 正常 transportProxy | 高負載 transportProxy | 正常 rulesEvaluationDefined | 高負載 rulesEvaluationDefined |
+|---:|---:|---:|---:|---:|
+|20|2673|2932|7876|9800|
+|30|4315|4570|12018|14624|
+|50|8057|8601|20902|25120|
+
+20人舊版可比基線 proxy 7472/7770；30/50 無可比較舊版。各 job billing=not measured，registerLookup 未量測。傳輸 proxy、Rules 運算式計數、RPC ACK、實際文件計費讀寫不可互代；不得用 40000/proxy 宣告每日可開房數。樣本每情境一次，沒有統計信賴區間。
+
+## R01–R06 整合
+
+1. 保留 V3 room/invite/player 原子建立、transaction 與經證實競爭才用的 atomic batch fallback。app.js:1278–1410；firestore.rules:26–81, 299–364。未知 ACK、commit 後房間讀回失敗仍需定向故障注入，不把 permission-denied 一律視為可重試。
+2. 舊版 pre-P0 81216f99299db59319ae596f3e68dca38b4ba259 app.js:1286–1287、1301 寫死20人；大房仍有空位時可能錯報房滿。舊客戶端未證明可安全接入新大房。不可只靠快取 query 字串宣告舊分頁已更新。新版前端 cap20 是新建限制，不應阻斷既有相容房間成員續玩。20房的 maxPlayers 欄位可省略，app.js:1267–1270,1418–1420 與 Rules:26 預設20；缺欄不等於無容量限制。cap降低時新成員可能被拒絕，須保持原房容量不可變、現有成員可恢復、開始/作答/結算相容；不得恢復 legacy 或回退至不相容 Rules。
+3. 保留 capacityPicker（app.js:713–740）和兩種主持模式、三主題、排行榜及原有計分。現行 cap20 隱藏選單；cap30 只20/30；cap50 才20/30/50。使用者選擇不代表伺服器核准；新建前 guard + Rules authoritative。新增獨立定向測試 tests/p1-capacity/capacity-picker.cjs，覆蓋3種選單與7種 create guard/payload；主工程已用實際基準函式及受控 JS mock 驗證10/10，Node runner 及瀏覽器/雲端尚未執行。此分支不改 app.js、index.html、Rules。
+4. 依 [Firestore Standard 免費配額](https://firebase.google.com/docs/firestore/pricing) 與 [使用量說明](https://firebase.google.com/docs/firestore/quotas)，讀50000、寫20000、刪20000/日，每專案一個免費資料庫；另儲存1GiB、每月流出10GiB。日界為太平洋午夜，須以實際監控時間戳確認。20%保留後讀40000、寫/刪16000，儲存0.8GiB、流出8GiB。每專案每指標：可用測試額度 = max(0, floor(0.8*免費上限) - 當期實際已用 - 背景保守上界 - 其他已承諾負載上界)。測試批次上界須涵蓋重連、拒絕請求、Rules依賴讀、監控延遲等；可用同環境同日合法雲端量測校正，不能以 proxy 直接替代。儲存/月流出分開監控，若遙測缺失/過期、預算不足、Spark或安全狀態不明，即 HOLD；不新增付費、長效憑證、監控權限。正式結案最終配額只有 owner 確認無實際數字，不能當模型校正資料。雲端用量儀表板可能不等於帳務報表。
+5. 重用 tests/p0-capacity/{capacity.cjs,meter.js,run-pair.sh}、tests/p3-auto/{admission-retry.cjs,game-matrix.cjs,browser-matrix.cjs}、tests/connection-recovery*.cjs、Rules emulator。既有 p0-capacity.yml job 僅允許舊 p0 分支執行，P1 新 SHA 需後續以最小變更適配既有隔離驗收入口；不啟動舊 CI，不新建外部服務。
+6. 下列矩陣是主工程擬定的必要驗收細項；逐項紀錄 SHA、環境、真實/模擬、樣本數、失敗原因與重測，不以舊證據替代新修改。
+
+## P1 必要驗收矩陣及進度（未開放30/50）
+
+| 工程 | 定向驗收 | 目前狀態 |
+|---|---|---|
+|P1-01|交易或批次 commit 前失敗、commit 已成功但 ACK 遺失、房間 server read 失敗、同 UID 並行、刷新/離線/晚到 ACK；未知狀態不可盲重送，唯有 server self proof 判成功；唯一玩家與席位、無重覆計數；真實網路時延統計|待 Codex 原始報告；既有 recovery 與 admission-retry 重用|
+|P1-02|舊20房/舊前端與新版20；舊前端加入30/50空位及超20界線；快取更新指引；最後席位、同UID、start/join、強制fallback、降低cap、maintenance，對 existing/new member 分別測試|已定位舊20寫死及既有 Rules 測試；新混版情境未驗|
+|P1-03|兩主持流程×20/30/50 gate；三主題、手機窄版、最大名單/排行榜、記名/不記名、計分/王牌/連勝與刷新；伺服器拒絕時不誤導|新增10個 mock 定向案例；全瀏覽器及大房完整UI未驗|
+|P1-04|兩專案 Spark、當期用量及背景、單場6/8/10/12回合和多房間正常/高負載，實際雲端用量校正及20%保留；拒絕/重連額外成本計入|基線、公式與HOLD規則已確認；缺合法雲端校正|
+|P1-05|先30人獨立 staging 授權；合法不同身分App Check、WebChannel、正常/弱網、同步、重連、完整場次、權限負例與唯一結算補證；物理裝置與SDK模擬分列|HOLD，須前置工程、可信配額及測試授權|
+|P1-06|30完成及安全決策後，獨立50人 staging 授權；同上且壓力、長時間、多主題、不同裝置|HOLD|
+|P1-07|每級獨立人工核准；main/Pages/Rules 指紋、維護切換、配額與已存在大房安全降級、回退演練、發布後驗收|HOLD|
+
+沿用 Issue #46 正常網路至少95%同步及重連在3秒內的既有目標；需實測定義起訖及樣本數，報告 P50/P95/max、成功率，未知或樣本不足不宣告PASS。弱網應確認無重複票/席位/計分、終態可恢復；斷線不能假裝已取消 Firebase 寫入。30/50的實機與真實雲端驗收各自標記。出現安全異常、超配額或不明狀態即 HOLD。30/50開放後不得降級至不支援既有大房的 Rules/前端。
+
+## 交付狀態
+
+僅隔離分支，未建立 PR/觸發重複歷史 CI，未修改 main、正式或 staging Firebase。待 Codex 報告到位後先複驗 P1-01，將實際修正和定向測試整合至同一分支再依新 SHA 啟動適用驗收。不得將本文件或 mock 結果視為 P1 已實作完成。
