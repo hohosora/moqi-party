@@ -244,3 +244,32 @@ test('private manual recovery bypasses global busy, preserves reason and suppres
  assert.match(src,/state\.autoRevealing\|\|state\.settlementRecovery\|\|!onlineReady/);
  assert.match(src,/state\.settlementRecoveryAttempts>=2/);
 });
+
+test('tab-local marker stores only round and room creation time, isolates room and UID, and tolerates storage errors',()=>{
+ const {makeVoteAttemptMarker}=new Function(segment+';return {makeVoteAttemptMarker};')();
+ const map=new Map(),storage={setItem:(k,v)=>map.set(k,v),getItem:k=>map.get(k)??null,removeItem:k=>map.delete(k)};
+ const old=makeVoteAttemptMarker(storage,'ABC234','self',0,100);
+ assert.equal(old.pending(),false);old.mark();assert.equal(old.pending(),true);
+ assert.deepEqual([...map.values()],['100:0']);
+ assert.equal(makeVoteAttemptMarker(storage,'ABC234','self',1,100).pending(),false);
+ assert.equal(makeVoteAttemptMarker(storage,'ABC234','self',0,101).pending(),false);
+ assert.equal(makeVoteAttemptMarker(storage,'ABC234','other',0,100).pending(),false);
+ assert.equal(makeVoteAttemptMarker(storage,'XYZ234','self',0,100).pending(),false);
+ const next=makeVoteAttemptMarker(storage,'ABC234','self',1,100);next.mark();old.retire();assert.equal(next.pending(),true);next.retire();assert.equal(next.pending(),false);
+ const broken=makeVoteAttemptMarker({getItem(){throw Error('disabled')},setItem(){throw Error('disabled')}},'ABC234','self',0,100);
+ assert.equal(broken.mark(),false);assert.equal(broken.pending(),false);broken.retire();
+ assert.equal(makeVoteAttemptMarker(undefined,'ABC234','self',0,100).mark(),false);
+});
+test('restored unknown delivery cannot send even if start called; absence stays unknown then late proof confirms',async()=>{
+ const t=clock(),reports=[];let writes=0,reads=0;
+ const v=makeVoteDelivery({...t,active:()=>true,report:s=>reports.push(s),write:()=>{writes++;},readConfirmation:async()=>{reads++;return reads===1?{...server,exists:()=>false}:ownProof();},acceptBallot:()=>true});
+ v.restoreUnknown();v.start();v.restoreUnknown();
+ await v.check();assert.deepEqual(reports,['unknown']);assert.equal(writes,0);
+ await v.check();assert.deepEqual(reports,['unknown','sent']);assert.equal(writes,0);
+});
+test('reload marker precedes dispatch and restoration is wired before own-ballot subscription',()=>{
+ assert.match(src,/if\(canReadOwn\)privateVoteMarker\(code,uid,round\)\.mark\(\);\s*delivery\.start\(\)/);
+ assert.match(src,/restorePrivateVoteAttempt\(code,state\.room\.roundIndex\);subscribeVotes/);
+ assert.match(src,/state\.pendingVote=delivery;delivery\.restoreUnknown\(\)/);
+ assert.match(src,/recoveredWithoutAnswers/);
+});

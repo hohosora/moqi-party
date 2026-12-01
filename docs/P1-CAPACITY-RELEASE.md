@@ -28,7 +28,7 @@
 
 | 工程 | 定向驗收 | 目前狀態 |
 |---|---|---|
-|P1-01|交易或批次 commit 前失敗、commit 已成功但 ACK 遺失、房間 server read 失敗、同 UID 並行、刷新/離線/晚到 ACK；未知狀態不可盲重送，唯有 server self proof 判成功；唯一玩家與席位、無重覆計數；真實網路時延統計|原始報告已接收；慢監聽、入房及送票只讀對帳第三批 mock PASS；主持結算第四批 mock PASS；入房永久 pending 第五批 mock PASS；跨分頁競爭及刷新待驗，CI待驗|
+|P1-01|交易或批次 commit 前失敗、commit 已成功但 ACK 遺失、房間 server read 失敗、同 UID 並行、刷新/離線/晚到 ACK；未知狀態不可盲重送，唯有 server self proof 判成功；唯一玩家與席位、無重覆計數；真實網路時延統計|原始報告已接收；慢監聽、入房及送票只讀對帳第三批 mock PASS；主持結算第四批 mock PASS；入房永久 pending 第五批 mock PASS；刷新第六批 mock PASS；跨分頁競爭及4個瀏覽器刷新案例待CI|
 |P1-02|舊20房/舊前端與新版20；舊前端加入30/50空位及超20界線；快取更新指引；最後席位、同UID、start/join、強制fallback、降低cap、maintenance，對 existing/new member 分別測試|已定位舊20寫死及既有 Rules 測試；新混版情境未驗|
 |P1-03|兩主持流程×20/30/50 gate；三主題、手機窄版、最大名單/排行榜、記名/不記名、計分/王牌/連勝與刷新；伺服器拒絕時不誤導|新增10個 mock 定向案例；全瀏覽器及大房完整UI未驗|
 |P1-04|兩專案 Spark、當期用量及背景、單場6/8/10/12回合和多房間正常/高負載，實際雲端用量校正及20%保留；拒絕/重連額外成本計入|基線、公式與HOLD規則已確認；缺合法雲端校正|
@@ -64,3 +64,7 @@ P1-01 第四批：主工程獨立重現永久 pending 讀票，autoRevealing 不
 ## P1-01 入房有界等待第五批
 
 P1-01 第五批：入房整體60秒本地有界等待（暫定，非取消 SDK）；late gate/transaction/batch/room read 隔離 continuation，寫入已開始或 ACK不明則本頁同房同UID標記，下一次加入只讀本人 server seat及V3 room，非cache/無pending/uid相符才恢復；缺席不重送。正常路徑不額外查本人，既有 Rules/原子 gate 不變。跨分頁／刷新不共用此記憶體標記，仍依固定 UID 及原子規則；待真實多分頁SDK驗收。不以本地逾時判取消；已送出交易可能晚到。
+
+## P1-01 刷新恢復第六批
+
+P1-01 第六批：V3 private 本分頁 sessionStorage 在 dispatch 前暫存 room/UID/round/createdAt 的送出標記，無答案內容、不向外上傳；同題刷新後建立 read-only unknown delivery、不呼叫 write，伺服器本人票證實才顯示已送達，缺席不解鎖；換題/截止後清除該題標記。存取被禁時退回原有 server proof/Rules，跨分頁不共用標記；已送出但未提交且永久不送達時，保守鎖定至題終，不能宣告已取消。新增4個 Playwright mock SDK 真正 reload 時序案例，尚未執行瀏覽器。既有 Emulator same-uid 三用戶端案例待本候選重跑；未改Rules或正式環境。

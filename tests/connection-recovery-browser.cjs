@@ -21,7 +21,7 @@ const modules={
   'export function where(...p){return p}',
   'export function query(ref,w){return {ref,round:w[2]}}',
   'export async function getDoc(ref){return m.roomSnap(false)}',
-  'export async function getDocFromServer(ref){if(ref.includes("/deadlineChecks/")){m.deadlineReads++;if(m.realNow()<m.room.roundStartedAt+m.room.seconds*1000+4000)throw Object.assign(Error("early deadline"),{code:"permission-denied"});return {exists:()=>false,metadata:m.meta(false)}}if(ref.includes("/clockSamples/")){if(m.clockFails>0){m.clockFails--;throw Object.assign(Error("temporary clock read"),{code:"unavailable"})}return {exists:()=>!!m.clockSample,data:()=>m.clockSample&&({...m.clockSample,sampledAt:{toMillis:()=>m.clockSample.sampledAt}})}};if(m.joinDenied&&ref.includes("/players/"))return {exists:()=>false};if(ref.startsWith("roomInvites/"))return {exists:()=>m.room.votePrivacy===1,data:()=>m.joinDenied?{count:19,phase:"lobby",seats:Object.fromEntries(Array.from({length:19},(_,i)=>[String(i+1),true]))}:{count:20,phase:"voting"}};return m.roomSnap(false)}',
+  'export async function getDocFromServer(ref){if(ref.includes("/deadlineChecks/")){m.deadlineReads++;if(m.realNow()<m.room.roundStartedAt+m.room.seconds*1000+4000)throw Object.assign(Error("early deadline"),{code:"permission-denied"});return {exists:()=>false,metadata:m.meta(false)}}if(ref.includes("/clockSamples/")){if(m.clockFails>0){m.clockFails--;throw Object.assign(Error("temporary clock read"),{code:"unavailable"})}return {exists:()=>!!m.clockSample,data:()=>m.clockSample&&({...m.clockSample,sampledAt:{toMillis:()=>m.clockSample.sampledAt}})}};if(ref.includes("/privateBallots/")){const v=m.votes.find(v=>v.uid+"_"+v.roundIndex===ref.split("/").at(-1));return {metadata:m.meta(false),exists:()=>!!v,data:()=>structuredClone(v)}}if(m.joinDenied&&ref.includes("/players/"))return {exists:()=>false};if(ref.startsWith("roomInvites/"))return {exists:()=>m.room.votePrivacy===1,data:()=>m.joinDenied?{count:19,phase:"lobby",seats:Object.fromEntries(Array.from({length:19},(_,i)=>[String(i+1),true]))}:{count:20,phase:"voting"}};return m.roomSnap(false)}',
   'export async function getDocs(ref){return m.listSnap(m.players,false)}',
   'export async function getDocsFromServer(ref){if(typeof ref==="string"&&ref.endsWith("/players"))return m.listSnap(m.players,false);if(m.room.votePrivacy===1){m.rawReads++;if(m.room.hostUid!=="p1"||!["settling","reveal","finished"].includes(m.room.phase))throw Object.assign(Error("raw ballot denied"),{code:"permission-denied"});}return m.listSnap(m.votes.filter(v=>v.roundIndex===ref.round),false)}',
   'export async function getCountFromServer(ref){if(m.room.votePrivacy===1&&!ref.ref.endsWith("/voteReceipts"))throw Error("raw aggregation denied");return {data:()=>({count:m.votes.filter(v=>v.roundIndex===ref.round).length})}}',
@@ -41,13 +41,17 @@ async function main(){
   privateCases.push({width:390,host:true,privateRoom:true,theme:'party',lateClock:true});
   privateCases.push({width:390,host:true,privateRoom:true,theme:'panel',lateClock:true,exhaustedClock:true});
   privateCases.push({width:390,host:false,privateRoom:true,theme:'party',joinDenied:true});
-  for(const {width,host,privateRoom=false,theme='party',lateClock=false,exhaustedClock=false,joinDenied=false} of [{width:390,host:false},{width:1280,host:false},{width:390,host:true},...privateCases]){
+  for(const reloadStage of ['before-submit','pending-absent','committed-no-ack','after-ack'])privateCases.push({width:390,host:false,privateRoom:true,theme:'party',reloadStage});
+  for(const {width,host,privateRoom=false,theme='party',lateClock=false,exhaustedClock=false,joinDenied=false,reloadStage=null} of [{width:390,host:false},{width:1280,host:false},{width:390,host:true},...privateCases]){
    const ctx=await browser.newContext({viewport:{width,height:844}}),page=await ctx.newPage(),errors=[];
    page.on('pageerror',e=>errors.push(String(e)));
    await ctx.addInitScript(({host,privateRoom,theme,lateClock,exhaustedClock,joinDenied})=>{
     const players=Array.from({length:20},(_,i)=>({uid:'p'+i,name:'玩家'+i,emoji:'😎',joinedAt:i}));
     if(privateRoom)players[0].name='測試長暱稱ABCDEFGHI';
     const m=window.__recoveryMock={players,writes:[],updates:[],subs:[],rawReads:0,votes:(host||privateRoom)?[{uid:'p0',roundIndex:0,choice:0,guess:0,double:false,at:Date.now()}]:[],room:{hostUid:host?'p1':'p0',phase:'voting',roundIndex:0,totalRounds:6,seconds:45,questions:Array.from({length:6},(_,i)=>({q:'測試題 '+i,a:['A','B','C','D'],talk:'分享'})),scores:Object.fromEntries(players.map(p=>[p.uid,0])),streaks:{},usedDoubles:{},lastResult:null,deadline:Date.now()+60000,theme}};
+    // Synthetic backend state is carried across navigation separately from app state.
+    const fixture=JSON.parse(sessionStorage.getItem('moqi-recovery-test-fixture')||'null');
+    if(fixture)m.votes=fixture;
     m.realNow=Date.now.bind(Date);m.clockFails=lateClock&&!exhaustedClock?1:0;m.deadlineReads=0;m.clockWrites=0;m.joinDenied=joinDenied;m.joinDenials=0;
     if(exhaustedClock){m.clockSample={sampledAt:m.realNow()-15000,roundIndex:0,count:3};m.votes=[];}
     if(privateRoom){m.room.protocol=3;m.room.votePrivacy=1;m.room.roundStartedAt=Date.now()-(lateClock?60000:0);m.room.settlingReason=null;m.room.questions[0].a[0]='長答案'.repeat(16)+'ABCDEFGHIJKLMNOPQRSTUVWXYZ';Date.now=()=>m.realNow()+(theme==='party'?60000:theme==='panel'?-60000:0);}
@@ -75,6 +79,33 @@ async function main(){
     assert.deepEqual(errors,[]);console.log('PASS join denial: maintenance guidance, unchanged count, existing member rejoin');await ctx.close();continue;
    }
    await page.waitForFunction(()=>document.getElementById('room-connection-status')?.textContent.includes('房間已同步'));
+   if(reloadStage){
+    const choose=async()=>{await page.locator('[data-choice="1"]').click();await page.locator('[data-guess="2"]').click();};
+    await choose();
+    if(reloadStage!=='before-submit'){
+     await page.locator('[data-action="submit"]').click();await page.waitForFunction(()=>window.__recoveryMock.writes.length===1);
+     if(reloadStage!=='pending-absent')await page.evaluate(stage=>{const m=window.__recoveryMock;m.votes.push(m.writes[0].payload);sessionStorage.setItem('moqi-recovery-test-fixture',JSON.stringify(m.votes));if(stage==='after-ack'){m.send(m.live('own-vote'));m.writes[0].resolve();}},reloadStage);
+     if(reloadStage==='after-ack')await page.locator('.submitted').getByText('答案已成功送達',{exact:false}).waitFor();
+    }
+    await page.reload({waitUntil:'domcontentloaded'});await page.locator('[data-action="join"]').click();
+    await page.waitForFunction(()=>document.getElementById('room-connection-status')?.textContent.includes('房間已同步'));
+    if(reloadStage==='before-submit'){
+     await page.locator('[data-choice="1"]').waitFor();assert.equal(await page.locator('.submitted').count(),0);
+    }else if(reloadStage==='pending-absent'){
+     await page.locator('.submitted').getByText('送達尚未確認',{exact:false}).waitFor();
+     assert.equal(await page.locator('[data-action="submit"]').count(),0);
+     await page.locator('[data-action="check-vote"]').click();await page.getByText('目前尚無已確認的答案',{exact:false}).waitFor();
+     await page.evaluate(()=>{const m=window.__recoveryMock;m.votes.push({uid:'p1',roundIndex:0,choice:1,guess:2,double:false,at:Date.now()});m.send(m.live('own-vote'));});
+     await page.locator('.submitted').getByText('答案已成功送達',{exact:false}).waitFor();
+    }else{
+     await page.locator('.submitted').getByText('答案已成功送達',{exact:false}).waitFor();
+     assert.equal(await page.locator('[data-action="submit"]').count(),0);
+    }
+    assert.equal(await page.evaluate(()=>window.__recoveryMock.writes.length),0,'Reload must never automatically resubmit');
+    await page.evaluate(()=>{const m=window.__recoveryMock;m.room.roundIndex=1;m.room.roundStartedAt=m.realNow();m.send(m.live('room'));});
+    await page.locator('[data-choice="1"]').waitFor();assert.deepEqual(errors,[]);
+    console.log('PASS reload '+reloadStage+' (synthetic SDK state, not real Firebase)');await ctx.close();continue;
+   }
    if(exhaustedClock){
     await page.locator('[data-action="next"]').waitFor({timeout:25000});
     const evidence=await page.evaluate(()=>{const m=window.__recoveryMock;return {clockWrites:m.clockWrites,deadlineReads:m.deadlineReads,updates:m.updates.map(x=>x.patch.phase),votes:m.room.lastResult.totalVotes}});

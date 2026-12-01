@@ -889,7 +889,8 @@
     const step=state.choice===null?'choice':state.voteStep;
     const locked=voteInputLocked();
     const confirmedVote=v||(locked?{choice:state.choice,guess:state.guess}:null);
-    const waiting=locked?`<section class="card section-gap submitted"><div class="icon">📨</div><strong>${v||state.voteSubmitState==='sent'?'✅ 答案已成功送達，等大家一起開獎！':state.voteSubmitState==='sending'?'⏳ 正在送出答案，請保持網頁開啟…':state.voteSubmitState==='rejected'?'⚠️ 伺服器拒絕本次送出，請等待本題結束。':'📡 送達尚未確認，正在等待同步；仍可跟隨主持人進入下一題。'}</strong><p class="muted">你選：${esc(q.a[confirmedVote.choice])}<br>你猜大家：${esc(q.a[confirmedVote.guess])}</p><span class="chip mint">${v||state.voteSubmitState==='sent'?'✓ 答案已鎖定':'答案已保留，不會重複送出'}</span>${voteDeliveryCheckMarkup()}</section>`:'';
+    const recoveredWithoutAnswers=locked&&!v&&(state.choice===null||state.guess===null);
+    const waiting=locked?`<section class="card section-gap submitted"><div class="icon">📨</div><strong>${v||state.voteSubmitState==='sent'?'✅ 答案已成功送達，等大家一起開獎！':state.voteSubmitState==='sending'?'⏳ 正在送出答案，請保持網頁開啟…':state.voteSubmitState==='rejected'?'⚠️ 伺服器拒絕本次送出，請等待本題結束。':'📡 送達尚未確認，正在等待同步；仍可跟隨主持人進入下一題。'}</strong><p class="muted">${recoveredWithoutAnswers?'已恢復本題送出紀錄；答案內容以伺服器確認為準。':`你選：${esc(q.a[confirmedVote.choice])}<br>你猜大家：${esc(q.a[confirmedVote.guess])}`}</p><span class="chip mint">${v||state.voteSubmitState==='sent'?'✓ 答案已鎖定':recoveredWithoutAnswers?'送出紀錄已保留，不會重複送出':'答案已保留，不會重複送出'}</span>${voteDeliveryCheckMarkup()}</section>`:'';
     let task='';
     if(!locked&&step==='choice'){
       task=`<section class="vote-area one-step vote-step-choice"><div class="answer-stepper" aria-label="第一步：選自己的答案"><span class="current" aria-current="step">① 選自己</span><span>② 猜大家</span></div><h2 class="vote-label">如果是你，你會選哪一個？</h2><p class="vote-tip">選自己不直接得分，放心選你真正喜歡的答案。點一下進入下一步。</p>${choiceButtons('choice',state.choice,q)}</section>`;
@@ -1590,6 +1591,17 @@
   // RECOVERY_HELPERS_START
   // Firebase writes cannot be cancelled by a local timeout. Never resend an
   // ambiguous write: a fixed vote ID is settled only by ACK/server snapshot.
+  // Tab-local submission marker survives reload. Never store ballot content.
+  // It is advisory only; immutable server ballots remain authoritative.
+  function makeVoteAttemptMarker(storage,code,uid,round,createdAt){
+    const key='mqs_vote_attempt_v1:'+code+':'+uid;
+    const value=String(createdAt??'')+':'+round;
+    return {
+      mark(){try{if(!storage)return false;storage.setItem(key,value);return true;}catch{return false;}},
+      pending(){try{return storage?.getItem(key)===value;}catch{return false;}},
+      retire(){try{if(storage?.getItem(key)===value)storage.removeItem(key);}catch{}}
+    };
+  }
   function makeVoteDelivery({write,active,report,readConfirmation,acceptBallot=()=>{},onCheck=()=>{},schedule=setTimeout,cancel=clearTimeout,timeout=5000}){
     let closed=false,confirmed=false,started=false,uncertain=false,timer;
     let checks=0,checking=false,checkResult='idle',checkBlocked=false;
@@ -1621,6 +1633,7 @@
     }
     return {
       check,checkState,
+      restoreUnknown(){if(!current()||started)return;started=true;uncertain=true;report('unknown');},
       start(){if(!current()||started)return;started=true;report('sending');timer=schedule(()=>{timer=undefined;if(current()&&!confirmed){uncertain=true;report('unknown');}},timeout);
         try{Promise.resolve(write()).then(confirm,reject);}catch(err){reject(err);}},
       confirm,dispose(){closed=true;stop();}
@@ -1699,6 +1712,23 @@
   }
   function resumeOnline(){if(state.mode==='online'&&document.visibilityState!=='hidden'){state.recovery?.resume();updateConnectionStatus();}}
   function disposePendingVote(){state.pendingVote?.dispose();state.pendingVote=null;}
+  function privateVoteMarker(code,uid,round){
+    let storage;try{storage=window.sessionStorage;}catch{}
+    return makeVoteAttemptMarker(storage,code,uid,round,state.room?.createdAt);
+  }
+  function restorePrivateVoteAttempt(code,round){
+    if(state.room?.protocol!==3||state.room.votePrivacy!==1||state.room.phase!=='voting'||state.pendingVote||!privateVoteMarker(code,state.uid,round).pending())return;
+    const L=state.firebase.dbLib,uid=state.uid,generation=state.sessionGeneration;
+    const ref=L.doc(state.firebase.db,'rooms',code,ballotCollectionName(state.room),uid+'_'+round);
+    const active=()=>state.mode==='online'&&state.roomCode===code&&state.uid===uid&&state.room?.roundIndex===round&&state.sessionGeneration===generation;
+    const delivery=makeVoteDelivery({active,readConfirmation:()=>L.getDocFromServer(ref),acceptBallot:ballot=>{
+      if(!active()||ballot?.uid!==uid||ballot.roundIndex!==round)return false;
+      state.votes=[ballot];return true;
+    },onCheck:()=>{if(active()&&state.room.phase==='voting')render();},report:status=>{
+      if(active()){state.voteSubmitState=status;if(state.room.phase==='voting')render();}
+    }});
+    state.pendingVote=delivery;delivery.restoreUnknown();
+  }
   function voteInputLocked(){return Boolean(myVote())||['sending','unknown','rejected','sent'].includes(state.voteSubmitState);}
   function subscribeOnline(code){
     clearListeners();const L=state.firebase.dbLib,db=state.firebase.db;
@@ -1733,11 +1763,12 @@
       state.room=snap.data();
       if(!['voting','settling'].includes(state.room.phase))state.settlementRecovery=null;
       if(state.room.roundIndex!==prevRound){state.clockEpoch++;state.clockProbeCount=0;state.clockProbeAt=-Infinity;state.clockProbePending=false;state.deadlineVerified=false;state.deadlineProbeAt=-Infinity;state.deadlineProbeCount=0;state.deadlineProbePending=false;}
+      if(state.room.protocol===3&&state.room.votePrivacy===1&&(state.room.roundIndex!==prevRound||state.room.phase!=='voting'))privateVoteMarker(code,state.uid,prevRound).retire();
       if(state.room.roundIndex!==prevRound){disposePendingVote();state.choice=null;state.guess=null;state.double=false;state.voteStep='choice';state.votes=[];state.voteReceipts=[];state.namedVotes=null;state.namedVisible=false;state.nextAutoRevealAt=0;state.autoRevealAttempts=0;state.autoRevealing=false;state.settlementRecovery=null;state.settlementRecoveryAttempts=0;state.voteSubmitState='idle';state.voteSyncFromCache=false;}
       syncRosterWatch();
       if(state.room.votePrivacy===1&&state.room.phase!=='voting')recovery.remove('votes');
       if(state.room.votePrivacy===1&&state.room.phase==='finished')recovery.remove('own-vote');
-      if(state.room.roundIndex>=0&&state.watchedRound!==state.room.roundIndex)subscribeVotes(code,state.room.roundIndex);
+      if(state.room.roundIndex>=0&&state.watchedRound!==state.room.roundIndex){restorePrivateVoteAttempt(code,state.room.roundIndex);subscribeVotes(code,state.room.roundIndex);}
       if(state.room.votePrivacy===1&&state.room.phase==='voting')void sampleServerClock();
       if(state.room.phase==='voting'&&prevPhase==='voting'&&prevRound===state.room.roundIndex&&document.getElementById('vote-count'))updateVoteStatusUI();
       else render();
@@ -1960,6 +1991,7 @@
         if(state.room.phase==='voting')render();
       }});
       state.pendingVote=delivery;
+      if(canReadOwn)privateVoteMarker(code,uid,round).mark();
       delivery.start();
       // Return immediately: the global UI busy lock is not held by network ACK.
     }
