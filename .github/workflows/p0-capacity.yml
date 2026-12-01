@@ -30,7 +30,7 @@ jobs:
           node --check tests/p0-capacity/capacity.cjs
           node --check tests/p0-capacity/meter.js
           python3 -m py_compile tests/p0-capacity/{compare,coverage-count,prepare-sdk}.py
-          node --test tests/p0-capacity/meter.test.cjs tests/p0-capacity/capacity-model.test.cjs tests/p0-capacity/sla-evidence.test.cjs tests/p0-capacity/cloud-budget.test.cjs
+          node --test tests/p0-capacity/meter.test.cjs tests/p0-capacity/capacity-model.test.cjs tests/p0-capacity/sla-evidence.test.cjs tests/p0-capacity/cloud-budget.test.cjs tests/p0-capacity/staging-fingerprint.test.cjs
           python3 tests/p0-capacity/coverage-count.test.py
           python3 tests/p0-capacity/compare.test.py
   paired-capacity:
