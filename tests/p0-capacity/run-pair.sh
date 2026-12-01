@@ -9,6 +9,10 @@ mode="${3:?normal or stress}"
 players="${4:-20}"
 rounds="${5:-12}"
 profile="${6:-p0}"
+fault="${7:-none}"
+[[ "$fault" == none || "$fault" == reload ]]
+if [[ "$fault" == reload ]]; then [[ "$profile" == p1 && "$players" == 20 && "$rounds" == 6 && "$mode" == normal ]]; fi
+export MOQI_CAPACITY_FAULTS="$fault"
 [[ "$rounds" == 6 || "$rounds" == 8 || "$rounds" == 10 || "$rounds" == 12 ]]
 [[ "$profile" == p0 || "$profile" == p1 ]]
 if [[ "$profile" == p0 ]]; then [[ "$rounds" == 12 ]]; fi
@@ -69,7 +73,9 @@ for version in "${versions[@]}"; do
       echo "CAPACITY_JVM memory_limit_kib=$mem_kb heap_mib=$heap_mib"
       java -XshowSettings:vm -version
     fi
-    if ! "$repo/node_modules/.bin/firebase" emulators:exec --config firebase.json --project demo-moqi-accept --only auth,firestore "node capacity.cjs $mode"; then
+    command=("$repo/node_modules/.bin/firebase" emulators:exec --config firebase.json --project demo-moqi-accept --only auth,firestore "node capacity.cjs $mode")
+    if [[ "$profile" == p1 ]]; then command=(timeout --kill-after=30s 30m "${command[@]}"); fi
+    if ! "${command[@]}"; then
       # Keep failures fail-closed, but report only relevant local JVM exception classes.
       if [[ -f firestore-debug.log ]]; then
         grep -Eo 'java\.lang\.(OutOfMemoryError|StackOverflowError|IllegalArgumentException|IllegalStateException)|com\.google\.protobuf\.[[:alnum:]_]+Exception|RESOURCE_EXHAUSTED|GC overhead limit exceeded|Java heap space' firestore-debug.log | sort | uniq -c || true
@@ -89,7 +95,7 @@ for version in "${versions[@]}"; do
   )
 done
 if [[ "$profile" == p1 ]]; then
-  comparison="$(python3 "$tools/compare.py" --paired-p1 "$work/baseline" "$work/candidate" "$mode" "$players" "$rounds")"
+  comparison="$(python3 "$tools/compare.py" --paired-p1 "$work/baseline" "$work/candidate" "$mode" "$players" "$rounds" "$fault")"
   printf 'P1_PAIR baseline=%s candidate=%s players=%s rounds=%s mode=%s\n%s\n' "$baseline" "$candidate" "$players" "$rounds" "$mode" "$comparison"
 elif [[ "$players" == 20 ]]; then
   comparison="$(python3 "$tools/compare.py" "$work/baseline" "$work/candidate" "$mode")"

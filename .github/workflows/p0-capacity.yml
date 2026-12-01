@@ -12,6 +12,27 @@ concurrency:
   group: p0-capacity-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 jobs:
+  p1-tool-integrity:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'p1/capacity-release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Validate isolated measurement tools without launching Firebase
+        run: |
+          bash -n tests/p0-capacity/run-pair.sh
+          node --check tests/p0-capacity/capacity.cjs
+          node --check tests/p0-capacity/meter.js
+          python3 -m py_compile tests/p0-capacity/{compare,coverage-count,prepare-sdk}.py
+          node --test tests/p0-capacity/meter.test.cjs tests/p0-capacity/capacity-model.test.cjs
+          python3 tests/p0-capacity/coverage-count.test.py
+          python3 tests/p0-capacity/compare.test.py
   paired-capacity:
     if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'p0/capacity-50-read-efficiency'
     runs-on: ubuntu-latest

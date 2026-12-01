@@ -31,7 +31,7 @@
 |P1-01|交易或批次 commit 前失敗、commit 已成功但 ACK 遺失、房間 server read 失敗、同 UID 並行、刷新/離線/晚到 ACK；未知狀態不可盲重送，唯有 server self proof 判成功；唯一玩家與席位、無重覆計數；真實網路時延統計|隔離關卡 PASS（9369822 三必要CI全過）；真實雲端/手機時延留後續 staging gate|
 |P1-02|舊20房/舊前端與新版20；舊前端加入30/50空位及超20界線；快取更新指引；最後席位、同UID、start/join、強制fallback、降低cap、maintenance，對 existing/new member 分別測試|隔離gate PASS（4370fd0），正式快取與回退留P1-07|
 |P1-03|兩主持流程×20/30/50 gate；三主題、手機窄版、最大名單/排行榜、記名/不記名、計分/王牌/連勝與刷新；伺服器拒絕時不誤導|隔離gate PASS（62a4f98三必要CI）；兩主持容量12/12、大房UI12/12|
-|P1-04|兩專案 Spark、當期用量及背景、單場6/8/10/12回合和多房間正常/高負載，實際雲端用量校正及20%保留；拒絕/重連額外成本計入|R01–05交接；P1量測profile第一批已提交，待工具完整性、配對與合法雲端校正|
+|P1-04|兩專案 Spark、當期用量及背景、單場6/8/10/12回合和多房間正常/高負載，實際雲端用量校正及20%保留；拒絕/重連額外成本計入|R01–05交接；第二批刷新累計、恢復時段及工具輕量CI，待原生工具回執、配對及合法雲端校正|
 |P1-05|先30人獨立 staging 授權；合法不同身分App Check、WebChannel、正常/弱網、同步、重連、完整場次、權限負例與唯一結算補證；物理裝置與SDK模擬分列|HOLD，須前置工程、可信配額及測試授權|
 |P1-06|30完成及安全決策後，獨立50人 staging 授權；同上且壓力、長時間、多主題、不同裝置|HOLD|
 |P1-07|每級獨立人工核准；main/Pages/Rules 指紋、維護切換、配額與已存在大房安全降級、回退演練、發布後驗收|HOLD|
@@ -100,3 +100,6 @@ P1-03 第二批：68cfa87 第一批同SHA UI/Rules/P3 12/12 PASS；UI實際12/12
 
 P1-03隔離關卡同SHA 62a4f983f2329c267b269657986fe83d29447b73 UI 46582139052、Rules 46582139056、P3 46582139079全PASS；日誌確認兩主持容量12/12、大房UI12/12、picker13/13。P1-04 R01–05 owner交接已接收，研究固定4370fd0、研究查核68cfa87均為祖先；正式main ba30784f不變。第一批重用p0工具，新增p1 profile同容量雙版本、固定正式main基線、6/8/10/12回合、參數及票件對帳、Rules來源完全匹配及非負delta、ACK計數與proxy分離、規劃model與fail-closed缺遙測。歷史P0 CLI及V2口徑保留，不重新派發歷史CI。JS model fixture 3/3（24情境、缺失遙測及非法輸入）；capacity.cjs語法通過，Python/shell/Emulator尚未執行。P1 workflow未啟用；待刷新前後meter保存、異常成本、截止與工具完整性補齊才凍結派發。未量實際帳務，配額HOLD。
 W=2N+3+3R+2V+C；全員(2N+3)(R+1)+C。C=N／3NR為規劃假設非計費絕對上限。P12歷史2673/2932、4315/4570、8057/8601，插值F=N²+6N、Q=7N+3待實測校正。Firestore Standard官方pricing/quotas複核免費50000/20000/20000每日、1GiB、10GiB每月，20%餘量；實際用量及背景未知維持HOLD，3秒95%目標仍待雲端。P1-05/06及30/50各獨立核准，不降安全或啟用Blaze。
+## P1-04 第二批
+
+P1-04第二批：c1a3333 同SHA UI/Rules/P3 12/12全過。P1限定同tab sessionStorage numeric counter（pagehide與明確checkpoint、generation檢查，reload不繼承target identity）；獨立20人6回合normal reload（送票前、已確認票後，保持UID、不重送；非在途ACK注入），不混入六組配對。stress逐回合記錄選定client恢復窗口proxy/raw/ACK與elapsed，非全局增量或雲端SLA。all-finished snapshot後關browser再讀coverage，非原子截止；每archive外部timeout 30m。比較器檢查事件身份與非負計數。新增同branch exact-head輕量CI檢查Node/Python/bash（不開Emulator），大型配對仍不啟用。JS meter fixture 4/4（自製adapter非原生vm）；Python/bash/真實browser待CI。產品/Rules/main未改，配額HOLD。

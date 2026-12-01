@@ -6,12 +6,12 @@ from pathlib import Path
 def read(p):
     return json.loads(Path(p).read_text())
 
-def extract(path, mode, players=20, rounds=12, profile="p0"):
+def extract(path, mode, players=20, rounds=12, profile="p0", fault="none"):
     p = Path(path)
     m = read(p / (mode + "-result.json"))
     c = read(p / (mode + "-rules.json"))
     if profile == "p1":
-        for key, expected in (("profile","p1"),("players",players),("rounds",rounds),("scenario",mode),("confirmed_delivery",players*rounds)):
+        for key, expected in (("profile","p1"),("players",players),("rounds",rounds),("scenario",mode),("fault",fault),("confirmed_delivery",players*rounds)):
             if m.get(key) != expected:
                 raise ValueError(f"scenario evidence mismatch: {key}")
         delivery=[m.get("confirmedOwnAtBarrier",0),m.get("confirmedAckAtBarrier",0)]
@@ -54,20 +54,35 @@ def extract(path, mode, players=20, rounds=12, profile="p0"):
                 raise ValueError(f"invalid observed write ACK counter: {k}")
             out[k]=value
         out["observedWriteACK"]=out["writeStreamACK"]+out["commitACK"]
+        events=m.get("recoveryEvents")
+        if not isinstance(events,list) or any(not isinstance(e,dict) for e in events):
+            raise ValueError("missing recovery phase evidence")
+        expected=[("sdk-reconnect",r,(players+3)//4) for r in range(rounds)] if mode=="stress" else ([("reload-before-vote",0,1),("reload-after-confirmed",1,1)] if fault=="reload" else [])
+        if [(e.get("kind"),e.get("round"),e.get("clients")) for e in events] != expected:
+            raise ValueError("recovery phase identity mismatch")
+        for e in events:
+            if any(type(e.get(k)) is not int or e[k]<0 for k in ("elapsedMs","transportProxy","rawTransportProxy","observedWriteACK")):
+                raise ValueError("invalid recovery phase counter")
+        for k in ("elapsedMs","transportProxy","rawTransportProxy","observedWriteACK"):
+            out["recovery_"+k]=sum(e[k] for e in events)
+        out["recoveryEventCount"]=len(events)
     return out
 
-def paired_p1(baseline,candidate,mode,players,rounds):
+def paired_p1(baseline,candidate,mode,players,rounds,fault="none"):
     if mode not in ("normal","stress") or players not in (20,30,50) or rounds not in (6,8,10,12):
         raise ValueError("invalid P1 capacity scenario")
-    a,b=extract(baseline,mode,players,rounds,"p1"),extract(candidate,mode,players,rounds,"p1")
+    if fault not in ("none","reload") or (fault=="reload" and (mode,players,rounds)!=("normal",20,6)):
+        raise ValueError("invalid separate recovery scenario")
+    a,b=extract(baseline,mode,players,rounds,"p1",fault),extract(candidate,mode,players,rounds,"p1",fault)
     delta={k:b[k]-a[k] for k in a}
     pct={k:round(100*(a[k]-b[k])/a[k],2) if a[k] else None for k in a}
-    return {"schema":"moqi-p1-coverage-v2-paired","scenario":mode,"players":players,"rounds":rounds,"baseline":a,"candidate":b,"delta":delta,"reductionPercent":pct,"billing":"not measured","registerLookup":"not measured","observedWriteACK":"transport evidence only, not all successful writes"}
+    return {"schema":"moqi-p1-coverage-v2-paired","scenario":mode,"players":players,"rounds":rounds,"fault":fault,"baseline":a,"candidate":b,"delta":delta,"reductionPercent":pct,"billing":"not measured","registerLookup":"not measured","observedWriteACK":"transport evidence only, not all successful writes"}
 
 if __name__ == "__main__":
     if sys.argv[1] == "--paired-p1":
-        _, baseline, candidate, mode, players, rounds = sys.argv[1:]
-        print(json.dumps(paired_p1(baseline,candidate,mode,int(players),int(rounds)),ensure_ascii=False,sort_keys=True))
+        _, baseline, candidate, mode, players, rounds, *fault = sys.argv[1:]
+        if len(fault)>1: raise ValueError("invalid fault argument")
+        print(json.dumps(paired_p1(baseline,candidate,mode,int(players),int(rounds),fault[0] if fault else "none"),ensure_ascii=False,sort_keys=True))
         sys.exit(0)
     if sys.argv[1] == "--candidate-only":
         _, candidate, mode, raw_players = sys.argv[1:]

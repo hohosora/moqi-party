@@ -29,3 +29,26 @@ test('zero COUNT is explicit and sent/received are separate',()=>{
  c.onWire('x',["Received RPC 'RunAggregationQuery' id:",{}]);
  assert.equal(c.capacity.aggregationSent,1);assert.equal(c.capacity.aggregations,1);
 });
+
+test('P1 controlled reload preserves counters and begins fresh targets',()=>{
+ const saved=new Map(),storage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)};
+ function load(){
+  let hide;const c=vm.createContext({__capacityPersist:true,location:{origin:'http://127.0.0.1:18159'},sessionStorage:storage,addEventListener:(event,fn)=>{if(event==='pagehide')hide=fn;}});
+  vm.runInContext(source,c);return {c,hide};
+ }
+ const delivery=(c,s)=>{
+  c.onWire('x',["RPC 'Listen' stream "+s+" sending:",{addTarget:{targetId:1,documents:{documents:['d']}}}]);
+  c.onWire('x',["RPC 'Listen' stream "+s+" received:",{documentChange:{document:{name:'d',updateTime:'v1'},targetIds:[1]}}]);
+ };
+ let {c,hide}=load();delivery(c,'s1');c.addCount('confirmedAckAtBarrier');
+ assert.equal(c.capacityGeneration(),0);c.capacityCheckpoint();c.addCount('batchGet',2);hide();
+ ({c,hide}=load());assert.equal(c.capacityGeneration(),1);assert.equal(c.capacity.confirmedAckAtBarrier,1);assert.equal(c.capacity.batchGet,2);
+ delivery(c,'s2');assert.equal(c.capacity.firstOrChangedTarget,2);assert.equal(c.capacity.targetDeliveries,2);
+ c.capacityCheckpoint();hide();({c}=load());assert.equal(c.capacityGeneration(),2);assert.equal(c.capacity.firstOrChangedTarget,2);
+});
+test('invalid checkpoint fails closed; P0 does not access storage',()=>{
+ const c=vm.createContext({__capacityPersist:true,location:{origin:'http://127.0.0.1:18159'},sessionStorage:{getItem:()=>JSON.stringify({generation:1,counters:{listenDocument:-1}})}});
+ vm.runInContext(source,c);assert.equal(c.capacityPersistenceFailed,true);
+ const old=vm.createContext({sessionStorage:{getItem(){throw Error('must not access');}}});vm.runInContext(source,old);
+ assert.equal(old.capacity.listenDocument,0);assert.equal(old.capacityPersistenceFailed,undefined);
+});
