@@ -1,0 +1,68 @@
+name: P2 Visual Audit Pack
+on:
+  push:
+    branches: ['p2/visual-audit-pack']
+    paths:
+      - 'tests/p2-visual-audit/**'
+      - '.github/workflows/p2-visual-audit.yml'
+      - 'docs/P2-VISUAL-AUDIT.md'
+permissions:
+  contents: read
+concurrency:
+  group: p2-visual-audit-pack
+  cancel-in-progress: false
+jobs:
+  batch-1:
+    if: github.repository == 'hohosora/moqi-party' && github.ref == 'refs/heads/p2/visual-audit-pack' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify frozen product and reused fixture
+        run: |
+          set -euo pipefail
+          test "$(git hash-object app.js)" = f8cc508b01ac2067a93f94804b4fc5e1d131bdf8
+          test "$(git hash-object index.html)" = 4c936aeab10f363112e005add29db9afe71934d6
+          test "$(git hash-object styles.css)" = f6771cfea4f20da080f263be43c0f3aca7d51855
+          test "$(git hash-object retro-mechanical.css)" = 47a51dd78bbd9d4d6b99d92385b5ffd69bbcc8c7
+          test "$(git hash-object ui-clarity.css)" = 28d844f96a3a92229cebcb819fef2ed6547886ee
+          test "$(git hash-object cozy-3d.css)" = bb936600c68861df268833141ea74980901366c3
+          test "$(git hash-object emoji-compat.js)" = dff6c3709341cd5745d7dcbaa6008b4f11f0542e
+          test "$(git hash-object assets/white-dog-hd.svg)" = 92e660f4121f5b40792057fddd00dcbe54dcb54c
+          test "$(git hash-object assets/white-dog-pixel-hd.svg)" = 00812012d0d0446c0b8eeee848779bd193ebb872
+          test "$(git hash-object assets/white-dog.webp)" = ca972ce0c3533d3a02181732bc63637f3fe7c2e9
+          test "$(git hash-object firestore.rules)" = a2e1690e87439dcb12325fdf38e5d238851c673d
+          test "$(git hash-object tests/connection-recovery-browser.cjs)" = ca85249efdc59fa34e1a97141f7e1ba9bbba3040
+          for f in tests/p2-visual-audit/*.cjs; do node --check "$f"; done
+      - name: Install isolated browser tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/moqi-p2" --no-save --no-package-lock --no-audit --no-fund playwright@1.65.1 @axe-core/playwright@4.10.2
+          "$RUNNER_TEMP/moqi-p2/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Render Batch 1 with reused synthetic SDK
+        env:
+          NODE_PATH: ${{ runner.temp }}/moqi-p2/node_modules
+          MOQI_AUDIT_OUT: ${{ runner.temp }}/moqi-audit-batch1
+        run: node tests/p2-visual-audit/batch1.cjs
+      - name: Verify and index captured evidence
+        if: always()
+        env:
+          NODE_PATH: ${{ runner.temp }}/moqi-p2/node_modules
+          MOQI_AUDIT_OUT: ${{ runner.temp }}/moqi-audit-batch1
+        run: |
+          test -d "$MOQI_AUDIT_OUT/records"
+          node tests/p2-visual-audit/capture.cjs
+      - name: Upload sanitized visual evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: moqi-p2-batch1-${{ github.sha }}
+          path: ${{ runner.temp }}/moqi-audit-batch1/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 6
