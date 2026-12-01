@@ -269,12 +269,29 @@ async function main(){
       const marker=db=>L.doc(db,'rooms',code,'deadlineChecks',ids[0]+'_'+round);
       await assertFails(L.getDocFromServer(marker(host)));
       await assertFails(L.getDocFromServer(marker(alternate)));
+      let fixtureStart;
       await env.withSecurityRulesDisabled(async ctx=>{
-       const admin=ctx.firestore();
-       await L.setDoc(L.doc(admin,'rooms',code,'clockSamples',ids[0]),{sampledAt:L.Timestamp.fromMillis(Date.now()-15000),roundIndex:round,count:3});
-       await L.updateDoc(L.doc(admin,'rooms',code),{roundStartedAt:L.Timestamp.fromMillis(Date.now()-(data.seconds+10)*1000)});
+       const admin=ctx.firestore(),clockRef=L.doc(admin,'rooms',code,'clockSamples',ids[0]),roomRef=L.doc(admin,'rooms',code);
+       // Derive the test fixture from the emulator clock, not the runner wall clock.
+       await L.setDoc(clockRef,{sampledAt:L.serverTimestamp(),roundIndex:round,count:3});
+       const sample=await L.getDocFromServer(clockRef);
+       const serverMs=sample.data().sampledAt.toMillis();
+       assert.ok(Number.isFinite(serverMs));
+       fixtureStart=serverMs-(data.seconds+120)*1000;
+       await L.updateDoc(roomRef,{roundStartedAt:L.Timestamp.fromMillis(fixtureStart)});
+       assert.equal((await L.getDocFromServer(roomRef)).data().roundStartedAt.toMillis(),fixtureStart);
       });
-      const proofs=await Promise.all([L.getDocFromServer(marker(host)),L.getDocFromServer(marker(alternate))]);
+      const hosts=[host,alternate];
+      const aged=await Promise.all(hosts.map(db=>L.getDocFromServer(L.doc(db,'rooms',code))));
+      for(const s of aged){
+       assert.equal(s.metadata.fromCache,false);assert.equal(s.metadata.hasPendingWrites,false);
+       assert.equal(s.data().phase,'voting');assert.equal(s.data().roundIndex,round);
+       assert.equal(s.data().roundStartedAt.toMillis(),fixtureStart);
+      }
+      console.log('Deadline fixture: both hosts confirmed server-aged voting round, capacity='+n);
+      let proofs;
+      try{proofs=await Promise.all(hosts.map(db=>L.getDocFromServer(marker(db))));}
+      catch(err){throw new Error('Server-aged deadline proof denied; capacity='+n+' code='+String(err?.code||'unknown'),{cause:err});}
       for(const p of proofs){assert.equal(p.exists(),false);assert.equal(p.metadata.fromCache,false);assert.equal(p.metadata.hasPendingWrites,false);}
       const clock=await L.getDocFromServer(L.doc(host,'rooms',code,'clockSamples',ids[0]));assert.equal(clock.data().count,3);
       reason='timeout';

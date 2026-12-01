@@ -6,7 +6,9 @@
 
 P1-01 隔離關卡 PASS：同SHA 9369822f9a63b8065399e84c8c05e78285a46081，UI 46576711102、Rules 46576711027（240斷言）、P3 46576711031（12/12 jobs、36回合1200票、跨瀏覽器12/12、50降容量12回合600票）皆成功。30/50 burst 29/29及49/49、4185/6727ms，零拒絕，Emulator非雲端SLA。正式雲端/手機驗收留P1-05/06；PR #64 draft，正式20與main不變。
 
-P1-02 第一批：已在三實際版本 admission helper 做24/24預期 mock（含 pre-P0 錯報20人滿）；新增 mixed-compatibility.cjs，git show兩個固定歷史SHA，讀取當前候選，真實 loopback SDK/Rules 20/30/50混版入房、容量凍結、原成員重連、最後席位競爭、維護既有房開始/結算/切題、不可改票及唯一結算。重用P3 emulator-games job，僅同repo P1 PR執行，checkout完整歷史且無持久憑證。已驗語法及3版本helper匯出，尚未執行新Emulator案例；未改遊戲或Rules，未改公開容量。
+P1-02 第一批：已在三實際版本 admission helper 做24/24預期 mock（含 pre-P0 錯報20人滿）；新增 mixed-compatibility.cjs，git show兩個固定歷史SHA，讀取當前候選，真實 loopback SDK/Rules 20/30/50混版入房、容量凍結、原成員重連、最後席位競爭、維護既有房開始/結算/切題、不可改票及唯一結算。重用P3 emulator-games job，僅同repo P1 PR執行，checkout完整歷史且無持久憑證。已驗語法及3版本helper匯出；第一批新Emulator 3/3 通過。
+
+P1-02 第二批：e1c6963 三歷史版本真實 loopback SDK 混版20/30/50全部PASS；UI與Rules PASS、P3 11/12，唯一 lower-cap 50 在deadlineChecks Rules L420權限拒絕，前候選相同產品程式及Rules曾PASS，未確定根因。測試以Emulator serverTimestamp取代runner Date.now作老化起點，兩host非cache/無pending讀回精確fixture再驗證截止，保留截止前拒絕/截止後成功、無重試繞過或Rules放寬，新增失敗定位。新增maintenance空席（3版本拒絕，既有成員重入、新建拒絕、恢復後同UID加入且無幽靈席）及前端新舊分頁指引，保留原瀏覽器/網站資料，不自動刷新，不宣稱舊分頁即時更新。index app.js cache key 20261201-p1-compat-2。picker/guard/guidance JS adapter 11/11，語法通過；新增SDK、瀏覽器CI待實際回執。正式20/Rules/雲端不變。
 
 ## 2026-11-29 · G3 容量定向複驗
 

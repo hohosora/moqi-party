@@ -47,3 +47,13 @@ for(const [cap,requested,allowed] of [
     }
   });
 }
+
+test('entry and large-room host guidance preserves existing browser identity',()=>{
+ const join=between('  function renderJoin(){','  function capacityPicker(){');
+ const lobby=between('  function renderLobby(){','  function choiceButtons(');
+ assert.match(join,/重新開啟主持人的邀請連結/);
+ assert.match(join,/不要清除網站資料/);
+ assert.match(lobby,/p3Capacity\(state\.room\)>20/);
+ assert.match(lobby,/關閉舊分頁；不要清除網站資料/);
+ assert.doesNotMatch(join,/localStorage\.clear\(|sessionStorage\.clear\(|location\.reload\(/);
+});

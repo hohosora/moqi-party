@@ -45,8 +45,22 @@ async function run(env,cap,code){
  await control(cap);
  const data={votePrivacy:1,hostUid:ids[0],phase:'lobby',roundIndex:-1,totalRounds:6,seconds:60,questions:Array.from({length:6},(_,i)=>({q:'測試題 '+i,a:['A','B','C','D'],talk:'分享'})),scores:{},streaks:{},usedDoubles:{},lastResult:null,deadline:null,createdAt:Date.now(),theme:'party',...(cap===20?{}:{maxPlayers:cap})};
  await (cap===20?old:current).p3CreateRoom(L,host,code,data,player(ids[0]));expected.push(ids[0]);
- // Historical player below the old ceiling, followed by both capacity-aware clients.
- for(let i=1;i<20;i++){await join(i===1?old:i%2?published:current,i);expected.push(ids[i]);}
+ // Maintenance must deny new joins while seats remain, not merely when full.
+ await join(old,1);expected.push(ids[1]);await verify();
+ await control(cap,true);
+ await Promise.all([join(old,1),join(published,0),join(current,1)]);await verify();
+ for(const api of [old,published,current]){
+  await assert.rejects(()=>join(api,2),e=>e?.code==='permission-denied');
+  await verify();
+ }
+ const blockedCode=({20:'MNXAB2',30:'MNXAB3',50:'MNXAB4'})[cap];
+ const blockedUid='mixed-blocked-host-'+cap,blockedDb=db(blockedUid);
+ await assertFails(current.p3CreateRoom(L,blockedDb,blockedCode,{...data,hostUid:blockedUid},player(blockedUid)));
+ assert.equal((await L.getDocFromServer(L.doc(blockedDb,'roomInvites',blockedCode))).exists(),false);
+ await control(cap);
+ // The denied identity can join after reopening, without a ghost seat.
+ for(let i=2;i<20;i++){await join(i%2?published:current,i);expected.push(ids[i]);}
+ console.log('PASS maintenance open-seat denial and recovery capacity='+cap);
  await verify();
  if(cap>20){
   await assert.rejects(()=>join(old,20),/已滿 20 人/);await verify();
