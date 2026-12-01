@@ -72,3 +72,7 @@ P1-01 第六批：V3 private 本分頁 sessionStorage 在 dispatch 前暫存 roo
 ## P1-01 集中 CI 候選
 
 P1-01 集中驗收候選：index app.js cache key 更新為 20261201-p1-recovery-1；重用 UI/Rules/P3 既有 public ubuntu 標準 runner，p1/capacity-release 的同 repo PR checkout 固定 head SHA 且不保留憑證；增加 picker guard、20/30/50 same-uid 三 SDK 客戶端及真實 Emulator 已 commit 後人工遺失 ACK 對帳案例；P3 既有 large matrix 與 edges 適配 P1。P0 paired transport/Rules proxy 重量測留待 P1-04 最終量測候選，未將 proxy 當實際帳務。無部署 workflow 或 Firebase 操作；CI 待實際觸發及回執。
+
+## P1-01 首輪 CI 排錯
+
+P1-01 PR #64 首輪集中CI（fb073d4）：Rules 240斷言成功、P3 12/12 jobs成功（36回合1200票；20/30/50 same-uid；30 burst 29/29、3907ms；50 burst49/49、7703ms；0拒絕；皆本機Emulator）。UI host-vote-sync 19/20，test16第182行 expected2 actual1：既有已live receipts與未收到首筆 own-ballot 的重掛時間門檻混用。修正測試明確驗證已live 12秒、未首筆30秒，13秒不重掛、29999ms不重掛、30000ms重掛、server absence可ready但不封存。另加已確認absence的12秒測例。完整host-vote-sync JS adapter舊版19/20、修正21/21；生產 app.js、Rules、index未改。UI後續回歸/刷新案例首輪被跳過，需新SHA原生CI。P0 paired skipped（預定延後）。
