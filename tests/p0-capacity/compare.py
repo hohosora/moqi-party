@@ -6,11 +6,20 @@ from pathlib import Path
 def read(p):
     return json.loads(Path(p).read_text())
 
-def extract(path, mode, players=20):
+def extract(path, mode, players=20, rounds=12, profile="p0"):
     p = Path(path)
     m = read(p / (mode + "-result.json"))
     c = read(p / (mode + "-rules.json"))
-    for key, expected in (("confirmed_players",players),("confirmed_privateBallots",players*12),("confirmed_voteReceipts",players*12)):
+    if profile == "p1":
+        for key, expected in (("profile","p1"),("players",players),("rounds",rounds),("scenario",mode),("confirmed_delivery",players*rounds)):
+            if m.get(key) != expected:
+                raise ValueError(f"scenario evidence mismatch: {key}")
+        delivery=[m.get("confirmedOwnAtBarrier",0),m.get("confirmedAckAtBarrier",0)]
+        if any(type(x) is not int or x < 0 for x in delivery) or sum(delivery) != players*rounds:
+            raise ValueError("incomplete delivery evidence")
+        if c.get("sourceVerified") is not True:
+            raise ValueError("missing rules source verification")
+    for key, expected in (("confirmed_players",players),("confirmed_privateBallots",players*rounds),("confirmed_voteReceipts",players*rounds)):
         if m.get(key) != expected:
             raise ValueError(f"incomplete game: {key}={m.get(key)}")
     for key in ("listenDocument", "distinctWithinSubscription", "listenOpen"):
@@ -37,9 +46,29 @@ def extract(path, mode, players=20):
     # This is a transport counter, NOT a bill or a registerLookup reconstruction.
     out["transportProxy"] = sum(out[k] for k in ("firstOrChangedTarget","ambiguousTargetReplay","readdedTargetVersion","unknownTargetDelivery","unassignedMessages","listenOpen","listenRemove","batchGet","aggregationSent","runQuery"))
     out["rawTransportProxy"] = sum(out[k] for k in ("listenDocument","listenOpen","listenRemove","batchGet","aggregationSent","runQuery"))
+    if profile == "p1":
+        # ACK counters describe observed transport responses, not the cloud bill.
+        for k in ("committed_rooms","committed_players","committed_roomInvites","committed_privateBallots","committed_voteReceipts","committed_clockSamples","committed_verify"):
+            value=m.get(k,0)
+            if type(value) is not int or value < 0:
+                raise ValueError(f"invalid observed write ACK counter: {k}")
+            out[k]=value
+        out["observedWriteACK"]=out["writeStreamACK"]+out["commitACK"]
     return out
 
+def paired_p1(baseline,candidate,mode,players,rounds):
+    if mode not in ("normal","stress") or players not in (20,30,50) or rounds not in (6,8,10,12):
+        raise ValueError("invalid P1 capacity scenario")
+    a,b=extract(baseline,mode,players,rounds,"p1"),extract(candidate,mode,players,rounds,"p1")
+    delta={k:b[k]-a[k] for k in a}
+    pct={k:round(100*(a[k]-b[k])/a[k],2) if a[k] else None for k in a}
+    return {"schema":"moqi-p1-coverage-v2-paired","scenario":mode,"players":players,"rounds":rounds,"baseline":a,"candidate":b,"delta":delta,"reductionPercent":pct,"billing":"not measured","registerLookup":"not measured","observedWriteACK":"transport evidence only, not all successful writes"}
+
 if __name__ == "__main__":
+    if sys.argv[1] == "--paired-p1":
+        _, baseline, candidate, mode, players, rounds = sys.argv[1:]
+        print(json.dumps(paired_p1(baseline,candidate,mode,int(players),int(rounds)),ensure_ascii=False,sort_keys=True))
+        sys.exit(0)
     if sys.argv[1] == "--candidate-only":
         _, candidate, mode, raw_players = sys.argv[1:]
         players=int(raw_players)

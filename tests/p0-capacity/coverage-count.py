@@ -4,10 +4,15 @@ import re
 import sys
 from collections import Counter
 
-def counts(path):
+def counts(path, expected_source=None):
     with open(path) as stream:
         report = json.load(stream)
-    source = report['rules']['files'][0]['content']
+    files = report['rules']['files']
+    if expected_source is not None and len(files) != 1:
+        raise ValueError("unexpected number of Rules sources")
+    source = files[0]['content']
+    if expected_source is not None and source != expected_source:
+        raise ValueError("Rules coverage source differs from archived Rules")
     # Only global document access calls. Map.get(...) is not an access call.
     expected = {m.start(): m.group(1) for m in re.finditer(r'(?<![\w.])(getAfter|existsAfter|get|exists)\(', source)}
     sites = {}
@@ -31,6 +36,16 @@ def counts(path):
         c['defined'] += defined
         c['all'] += total
     return c
+def difference(before, after, expected_source=None):
+    a=counts(before,expected_source); b=counts(after,expected_source)
+    delta={k:b[k]-a[k] for k in set(a)|set(b)}
+    if expected_source is not None:
+        if any(v < 0 for v in delta.values()):
+            raise ValueError("Rules coverage counter decreased")
+        delta["sourceVerified"]=True
+    return delta
+
 if __name__=='__main__':
-    a=counts(sys.argv[1]); b=counts(sys.argv[2])
-    print(json.dumps({k:b[k]-a[k] for k in b}))
+    from pathlib import Path
+    source=Path(sys.argv[3]).read_text() if len(sys.argv)==4 else None
+    print(json.dumps(difference(sys.argv[1],sys.argv[2],source)))

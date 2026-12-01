@@ -11,7 +11,10 @@ const project = "demo-moqi-accept",
 // Only this isolated loopback harness may request larger rooms.
 const players = Number(process.env.MOQI_BROWSER_CAPACITY ?? "20");
 assert([20,30,50].includes(players));
-const rounds=12, expectedVotes=players*rounds;
+const rounds=Number(process.env.MOQI_BROWSER_ROUNDS??"12"), profile=process.env.MOQI_CAPACITY_PROFILE??"p0";
+assert([6,8,10,12].includes(rounds));assert(["p0","p1"].includes(profile));
+if(profile==="p0")assert.equal(rounds,12);
+const expectedVotes=players*rounds;
 const server = http.createServer((q, r) => {
   const path = new URL(q.url, base).pathname;
   if (!/^\/(old|new)\/[\w./-]*$/.test(path) || path.includes("..")) {
@@ -128,7 +131,7 @@ async function host(v, ok) {
   const p = await page(v);
   await click(p, "open-host");
   await click(p, "choose-host-custom");
-  await p.locator("[name=rounds]").selectOption("12");
+  await p.locator("[name=rounds]").selectOption(String(rounds));
   await p.locator("[name=seconds]").selectOption("60");
   if(players>20)await p.locator("[name=maxPlayers]").selectOption(String(players));
   await p.locator("[name=nickname]").fill("Host");
@@ -300,6 +303,7 @@ async function net(p, on) {
     assert.equal(totals["confirmed_" + coll], coll === "players" ? players : expectedVotes);
   }
   assert.equal((totals.confirmedOwnAtBarrier||0)+(totals.confirmedAckAtBarrier||0),expectedVotes,"each vote must have authoritative delivery evidence");
+  if(profile==="p1")Object.assign(totals,{profile,players,rounds,scenario:mode,confirmed_delivery:expectedVotes});
   fs.writeFileSync(mode + "-result.json", JSON.stringify(totals));
   console.log(JSON.stringify(totals));
   if(coverageFailure){stage='final coverage';throw coverageFailure;}

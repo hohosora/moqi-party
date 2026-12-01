@@ -123,3 +123,7 @@ returned HTTP 500; the local log contained three Java heap space errors.
 Only 50/stress receives a measured memory-limit-based JVM heap allocation
 (40%, capped at 6144 MiB, at least 3072 MiB), with GC diagnostics. This is a
 hypothesis-driven isolated fix, not a production config or verified result.
+
+## P1 paired profile (2026-12-01)
+
+Use `bash tests/p0-capacity/run-pair.sh ba30784f967658eb27343f5a0a3fc752469b7d09 CANDIDATE_SHA normal 30 6 p1` in the existing isolated Linux runner only. P1 supports 20/30/50 and 6/8/10/12, both archives get identical local-only capacity overrides; legacy P0 defaults remain unchanged. P1 checks scenario identity, all immutable ballots/receipts, authoritative confirmation evidence, exact archived Rules source and nonnegative coverage delta. Output keeps V2/raw transport, Rules evaluation, observed ACK counts separate; none is a cloud bill. Model uses historical P0 numbers only for interpolation; missing quota evidence yields null/HOLD. Do not launch the P1 matrix until the unique Writer freezes the measurement candidate. Reload-preserved meter accounting, explicit recovery costs and timing diagnostics still pending. No deployment or cloud calls.
