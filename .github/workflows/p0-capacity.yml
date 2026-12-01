@@ -73,7 +73,7 @@ jobs:
           PLAYERS: ${{ matrix.players }}
         run: bash tests/p0-capacity/run-pair.sh "$BASELINE_SHA" "$CANDIDATE_SHA" "$SCENARIO" "$PLAYERS"
 
-  p1-paired-capacity:
+  p1-short-calibration:
     needs: p1-tool-integrity
     if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'p1/capacity-release'
     runs-on: ubuntu-latest
@@ -81,13 +81,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [normal, stress]
-        players: [20, 30, 50]
+        include:
+          - {scenario: normal, players: 20, rounds: 6, fault: none}
+          - {scenario: normal, players: 30, rounds: 6, fault: none}
+          - {scenario: normal, players: 50, rounds: 6, fault: none}
+          - {scenario: stress, players: 20, rounds: 6, fault: none}
+          - {scenario: normal, players: 30, rounds: 8, fault: none}
+          - {scenario: normal, players: 50, rounds: 10, fault: none}
+          - {scenario: normal, players: 20, rounds: 6, fault: reload}
       max-parallel: 2
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: '76bc142807bd4e5f4ab2675245991475494d8447'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v7
@@ -102,7 +108,11 @@ jobs:
       - name: Measure same capacity and rounds on both archives
         env:
           BASELINE_SHA: 'ba30784f967658eb27343f5a0a3fc752469b7d09'
-          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+          CANDIDATE_SHA: '76bc142807bd4e5f4ab2675245991475494d8447'
           SCENARIO: ${{ matrix.scenario }}
           PLAYERS: ${{ matrix.players }}
-        run: bash tests/p0-capacity/run-pair.sh "$BASELINE_SHA" "$CANDIDATE_SHA" "$SCENARIO" "$PLAYERS" 12 p1 none
+          ROUNDS: ${{ matrix.rounds }}
+          FAULT: ${{ matrix.fault }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          bash tests/p0-capacity/run-pair.sh "$BASELINE_SHA" "$CANDIDATE_SHA" "$SCENARIO" "$PLAYERS" "$ROUNDS" p1 "$FAULT"

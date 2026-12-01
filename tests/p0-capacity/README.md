@@ -135,3 +135,7 @@ Six default pairs retain fault=none. A separate `normal 20 6 p1 reload` pair per
 ## P1 frozen six-pair launch
 
 The P1 workflow reuses the existing public standard runner, tool gate and driver, paired against ba30784f. Only exact same-repo P1 PR head, 20/30/50 normal/stress, twelve rounds; max parallel two. Keep the candidate unchanged while the matrix runs. A failed pair is not a comparison; no automatic rerun. Short rounds and reload remain a separate subsequent gate. Candidate-only SDK fault measurements in P3 report application SDK operation counts and actual emulator successful commit with synthetic lost ACK; neither billed reads/writes nor wire counters. No cloud access.
+
+## P1 short-round calibration
+
+The six 12-round pairs finished on 76bc142 (run 46585823461). The next matrix checks out that exact product and tool SHA, not the new orchestration commit; 20/30/50 normal six rounds, 20 stress six rounds, 30 normal eight, 50 normal ten, and isolated 20 normal six reload. No repeat of the completed six pairs. Six/twelve anchors and eight/ten holdouts are single-sample calibration, not confidence intervals or cloud billing. Stress short-round models at 30/50 remain uncalibrated until measured.
