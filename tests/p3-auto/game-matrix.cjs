@@ -15,7 +15,7 @@ const edge=process.argv.find(arg=>arg.startsWith('--edge='))?.slice(7);
 const edgeNames=['burst','last-seat','same-uid','start-join','lower-cap'];
 if(edge!==undefined){
  assert.ok(edgeNames.includes(edge),'Unknown capacity edge');
- assert.ok(['30','50'].includes(process.env.MOQI_TEST_CAPACITY),'Choose one large capacity');
+ assert.ok((edge==='same-uid'?['20','30','50']:['30','50']).includes(process.env.MOQI_TEST_CAPACITY),'Choose a supported edge capacity');
  if(edge==='lower-cap')assert.equal(process.env.MOQI_TEST_CAPACITY,'50');
 }
 const cases=matrixCases(process.env.MOQI_TEST_CAPACITY);
@@ -159,6 +159,21 @@ async function admissionEdge(env,n,code,ids,dbs,hr,player,data){
   const tabs=[dbs[1],env.authenticatedContext(ids[1]).firestore(),env.authenticatedContext(ids[1]).firestore()];
   await Promise.all(tabs.map(db=>join(db,ids[1])));
   await checkRoster(host,hr,code,ids.slice(0,2));
+  // Use the real emulator transaction, then hold its ACK locally. Other
+  // SDK clients with the same UID must observe one immutable seat only.
+  let signalCommit,releaseAck;
+  const committed=new Promise(resolve=>{signalCommit=resolve;});
+  const ack=new Promise(resolve=>{releaseAck=resolve;});
+  const fault={...L,runTransaction:async(...args)=>{await L.runTransaction(...args);signalCommit();await ack;throw Object.assign(Error('injected lost admission ACK'),{code:'unavailable'});}};
+  const first=p3JoinRoom(fault,dbs[2],code,player(ids[2]));first.catch(()=>{});
+  try{
+   await bounded('same-uid real commit before simulated lost ACK',()=>committed);
+   const peers=[env.authenticatedContext(ids[2]).firestore(),env.authenticatedContext(ids[2]).firestore()];
+   await bounded('same-uid peers after commit',()=>Promise.all(peers.map(db=>join(db,ids[2]))));
+   await checkRoster(host,hr,code,ids.slice(0,3));
+  }finally{releaseAck();}
+  await bounded('unknown ACK own-seat reconciliation',()=>first);
+  await checkRoster(host,hr,code,ids.slice(0,3));
  }else if(edge==='start-join'){
   await join(dbs[1],ids[1]);
   const start=members=>p3StartRoom(L,host,code,ids[0],{phase:'voting',roundIndex:0,...roundTimePatch(L,data),

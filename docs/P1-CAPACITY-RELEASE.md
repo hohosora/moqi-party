@@ -68,3 +68,7 @@ P1-01 第五批：入房整體60秒本地有界等待（暫定，非取消 SDK�
 ## P1-01 刷新恢復第六批
 
 P1-01 第六批：V3 private 本分頁 sessionStorage 在 dispatch 前暫存 room/UID/round/createdAt 的送出標記，無答案內容、不向外上傳；同題刷新後建立 read-only unknown delivery、不呼叫 write，伺服器本人票證實才顯示已送達，缺席不解鎖；換題/截止後清除該題標記。存取被禁時退回原有 server proof/Rules，跨分頁不共用標記；已送出但未提交且永久不送達時，保守鎖定至題終，不能宣告已取消。新增4個 Playwright mock SDK 真正 reload 時序案例，尚未執行瀏覽器。既有 Emulator same-uid 三用戶端案例待本候選重跑；未改Rules或正式環境。
+
+## P1-01 集中 CI 候選
+
+P1-01 集中驗收候選：index app.js cache key 更新為 20261201-p1-recovery-1；重用 UI/Rules/P3 既有 public ubuntu 標準 runner，p1/capacity-release 的同 repo PR checkout 固定 head SHA 且不保留憑證；增加 picker guard、20/30/50 same-uid 三 SDK 客戶端及真實 Emulator 已 commit 後人工遺失 ACK 對帳案例；P3 既有 large matrix 與 edges 適配 P1。P0 paired transport/Rules proxy 重量測留待 P1-04 最終量測候選，未將 proxy 當實際帳務。無部署 workflow 或 Firebase 操作；CI 待實際觸發及回執。
