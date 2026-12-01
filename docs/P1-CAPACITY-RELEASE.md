@@ -131,3 +131,7 @@ P1-05/07 隔離建置指紋第一批：0442276四workflow全PASS（Node17/17、P
 ## P1-07 控制旗標回退證據
 
 P1-07 控制旗標安全回退證據第一批：c08c6bd四workflow全PASS（Node21/21、Python3/3、P3 12/12含50降容量）。沿用rolloutControls/p3Admission、既有mixed-compatibility及50 lower-cap實測；新增純離線rollback-evidence helper，僅判定維護凍結/降容量，不自動恢復或寫雲端。明確project/default、授權時窗內前後證據、完整inventory/quiet window、Rules/資產指紋不變、App Check/匿名/Spark/billing、create=false/legacy=false/maintenance=true/明示容量不得提高。前後按20/30/50聚合房/成員/票/回執/結算須一致；靜止視窗若有合法遊戲進度也HOLD而非宣稱資料破壞，需另行核對，絕不為量測中斷既有玩家。一般玩家拒絕新建/准入及既有活躍容量的獨立受控重連/作答/唯一結算/排名/房容量保存回執另證。EVIDENCE_MATCH僅檢查輸入一致性，非來源真實、授權、逐房完整性或回退完成；必須由合法owner獨立核驗且不得提供UID/房碼/票件。5項JS adapter PASS，原生CI待。官方支援待回覆，A/B0/30/50 HOLD。無產品/Rules/正式/main/雲端變更、無新費用或Work/Codex、不重跑13組。
+
+## P1-07 統一發布證據審查（候選）
+
+新增 release-review 離線組合器，重用 cloud-budget、staging-fingerprint、sla-evidence、rollback-evidence，不重造各項驗收。區分產品SHA及含測試/文件的候選SHA（須外部證明產品等價），同候選四CI、先B0及50前30雲端回執、兩專案同now五項預算、同產品/容量/Staging真實雲端證據、Rules與逐檔資產指紋、一般玩家負例/正常及弱網/完整遊戲/實體裝置等明示外部證據、預定SLA分母及同資產/Rules/容量的控制式回退。manifestDigest為排序[path,bytes,sha256]的JSON SHA256，回退前後須同此資產指紋；不是雲端release ID。統計強證據獨立顯示；工程觀察95%且每類>=10才可能進入人工審查，不足59獨立樣本不得宣稱強證據。READY_FOR_OWNER_REVIEW不是發布授權，authorizesRelease永遠false。此工具不驗證外部證據真實性、無雲端讀寫、也不證明實際B0/30/50已完成。5組合成fixture待原生CI；真實雲端與配額缺證仍HOLD。Firebase支援已送出待回覆；不改正式20/Spark/$0，不重跑13組歷史容量。
