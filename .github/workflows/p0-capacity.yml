@@ -120,7 +120,7 @@ jobs:
   # Supplemental P1 stress calibration only; lock this job to its dispatch SHA after completion.
   p1-stress-short-calibration:
     needs: p1-tool-integrity
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'p1/capacity-release'
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'p1/capacity-release' && github.event.pull_request.head.sha == '6f6edc5a4a73a2efad9f1dbd08b469976cb761c2'
     runs-on: ubuntu-latest
     timeout-minutes: 75
     strategy:
