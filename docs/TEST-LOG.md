@@ -1,5 +1,9 @@
 # 測試紀錄
 
+## 2026-12-01 · P1-01 第五批收尾
+
+修復重查席位逾時提示仍應標記可能占席；Firebase 初始化不再改寫活躍遊戲UID，僅明確建房或已確認入房時設定，避免晚到Auth覆蓋教學身分。相同JS adapter：第五批基準25/26、候選26/26，另容量選單與建房guard 10/10。非真實瀏覽器/SDK/Node CI。
+
 ## 2026-12-01 · P1-01 入房有界等待
 
 P1-01 第五批：入房整體60秒本地有界等待（暫定，非取消 SDK）；late gate/transaction/batch/room read 隔離 continuation，寫入已開始或 ACK不明則本頁同房同UID標記，下一次加入只讀本人 server seat及V3 room，非cache/無pending/uid相符才恢復；缺席不重送。正常路徑不額外查本人，既有 Rules/原子 gate 不變。跨分頁／刷新不共用此記憶體標記，仍依固定 UID 及原子規則；待真實多分頁SDK驗收。不以本地逾時判取消；已送出交易可能晚到。

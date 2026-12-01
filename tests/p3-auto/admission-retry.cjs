@@ -184,3 +184,18 @@ test('cached or pending own-seat proof cannot trigger room read',async()=>{
   assert.equal(await extra.p3RecoverSeat(L,{},'ABCDEF','test'),null);assert.equal(reads,1);
  }
 });
+
+test('join recovery repeats the uncertain marker and authentication does not replace active game UID',async()=>{
+ const full=fs.readFileSync('app.js','utf8');
+ const begin=full.indexOf('  const uncertainJoinKeys=new Set();'),end=full.indexOf('  // RECOVERY_HELPERS_START',begin);
+ const segment=full.slice(begin,end);
+ const state={uid:'demo-me',firebase:{auth:{currentUser:{uid:'test'}},db:{},dbLib:{}}};
+ let recoveries=0;
+ const api=new Function('state','getFirebase','p3JoinCurrent','p3RecoverSeat',segment+';return {readJoinCandidate,uncertainJoinKeys};')(state,async()=>state.firebase,()=>{},async()=>{recoveries++;return null;});
+ api.uncertainJoinKeys.add('ABCDEF_test');const attempt={key:null,mayHaveWritten:false};
+ await assert.rejects(api.readJoinCandidate('guest','ABCDEF',()=>true,attempt),/本人席位尚未/);
+ assert.equal(attempt.mayHaveWritten,true);assert.equal(state.uid,'demo-me');assert.equal(recoveries,1);
+ const auth=full.slice(full.indexOf('  async function getFirebase('),full.indexOf('  // FIREBASE_PREPARE_END'));
+ const get=new Function('state',auth+';return getFirebase;')(state);
+ assert.equal(await get(),state.firebase);assert.equal(state.uid,'demo-me');
+});

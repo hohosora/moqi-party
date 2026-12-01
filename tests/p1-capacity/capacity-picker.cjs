@@ -33,7 +33,7 @@ for(const [cap,requested,allowed] of [
       'P3_ADMISSION_READS_ENABLED','P3_ADMISSION_CREATE_ENABLED','connectionDiagnostics',
       'p3Refs','roomRef','emojiFor','p3CreateRoom',create+'\nreturn createOnline;')(
       state,cap,()=>'host',()=>[],()=>{},
-      async()=>{calls++;return {db:{},dbLib:{getDocFromServer:async()=>({exists:()=>false})}};},
+      async()=>{calls++;return {auth:{currentUser:{uid:'test'}},db:{},dbLib:{getDocFromServer:async()=>({exists:()=>false})}};},
       ()=>{},()=>'ABCDEF',true,true,{measure:(_n,f)=>f()},()=>({gate:'gate'}),()=> 'room',()=> 'x',
       async(_L,_db,_code,data)=>{capture={...data};throw stop;});
     if(allowed){

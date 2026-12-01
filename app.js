@@ -1252,8 +1252,8 @@
   }
   async function getFirebase(onStage=()=>{}){
     if(state.firebase?.auth.currentUser){
-      // Demo mode sets a local UID; restore the authenticated UID on reentry.
-      state.uid=state.firebase.auth.currentUser.uid;return state.firebase;
+      // Authentication preparation must not change the active game identity.
+      return state.firebase;
     }
     if(!firebaseConnecting){
       firebaseConnecting=(async()=>{
@@ -1264,7 +1264,7 @@
         if(!auth.currentUser)await connectionDiagnostics.measure('auth-anonymous',()=>authLib.signInAnonymously(auth));
         if(!auth.currentUser)throw new Error('無法確認登入狀態，請重新整理後再試。');
         const db=dbLib.getFirestore(app);
-        state.firebase={auth,db,dbLib};state.uid=auth.currentUser.uid;
+        state.firebase={auth,db,dbLib};
         return state.firebase;
       })().finally(()=>{firebaseConnecting=null;});
     }
@@ -1509,6 +1509,7 @@
     if(cap!==20)data.maxPlayers=cap;
     state.createProgress={started:Date.now(),stage:'prepare'};updateCreateProgress();
     const f=await getFirebase(setCreateStage),L=f.dbLib;
+    state.uid=f.auth.currentUser.uid;
     setCreateStage('code');
     let code='';
     for(let i=0;i<6;i++){
@@ -1537,16 +1538,18 @@
   const uncertainJoinKeys=new Set();
   async function readJoinCandidate(name,code,current,attempt){
     const f=await getFirebase();p3JoinCurrent(current);
-    const L=f.dbLib,uid=state.uid;
+    const L=f.dbLib,uid=f.auth.currentUser?.uid;
+    if(!uid)throw new Error('無法確認登入狀態，請重新整理後再試。');
     attempt.key=code+'_'+uid;
     if(uncertainJoinKeys.has(attempt.key)){
+      attempt.mayHaveWritten=true;
       const recovered=await p3RecoverSeat(L,f.db,code,uid,current);
       if(!recovered)throw new Error('本人席位尚未獲得伺服器確認。請保留原瀏覽器與房號，稍後再確認；不會重送入房。');
       return {snap:recovered,uid};
     }
     let snap;
-    const player={uid:state.uid,name,emoji:emojiFor(state.uid),joinedAt:Date.now()};
-    const gate=P3_ADMISSION_READS_ENABLED?await connectionDiagnostics.measure('invite-read',()=>L.getDocFromServer(p3Refs(L,f.db,code,state.uid).gate)):null;
+    const player={uid,name,emoji:emojiFor(uid),joinedAt:Date.now()};
+    const gate=P3_ADMISSION_READS_ENABLED?await connectionDiagnostics.measure('invite-read',()=>L.getDocFromServer(p3Refs(L,f.db,code,uid).gate)):null;
     p3JoinCurrent(current);
     if(gate?.exists())snap=await connectionDiagnostics.measure('v3-join',()=>p3JoinRoom(L,f.db,code,player,kind=>{if(['transaction-attempt','batch-attempt','transaction-committed','batch-committed','self-confirmed','unknown-self-confirmed'].includes(kind))attempt.mayHaveWritten=true;},gate.data(),current));
     else{
@@ -1578,8 +1581,9 @@
       throw new Error(attempt.mayHaveWritten?'入房等待逾時，可能已占席。請保留原房號，再按加入以確認本人席位，不會重新送出。':'連線等待逾時，尚未送出新席位。請確認網路後再試。');
     }
     const {snap,uid}=result.value;
-    if(state.firebase?.auth.currentUser?.uid!==uid)throw new Error('登入狀態已改變，請使用原瀏覽器重新加入。');
+    if(state.firebase?.auth.currentUser?.uid!==uid){if(attempt.key&&attempt.mayHaveWritten)uncertainJoinKeys.add(attempt.key);throw new Error('登入狀態已改變，請使用原瀏覽器重新加入。');}
     uncertainJoinKeys.delete(attempt.key);
+    state.uid=uid;
     state.mode='online';state.roomCode=code;state.room=snap.data();state.player=uid;history.replaceState(null,'',onlineRoomUrl(code));
     subscribeOnline(code);
   }
