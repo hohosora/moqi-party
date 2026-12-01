@@ -115,3 +115,7 @@ P1-04 六組12回合配對完成（76bc142807bd4e5f4ab2675245991475494d8447 / ru
 ## R09 統計證據工具（待原生 CI 與實測）
 
 純離線 sla-evidence reducer 與 driver collector：先鎖計畫分母；sync/reconnect各別；未回報、error、unknown、timeout、成功但>3000ms均不達標。P50/P95/max只描述成功完成樣本，並列n及所有結果。工程觀察每類>=10且達95%；只有明確外部獨立性證據且每group一樣本才給單側95%精確二項下限，59/59零失敗達標、58/58不足。分組不等同獨立性。記錄純序號、group、種類、結果、monotonic elapsed；不含UID/房碼/憑證。5項JS adapter測試PASS，原生CI及實際Playwright/diagnostics尚未接入；非真實SLA。短回合工作流程鎖原派發SHA，後續PR不重跑。不得於46588814941全部完成前套用提交。正式20、Spark/$0、cloud HOLD。
+
+## P1-05 瀏覽器效能證據準備
+
+P1-05 R09瀏覽器接入第一批：b81e5e8四workflow全PASS，P3 12/12；歷史六組及七組不重跑。重用connection-recovery-browser與sla-evidence collector，新增30/50各10 sync+10 reconnect（共40預定觀察）。以實際rendered round、已同步及題目可操作區塊為完成，觸發前driver單調時鐘、missing/timeout/error保留分母；離線狀態先核對再起算恢復。僅loopback mock route啟用原makeConnectionDiagnostics（stage/ms/outcome、room-first、100上限），不變產品；本樣本同房group1，不能證明獨立性或雲端SLA。記錄工程成功率不因CI負載時間判定發布，功能/完整性硬gate保留。新增瀏覽器測試語法通過，原生CI尚待；正式main/Rules/產品/20/Spark/$0不變。

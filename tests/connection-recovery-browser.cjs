@@ -2,6 +2,7 @@
 // Actual rendered client with deterministic SDK stubs, no production network.
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {chromium}=require('playwright');
+const {createCollector}=require('./p0-capacity/sla-evidence.cjs');
 const AxeBuilder=require('@axe-core/playwright').default;
 const root=path.resolve(__dirname,'..'),mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.png':'image/png'};
 const server=http.createServer((req,res)=>{
@@ -43,14 +44,16 @@ async function main(){
   privateCases.push({width:390,host:false,privateRoom:true,theme:'party',joinDenied:true});
   for(const reloadStage of ['before-submit','pending-absent','committed-no-ack','after-ack'])privateCases.push({width:390,host:false,privateRoom:true,theme:'party',reloadStage});
   for(const theme of ['party','panel','minimal'])for(const capacity of [30,50])for(const host of [true,false])privateCases.push({width:320,host,privateRoom:true,theme,capacity,largeRoom:true});
-  for(const {width,host,privateRoom=false,theme='party',lateClock=false,exhaustedClock=false,joinDenied=false,reloadStage=null,capacity=20,largeRoom=false} of [{width:390,host:false},{width:1280,host:false},{width:390,host:true},...privateCases]){
+  for(const capacity of [30,50])privateCases.push({width:390,host:false,privateRoom:true,capacity,slaCase:true});
+  for(const {width,host,privateRoom=false,theme='party',lateClock=false,exhaustedClock=false,joinDenied=false,reloadStage=null,capacity=20,largeRoom=false,slaCase=false} of [{width:390,host:false},{width:1280,host:false},{width:390,host:true},...privateCases]){
    const ctx=await browser.newContext({viewport:{width,height:844}}),page=await ctx.newPage(),errors=[];
    page.on('pageerror',e=>errors.push(String(e)));
-   await ctx.addInitScript(({host,privateRoom,theme,lateClock,exhaustedClock,joinDenied,capacity,largeRoom})=>{
+   await ctx.addInitScript(({host,privateRoom,theme,lateClock,exhaustedClock,joinDenied,capacity,largeRoom,slaCase})=>{
     const players=Array.from({length:capacity},(_,i)=>({uid:'p'+i,name:largeRoom?'長暱稱ABCDEFGHI'+String(i).padStart(2,'0'):'玩家'+i,emoji:'😎',joinedAt:i}));
     if(privateRoom)players[0].name='測試長暱稱ABCDEFGHI';
     const m=window.__recoveryMock={players,writes:[],updates:[],subs:[],rawReads:0,votes:(host||privateRoom)?[{uid:'p0',roundIndex:0,choice:0,guess:0,double:false,at:Date.now()}]:[],room:{hostUid:host?'p1':'p0',phase:'voting',roundIndex:0,totalRounds:6,seconds:45,questions:Array.from({length:6},(_,i)=>({q:'測試題 '+i,a:['A','B','C','D'],talk:'分享'})),scores:Object.fromEntries(players.map(p=>[p.uid,0])),streaks:{},usedDoubles:{},lastResult:null,deadline:Date.now()+60000,theme}};
     if(largeRoom){m.room.maxPlayers=capacity;m.room.phase='lobby';m.room.roundIndex=-1;}
+    if(slaCase){m.room.maxPlayers=capacity;m.room.totalRounds=12;m.room.questions=Array.from({length:12},(_,i)=>({q:'測試題 '+i,a:['A','B','C','D'],talk:'分享'}));m.online=true;Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>m.online});}
     // Synthetic backend state is carried across navigation separately from app state.
     const fixture=JSON.parse(sessionStorage.getItem('moqi-recovery-test-fixture')||'null');
     if(fixture)m.votes=fixture;
@@ -62,8 +65,8 @@ async function main(){
     m.listSnap=(arr,cache)=>({size:arr.length,metadata:m.meta(cache),docs:arr.map(v=>({id:v.uid,data:()=>structuredClone(v),metadata:m.meta(cache)}))});
     m.send=a=>{if(!a||a.off)return;if(a.k==='room')a.next(m.roomSnap(false));else if(a.k==='players')a.next(m.listSnap(m.players,false));else if(a.k==='own-vote'){const v=m.votes.find(v=>v.uid+'_'+v.roundIndex===a.ref.split('/').at(-1));a.next({metadata:m.meta(false),exists:()=>!!v,data:()=>structuredClone(v)});}else if(a.k==='receipts')a.next(m.listSnap(m.votes.filter(v=>v.roundIndex===a.ref.round).map(({uid,roundIndex})=>({uid,roundIndex})),false));else a.next(m.listSnap(m.votes.filter(v=>v.roundIndex===a.ref.round),false));};
     m.live=k=>m.subs.filter(a=>a.k===k&&!a.off).at(-1);
-   },{host,privateRoom,theme,lateClock,exhaustedClock,joinDenied,capacity,largeRoom});
-   await ctx.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin===url)return r.continue();const key=u.pathname.split('/').at(-1);if(u.hostname==='www.gstatic.com'&&modules[key])return r.fulfill({status:200,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:modules[key]});return r.abort();});
+   },{host,privateRoom,theme,lateClock,exhaustedClock,joinDenied,capacity,largeRoom,slaCase});
+   await ctx.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin===url){if(slaCase&&u.pathname==='/app.js'){const source=fs.readFileSync(path.join(root,'app.js'),'utf8');const marker="const diagnosticsEnabled=location.hostname==='moqi-party-staging.web.app'&&new URLSearchParams(location.search).get('diagnostics')==='1';";assert.equal(source.split(marker).length,2);return r.fulfill({status:200,contentType:'text/javascript',body:source.replace(marker,'const diagnosticsEnabled=true;')});}return r.continue();}const key=u.pathname.split('/').at(-1);if(u.hostname==='www.gstatic.com'&&modules[key])return r.fulfill({status:200,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:modules[key]});return r.abort();});
    await page.goto(url+'/?room=ABC234',{waitUntil:'domcontentloaded'});
    await page.locator('[name="nickname"]').fill('測試玩家');
    await page.locator('[data-action="join"]').click();
@@ -81,6 +84,41 @@ async function main(){
     assert.deepEqual(errors,[]);console.log('PASS join denial: maintenance guidance, unchanged count, existing member rejoin');await ctx.close();continue;
    }
    await page.waitForFunction(()=>document.getElementById('room-connection-status')?.textContent.includes('房間已同步'));
+   if(slaCase){
+    // Single synthetic room per capacity: all observations are correlated.
+    // A driver timing starts before trigger, finishes only after the expected
+    // rendered round and server-confirmed slot readiness. No cloud requests.
+    const plan=['sync','reconnect'].flatMap(kind=>Array.from({length:10},(_,i)=>({kind,id:i+1,group:1})));
+    const collector=createCollector(plan,()=>performance.now());
+    async function waitReady(round){
+     await page.waitForFunction(expected=>window.__GAME_TEST__.getRoom()?.roundIndex===expected&&document.getElementById('room-connection-status')?.textContent.includes('房間已同步')&&document.querySelector('[data-choice]'),round,{timeout:10000});
+    }
+    async function observe(kind,id,trigger,round){
+     collector.begin(kind,id);
+     try{await trigger();await waitReady(round);collector.finish(kind,id,'ok');}
+     catch(e){collector.finish(kind,id,e.name==='TimeoutError'?'timeout':'error');throw e;}
+    }
+    try{
+     for(let i=1;i<=10;i++){
+      await observe('sync',i,()=>page.evaluate(round=>{const m=window.__recoveryMock;m.room.roundIndex=round;m.room.roundStartedAt=m.realNow();m.send(m.live('room'));},i),i);
+      await page.evaluate(()=>{const m=window.__recoveryMock;m.online=false;window.dispatchEvent(new Event('offline'));});
+      await page.waitForFunction(()=>document.getElementById('room-connection-status')?.textContent.includes('網路暫時中斷'));
+      await observe('reconnect',i,()=>page.evaluate(()=>{const m=window.__recoveryMock;m.online=true;window.dispatchEvent(new Event('online'));for(const k of ['room','players','own-vote'])m.send(m.live(k));}),i);
+     }
+     const diagnostic=await page.evaluate(()=>window.__MOQI_CONNECTION_DIAGNOSTICS__());
+     assert.ok(diagnostic.length>0&&diagnostic.length<=100);
+     assert.ok(diagnostic.some(x=>x.stage==='room-first'&&x.outcome==='ok'));
+     assert.ok(diagnostic.every(x=>Object.keys(x).sort().join(',')==='ms,outcome,stage'));
+     const summary=collector.summary();
+     for(const kind of ['sync','reconnect']){assert.equal(summary.kinds[kind].planned,10);assert.equal(summary.kinds[kind].outcomes.ok,10);assert.equal(summary.kinds[kind].independenceVerified,false);}
+     assert.equal(summary.statisticalPass,false,'mock same-room observations cannot establish real SLA');
+     assert.deepEqual(errors,[]);
+     // Do not gate CI on timing of a loaded runner: record engineering result,
+     // but never represent this as production network timing or release approval.
+     console.log('PASS SLA fixture capacity='+capacity+' (mock SDK, not cloud SLA)');
+    }finally{console.log(JSON.stringify({measurement:'mock-browser-not-cloud-sla',capacity,summary:collector.summary()}));}
+    await ctx.close();continue;
+   }
    if(largeRoom){
     const fits=async(selector)=>assert.ok(await page.locator(selector).evaluateAll(els=>els.length>0&&els.every(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth+1)),theme+' '+capacity+' '+selector+' horizontal overflow');
     const scrollable=async(kind,count,rows)=>{
