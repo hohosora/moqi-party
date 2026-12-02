@@ -1533,3 +1533,41 @@ html:is([data-theme="party"],[data-theme="minimal"]) .voting-question::after{
   font-size:clamp(48px,16vw,96px);line-height:1;
   max-width:calc(100% - 16px);
 }
+
+/* P2-01 stage 2 — G-03: distinguish actual current, completed and future
+   steps without making readable labels translucent. */
+html[data-theme] .vote-area .answer-stepper span{opacity:1;min-width:0;overflow-wrap:anywhere;white-space:normal}
+html[data-theme] .vote-area .answer-stepper span:not(.current){box-shadow:none;text-shadow:none;transform:none;font-weight:750}
+html[data-theme] .vote-area .answer-stepper span.current{font-weight:1000;outline:2px solid currentColor;outline-offset:-4px}
+html[data-theme="party"] .vote-area .answer-stepper span:not(.current){color:#241b31;background:#f8f5ff;border-color:#241b31}
+html[data-theme="minimal"] .vote-area .answer-stepper span:not(.current){color:#30393c;background:var(--m-surface);border-color:#697478}
+html[data-theme="panel"] .vote-area .answer-stepper span:not(.current){color:#fff0dd;background:#37323b;border-color:#ad9382}
+html[data-theme="party"] .vote-area .answer-stepper span.current{color:#101015;background:var(--pixel-lime)}
+html[data-theme="minimal"] .vote-area .answer-stepper span.current{color:#20282b;background:var(--m-accent-soft)}
+html[data-theme="panel"] .vote-area.vote-step-choice .answer-stepper span.current{color:#062f37;background:#a3edf4}
+html[data-theme="panel"] .vote-area.vote-step-guess .answer-stepper span.current{color:#322014;background:#ffd39a}
+/* G-04 actual edit control; G-05 reuse existing bank tabs. */
+html[data-theme] .self-selection [data-action="edit-choice"]{box-sizing:border-box;flex:0 0 auto;min-width:44px;min-height:44px;white-space:normal}
+@media(max-width:320px){
+ html[data-theme][data-game-screen="manager"] .bank-tabs{grid-template-columns:minmax(0,1fr)}
+ html[data-theme][data-game-screen="manager"] .bank-tab{min-height:44px;min-width:0;white-space:nowrap;flex-wrap:nowrap}
+}
+/* G-06 helper instructions: themed ink, no transparency. */
+html[data-theme="party"] .vote-area .vote-tip{color:#fff;text-shadow:none}
+html[data-theme="minimal"] .vote-area .vote-tip{color:#263034;text-shadow:none}
+html[data-theme="panel"] .vote-area.vote-step-choice .vote-tip{color:#12373f;text-shadow:none}
+html[data-theme="panel"] .vote-area.vote-step-guess .vote-tip{color:#3d2416;text-shadow:none}
+/* G-07 whole theme preview buttons remain touchable; no new carousel. */
+@media(max-width:390px){
+ html[data-theme][data-game-screen="lobby"] .theme-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+ html[data-theme][data-game-screen="lobby"] .theme-choice{box-sizing:border-box;min-width:44px;min-height:44px;max-width:100%}
+}
+/* G-09 full name remains in DOM; keyboard/click focus or press expands.
+   Do not truncate rank points or answers. */
+html[data-theme] .rank-list .rank-name,html[data-theme] .named-vote-list .named-vote-player{
+ min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default;
+}
+html[data-theme] .rank-list .rank-name:is(:focus,:active),html[data-theme] .named-vote-list .named-vote-player:is(:focus,:active){
+ white-space:normal;overflow-wrap:anywhere;text-overflow:clip;
+}
+html[data-theme] :is(.rank-name,.named-vote-player):focus-visible{outline:2px solid currentColor;outline-offset:-2px}

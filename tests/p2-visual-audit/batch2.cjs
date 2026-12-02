@@ -24,7 +24,7 @@
     await ctx.addInitScript(()=>{const gate=()=>{let resolve;const promise=new Promise(r=>{resolve=r});return {promise,resolve}};window.__hostMock={events:[],token:gate(),room:gate(),host:gate(),failRoom:false};});
     await ctx.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin===url)return route.continue();const key=u.pathname.split('/').at(-1);if(u.origin==='https://www.gstatic.com'&&u.pathname==='/firebasejs/11.10.0/'+key&&Object.hasOwn(modules,key))return route.fulfill({status:200,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:modules[key]});return route.abort();});
     const click=action=>page.locator('[data-action="'+action+'"]').first().click();
-    const home=()=>click('brand-home'),snap=(scene,sel)=>keep(scene,width)?capture(page,{theme,host:flow!=='onboarding',flow:flow==='onboarding'?'onboarding-local-tutorial':'host-create-mock',focusSelector:process.env.MOQI_STAGE==='1'&&scene.startsWith('tutorial-')?sel:null},scene,sel):Promise.resolve();
+    const home=()=>click('brand-home'),snap=(scene,sel)=>keep(scene,width)?capture(page,{theme,host:flow!=='onboarding',flow:flow==='onboarding'?'onboarding-local-tutorial':'host-create-mock',focusSelector:['1','2'].includes(process.env.MOQI_STAGE)&&scene.startsWith('tutorial-')?sel:null},scene,sel):Promise.resolve();
     const themeReady=()=>page.waitForFunction(t=>document.documentElement.dataset.theme===t,theme);
     const events=()=>page.evaluate(()=>window.__hostMock.events.slice());
     const resolve=k=>page.evaluate(k=>window.__hostMock[k].resolve(),k);

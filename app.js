@@ -923,7 +923,7 @@
     const top=sorted.slice(0,3), pad=3-top.length;
     const podium=p=>p?`<div class="podium ${sorted[0]?.uid===p.uid?'first':''}"><div class="medal">${sorted.indexOf(p)===0?'🥇':sorted.indexOf(p)===1?'🥈':'🥉'}</div><div class="person">${esc(p.emoji||emojiFor(p.uid))}</div><div class="name">${esc(p.name)}${p.uid===state.uid?' (你)':''}</div><div class="points">${safeScore(map[p.uid])}</div><div class="fineprint">分</div></div>`:'<div></div>';
     const slots=[top[1]||null,top[0]||null,top[2]||null];
-    return `<section class="card section-gap"><div class="split"><h2 class="mini-heading tight">🏆 ${compact?'即時排行榜':'最終排行榜'}</h2><span class="chip yellow">${sorted.length} 位玩家</span></div><div class="leader-top">${slots.map(podium).join('')}</div><div class="rank-list"${largeRoomListAttrs('ranking','完整排行榜，可捲動')}>${sorted.map((p,i)=>`<div class="rank-item ${p.uid===state.uid?'me':''}"><span class="rank-index">${i+1}</span><span>${esc(p.emoji||emojiFor(p.uid))}</span><span class="rank-name">${esc(p.name)} ${p.uid===state.uid?'👈':''}</span><span class="rank-points">${safeScore(map[p.uid])} 分</span></div>`).join('')}</div></section>`;
+    return `<section class="card section-gap"><div class="split"><h2 class="mini-heading tight">🏆 ${compact?'即時排行榜':'最終排行榜'}</h2><span class="chip yellow">${sorted.length} 位玩家</span></div><div class="leader-top">${slots.map(podium).join('')}</div><div class="rank-list"${largeRoomListAttrs('ranking','完整排行榜，可捲動')}>${sorted.map((p,i)=>`<div class="rank-item ${p.uid===state.uid?'me':''}"><span class="rank-index">${i+1}</span><span>${esc(p.emoji||emojiFor(p.uid))}</span><span class="rank-name" tabindex="0">${esc(p.name)} ${p.uid===state.uid?'👈':''}</span><span class="rank-points">${safeScore(map[p.uid])} 分</span></div>`).join('')}</div></section>`;
   }
   // 平時只顯示前三名及自己的名次，完整名單在最後一頁（或玩家主動展開）查看。
   function renderQuickRanking(){
@@ -957,7 +957,7 @@
     const rows=state.players.map(p=>{
       const vote=byUid.get(p.uid);
       const details=vote?'<div class="named-vote-answer"><b>選自己</b><span>'+esc(q.a[vote.choice])+'</span></div><div class="named-vote-answer"><b>猜大家</b><span>'+esc(q.a[vote.guess])+'</span></div>':'<span class="named-vote-answer">未作答</span>';
-      return '<li class="named-vote-entry"><strong class="named-vote-player">'+esc(p.name)+'</strong>'+details+'</li>';
+      return '<li class="named-vote-entry"><strong class="named-vote-player" tabindex="0">'+esc(p.name)+'</strong>'+details+'</li>';
     }).join('');
     return '<section class="card section-gap named-vote-panel"><h2 class="mini-heading">主持人專用 · 記名結果</h2><p class="fineprint">僅供邀請自願分享，不建議公開個人答案。</p><ul class="named-vote-list"'+largeRoomListAttrs('named','完整記名答案，可捲動')+'>'+rows+'</ul><button class="btn tertiary full space-top" data-action="anonymous-votes">切換為不記名結果</button></section>';
   }
