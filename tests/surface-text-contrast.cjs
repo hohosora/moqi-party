@@ -38,7 +38,12 @@ function scope(theme,selector){
   expect(css.includes(full),'Missing on-surface rule: '+full);
 }
 expect(css.length>4000,'Missing v10 comprehensive contrast section');
-expect(!css.includes('data-theme="panel"'),'Unchanged mechanical style remains untouched by this patch');
+// The original v10 audit predates the authorized P2 mechanical overrides.
+const p2Marker='/* P2-01 stage 1: UI-G-01/G-02';
+const p2Start=css.indexOf(p2Marker);
+expect(p2Start===-1||css.indexOf(p2Marker,p2Start+1)===-1,'P2 audit boundary must be unique');
+const historicalCss=p2Start===-1?css:css.slice(0,p2Start);
+expect(!historicalCss.includes('data-theme="panel"'),'Historical mechanical style remains untouched by the original v10 patch');
 expect(html.includes('ui-clarity.css')&&html.indexOf('ui-clarity.css')>html.indexOf('retro-mechanical.css'),
   'Contrast overrides must load last');
 const selectors={
@@ -108,4 +113,4 @@ for(const className of [
 }
 expect(ui.includes('/* v9 | Score legibility:'),
   'Existing score palette protection must remain in place');
-console.log('PASS: '+checks+' full-text contrast checks for Pixel/Minimal across all 360 minimal color hues, with mechanical style unchanged.');
+console.log('PASS: '+checks+' full-text contrast checks for Pixel/Minimal across all 360 minimal color hues, with original v10 mechanical scope protected; P2 rendered checks separate.');
