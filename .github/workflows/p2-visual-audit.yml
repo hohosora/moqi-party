@@ -12,7 +12,7 @@ concurrency:
   group: p2-visual-audit-pack
   cancel-in-progress: false
 jobs:
-  batch-2:
+  batch-3:
     if: github.repository == 'hohosora/moqi-party' && github.ref == 'refs/heads/p2/visual-audit-pack' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -46,18 +46,18 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/moqi-p2" --no-save --no-package-lock --no-audit --no-fund playwright@1.65.1 @axe-core/playwright@4.10.2
           "$RUNNER_TEMP/moqi-p2/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Render Batch 2 onboarding and host creation
+      - name: Render Batch 3 large-room and recovery
         env:
           NODE_PATH: ${{ runner.temp }}/moqi-p2/node_modules
-          MOQI_AUDIT_BATCH: '2'
-          MOQI_AUDIT_OUT: ${{ runner.temp }}/moqi-audit-batch2
-        run: node tests/p2-visual-audit/batch2.cjs
+          MOQI_AUDIT_BATCH: '3'
+          MOQI_AUDIT_OUT: ${{ runner.temp }}/moqi-audit-batch3
+        run: node tests/p2-visual-audit/batch3.cjs
       - name: Verify and index captured evidence
         if: always()
         env:
           NODE_PATH: ${{ runner.temp }}/moqi-p2/node_modules
-          MOQI_AUDIT_BATCH: '2'
-          MOQI_AUDIT_OUT: ${{ runner.temp }}/moqi-audit-batch2
+          MOQI_AUDIT_BATCH: '3'
+          MOQI_AUDIT_OUT: ${{ runner.temp }}/moqi-audit-batch3
         run: |
           test -d "$MOQI_AUDIT_OUT/records"
           node tests/p2-visual-audit/capture.cjs
@@ -65,8 +65,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: moqi-p2-batch2-${{ github.sha }}
-          path: ${{ runner.temp }}/moqi-audit-batch2/
+          name: moqi-p2-batch3-${{ github.sha }}
+          path: ${{ runner.temp }}/moqi-audit-batch3/
           if-no-files-found: error
           retention-days: 7
           compression-level: 6

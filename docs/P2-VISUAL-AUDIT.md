@@ -15,3 +15,9 @@ Run 46781336173 / job 143120026327: product/fixture hashes and installation PASS
 
 ### Batch 2 second-run targeted repair
 Run 46782287796 / job 143123276610: outer details selector fixed, 14/216 scenes (17 PNG) through tutorial result; then demo button timeout following tutorial exit. Frozen goHomeFromBrand explicitly requires confirmation for unfinished local tutorial; default Playwright dismissal keeps tutorial open. Handle only the expected local confirm with message assertion, then verify home before restart. Partial artifact 15558015776 diagnostic only. No product changes. New exact-SHA validation required.
+
+## Batch 2 final evidence
+b66adee865517f367dd2c33c1a123571123148dc run 46783289811 job 143126724653 PASS / artifact 15559060900, 216/216 scenes, 27/27 cases, 231 PNG, raw 70502781 bytes, ZIP 65640755 bytes, 93 axe violations and 306 incomplete rule observations, no missing/hash/overflow. No rerun.
+
+## Batch 3 large room / recovery
+Reuse frozen connection-recovery fixture with exact anchor assertions, no product/test changes. 18 large-room cases (30/50 at 320x568 and 50 at 1440x900, all themes and roles), 12 private reload cases at 390x844, 1 pixel join denial and 3 legacy watch recovery cases. Capture viewport only to preserve 100MiB cap; scroll list evidence and row counts. Large-room fixtures contain long names/answers; scroll and same-phase preservation assertions retained; desktop allows a fully visible roster without requiring needless scroll. No physical device, actual weak network, cloud latency or real Firebase claims. No capacity override. Exact scope: 34 cases, 149 planned scenes. P2-01 remains CONDITIONAL, no product edits. Gemini B1/B2 final summary 10 Specs, full second section still not supplied; tutorial z-index issue prioritized, design center cannot activate Writer. Batch3 CI required before release.

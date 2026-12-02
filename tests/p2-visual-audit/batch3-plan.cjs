@@ -1,0 +1,6 @@
+'use strict';
+const themes=['party','panel','minimal'],height=w=>w===320?568:w===1440?900:844;
+const cases=[...themes.flatMap(theme=>[320,1440].flatMap(width=>(width===320?[30,50]:[50]).flatMap(capacity=>[true,false].map(host=>({theme,width,host,capacity,privateRoom:true,largeRoom:true}))))),...themes.flatMap(theme=>['before-submit','pending-absent','committed-no-ack','after-ack'].map(reloadStage=>({theme,width:390,host:false,privateRoom:true,reloadStage}))),{theme:'party',width:390,host:false,privateRoom:true,joinDenied:true},...themes.map(theme=>({theme,width:390,host:false,privateRoom:false}))];
+const scenesFor=c=>c.largeRoom?['lobby','roster-end','long-choice',...(c.host?['host-controls','named-results']:[]),'ranking-end','finished-end']:c.reloadStage?['reload-'+c.reloadStage+'-before','reload-'+c.reloadStage+'-after',...(c.reloadStage==='pending-absent'?['reload-pending-absent-unknown']:[])]:c.joinDenied?['join-denied','join-recovered']:['delivery-unknown','cache-missing','connection-recovered','delivery-confirmed'];
+const expected=cases.flatMap(c=>scenesFor(c).map(s=>[c.theme,c.host?'host':'guest',c.capacity||20,c.width+'x'+height(c.width),s].join('-')));
+module.exports={cases,expected,supplemental:()=>false,height};
