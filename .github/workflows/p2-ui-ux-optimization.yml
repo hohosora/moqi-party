@@ -19,8 +19,6 @@ jobs:
     if: github.repository == 'hohosora/moqi-party' && github.ref == 'refs/heads/p2/ui-ux-optimization' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      MOQI_PREFLIGHT_OUT: ${{ runner.temp }}/moqi-int-evidence
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -30,6 +28,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      - name: Configure runner-local evidence path
+        run: echo "MOQI_PREFLIGHT_OUT=$RUNNER_TEMP/moqi-int-evidence" >> "$GITHUB_ENV"
       - name: Exact frozen product and integration scope
         run: |
           node --check tests/p2-visual-audit/integration-guard.cjs
