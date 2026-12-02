@@ -31,6 +31,7 @@
   let axe;
   try{const a=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze();axe={status:'scanned',engine:a.testEngine,violations:a.violations.map(simplify),incomplete:a.incomplete.map(simplify),passes:a.passes.length,inapplicable:a.inapplicable.length};}
   catch(e){axe={status:'error',errorType:e.name};}
+  if(process.env.MOQI_FINAL==='1')layout.final=await require('./final-probe.cjs').probe(page,scene);
   const record={id,productSha:sha,toolSha:process.env.GITHUB_SHA||'local-unverified',theme:meta.theme,role:meta.host?'host':'guest',capacity:meta.capacity||20,viewport:{width,height},browser:page.context().browser()?.version(),scene,environment:'loopback-mock-sdk',data:'synthetic',flow:meta.flow||'online-mock',capacityMeaning:batch===2?'public-build limit; tutorial actual players 13; host lobby actual 1':'synthetic room capacity',layout,reducedMotion,axe,screenshots};
   fs.writeFileSync(path.join(OUT,'records',id+'.json'),JSON.stringify(record,null,2));console.log('P2_CAPTURE '+id+' axe='+axe.status+' violations='+(axe.violations?.length??'unknown')+' overflow='+layout.overflow);
  }

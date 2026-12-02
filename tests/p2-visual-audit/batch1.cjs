@@ -22,12 +22,12 @@
     m.meta=cache=>`);
  replaceOnce("if(u.hostname==='www.gstatic.com'&&modules[key])","if(u.origin==='https://www.gstatic.com'&&u.pathname==='/firebasejs/11.10.0/'+key&&Object.hasOwn(modules,key))");
  async function auditCase(page,meta,capture,assert){
-  const {host}=meta,snap=(scene,selector)=>!['2','3','4'].includes(process.env.MOQI_STAGE)||require('./p2-visual-audit/stage2-b1-plan.cjs').keep(scene)?capture(page,{...meta,focusSelector:['2','3','4'].includes(process.env.MOQI_STAGE)&&scene==='ready'?'.self-selection':null},scene,selector):Promise.resolve();
+  const {host}=meta,final=process.env.MOQI_FINAL==='1',keys=require('./p2-visual-audit/final-probe.cjs'),label=meta.theme+'-'+page.viewportSize().width+'-'+(host?'host':'guest'),snap=(scene,selector)=>!['2','3','4'].includes(process.env.MOQI_STAGE)||require('./p2-visual-audit/stage2-b1-plan.cjs').keep(scene)?capture(page,{...meta,focusSelector:['2','3','4'].includes(process.env.MOQI_STAGE)&&scene==='ready'?'.self-selection':null},scene,selector):Promise.resolve();
   await page.waitForFunction(()=>{const n=Number(document.getElementById('timer')?.textContent.match(/(\d+) 秒/)?.[1]);return n>=30&&n<=60;});
   await snap('choice','.vote-step-choice');
-  await page.locator('[data-choice="1"]').click();assert(await page.locator('[data-action="submit"]').isDisabled());await snap('guess-disabled','.vote-step-guess');if(['2','3','4'].includes(process.env.MOQI_STAGE)){await page.locator('[data-action="edit-choice"]').click();await page.locator('.vote-step-choice').waitFor();await page.locator('[data-choice="1"]').click();}
-  await page.locator('[data-guess="0"]').click();await page.locator('#double').check();assert(!(await page.locator('[data-action="submit"]').isDisabled()));await snap('ready','[data-action="submit"]');
-  await page.locator('[data-action="submit"]').click();await page.waitForFunction(()=>window.__recoveryMock.writes.length===1);await page.locator('.submitted').waitFor();assert(!(await page.locator('.submitted').innerText()).includes('答案已成功送達'),'premature success');await snap('sending','.submitted');
+  if(final)await keys.activate(page,'[data-choice="1"]',label+'-choice');else await page.locator('[data-choice="1"]').click();assert(await page.locator('[data-action="submit"]').isDisabled());await snap('guess-disabled','.vote-step-guess');if(['2','3','4'].includes(process.env.MOQI_STAGE)){if(final)await keys.activate(page,'[data-action="edit-choice"]',label+'-edit');else await page.locator('[data-action="edit-choice"]').click();await page.locator('.vote-step-choice').waitFor();await page.locator('[data-choice="1"]').click();}
+  if(final){await keys.activate(page,'[data-guess="0"]',label+'-guess');await keys.activate(page,'#double',label+'-double','Space');assert(await page.locator('#double').isChecked());}else{await page.locator('[data-guess="0"]').click();await page.locator('#double').check();}assert(!(await page.locator('[data-action="submit"]').isDisabled()));await snap('ready','[data-action="submit"]');
+  if(final)await keys.activate(page,'[data-action="submit"]',label+'-submit');else await page.locator('[data-action="submit"]').click();await page.waitForFunction(()=>window.__recoveryMock.writes.length===1);await page.locator('.submitted').waitFor();assert(!(await page.locator('.submitted').innerText()).includes('答案已成功送達'),'premature success');await snap('sending','.submitted');
   await page.evaluate(()=>{const m=window.__recoveryMock;m.votes.push(m.writes[0].payload);m.send(m.live('own-vote'));m.send(m.live('receipts'));m.writes[0].resolve();});
   await page.locator('.submitted').getByText('答案已成功送達',{exact:false}).waitFor();await snap('confirmed','.submitted');
   if(host){
@@ -39,7 +39,7 @@
   await page.locator('.quick-ranking').waitFor();assert.equal(await page.locator('.named-vote-entry').count(),0);await snap('reveal','.score-highlight');
   if(host){await page.locator('[data-action="named-votes"]').click();await page.locator('.named-vote-entry').first().waitFor();await snap('named-results','.named-vote-entry');await page.locator('[data-action="anonymous-votes"]').click();}
   else assert.equal(await page.locator('[data-action="named-votes"]').count(),0);
-  await page.locator('.full-rank-toggle summary').click();await snap('ranking','.full-rank-toggle[open]');
+  if(final)await keys.activate(page,'.full-rank-toggle summary',label+'-ranking');else await page.locator('.full-rank-toggle summary').click();await snap('ranking','.full-rank-toggle[open]');
   if(host)await page.locator('[data-action="next"]').click();
   else await page.evaluate(()=>{const m=window.__recoveryMock;m.room.phase='finished';m.send(m.live('room'));});
   await page.getByText('最終排行榜',{exact:false}).waitFor();await snap('finished','.rank-item');

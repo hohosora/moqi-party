@@ -21,9 +21,10 @@
    for(const theme of themes)for(const width of widths)for(const flow of flows(theme,width)){
     const ctx=await browser.newContext({viewport:{width,height:height(width)},deviceScaleFactor:1,serviceWorkers:'block'}),page=await ctx.newPage(),errors=[];
     page.on('pageerror',e=>errors.push(String(e)));
-    await ctx.addInitScript(()=>{const gate=()=>{let resolve;const promise=new Promise(r=>{resolve=r});return {promise,resolve}};window.__hostMock={events:[],token:gate(),room:gate(),host:gate(),failRoom:false};});
+    await ctx.addInitScript(({seeded})=>{if(seeded){let seed=22127;Math.random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};}const gate=()=>{let resolve;const promise=new Promise(r=>{resolve=r});return {promise,resolve}};window.__hostMock={events:[],token:gate(),room:gate(),host:gate(),failRoom:false};},{seeded:process.env.MOQI_FINAL==='1'});
     await ctx.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin===url)return route.continue();const key=u.pathname.split('/').at(-1);if(u.origin==='https://www.gstatic.com'&&u.pathname==='/firebasejs/11.10.0/'+key&&Object.hasOwn(modules,key))return route.fulfill({status:200,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:modules[key]});return route.abort();});
-    const click=action=>page.locator('[data-action="'+action+'"]').first().click();
+    const final=process.env.MOQI_FINAL==='1',keys=require('./p2-visual-audit/final-probe.cjs');
+    const click=action=>final&&['demo','tutorial-continue','tutorial-skip-all','tutorial-help','tutorial-next'].includes(action)?keys.activate(page,'[data-action="'+action+'"]',theme+'-'+width+'-'+action):page.locator('[data-action="'+action+'"]').first().click();
     const home=()=>click('brand-home'),snap=(scene,sel)=>keep(scene,width)?capture(page,{theme,host:flow!=='onboarding',flow:flow==='onboarding'?'onboarding-local-tutorial':'host-create-mock',focusSelector:['1','2','3','4'].includes(process.env.MOQI_STAGE)&&scene.startsWith('tutorial-')?sel:null},scene,sel):Promise.resolve();
     const themeReady=()=>page.waitForFunction(t=>document.documentElement.dataset.theme===t,theme);
     const events=()=>page.evaluate(()=>window.__hostMock.events.slice());
@@ -42,11 +43,12 @@
      await page.locator('[data-action="bank-tab"][data-tab="classic"]').click();await snap('manager-classic','[data-action="bank-tab"][data-tab="classic"]');
      await home();await click('demo');
      await snap('tutorial-welcome','[data-tutorial-step="welcome"]');await click('tutorial-continue');
-     await snap('tutorial-choice','[data-tutorial-step="choice"]');await page.locator('[data-choice="0"]').click();
-     await snap('tutorial-guess','[data-tutorial-step="guess"]');await page.locator('[data-guess="1"]').click();
+     await snap('tutorial-choice','[data-tutorial-step="choice"]');if(final)await keys.activate(page,'[data-choice="0"]',theme+'-'+width+'-tutorial-choice');else await page.locator('[data-choice="0"]').click();
+     await snap('tutorial-guess','[data-tutorial-step="guess"]');if(final)await keys.activate(page,'[data-guess="1"]',theme+'-'+width+'-tutorial-guess');else await page.locator('[data-guess="1"]').click();
      await snap('tutorial-double','[data-tutorial-step="double"]');await click('tutorial-continue');await snap('tutorial-submit','[data-tutorial-step="submit"]');
-     await click('submit');await snap('tutorial-wait','[data-tutorial-step="wait"]');await click('tutorial-continue');
+     if(final)await keys.activate(page,'[data-action="submit"]',theme+'-'+width+'-tutorial-submit');else await click('submit');await snap('tutorial-wait','[data-tutorial-step="wait"]');await click('tutorial-continue');
      await page.locator('[data-tutorial-step="result"]').waitFor({timeout:25000});await snap('tutorial-result','[data-tutorial-step="result"]');
+     if(final){await click('tutorial-continue');for(let round=1;round<3;round++){assert.equal(await page.evaluate(()=>window.__GAME_TEST__.getRoom().roundIndex),round);await keys.activate(page,'[data-choice="0"]',theme+'-'+width+'-round'+round+'-choice');await keys.activate(page,'[data-guess="1"]',theme+'-'+width+'-round'+round+'-guess');await keys.activate(page,'[data-action="submit"]',theme+'-'+width+'-round'+round+'-submit');await page.locator('[data-action="tutorial-next"]').waitFor({timeout:25000});await click('tutorial-next');}await page.locator('[data-tutorial-step="final"]').waitFor({timeout:10000});assert.equal(await page.evaluate(()=>window.__GAME_TEST__.getRoom().phase),'finished');await snap('tutorial-final','[data-tutorial-step="final"]');await click('tutorial-continue');assert.equal(await page.locator('.tutorial-guide,.tutorial-focus').count(),0);await snap('tutorial-complete','.tutorial-tools');}
      // Explicitly accept only the expected local tutorial exit confirmation; Playwright otherwise dismisses it.
      const [exitDialog]=await Promise.all([page.waitForEvent('dialog',{timeout:10000}).then(async d=>{const info={type:d.type(),message:d.message()};if(info.type==='confirm'&&info.message.includes('這場示範局的進度將不會保留'))await d.accept();else await d.dismiss();return info;}),click('tutorial-exit')]);
      assert.equal(exitDialog.type,'confirm');assert.match(exitDialog.message,/這場示範局的進度將不會保留/);
