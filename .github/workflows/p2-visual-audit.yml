@@ -12,7 +12,7 @@ concurrency:
   group: p2-visual-audit-pack
   cancel-in-progress: false
 jobs:
-  batch-1:
+  batch-2:
     if: github.repository == 'hohosora/moqi-party' && github.ref == 'refs/heads/p2/visual-audit-pack' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -39,21 +39,25 @@ jobs:
           test "$(git hash-object assets/white-dog.webp)" = ca972ce0c3533d3a02181732bc63637f3fe7c2e9
           test "$(git hash-object firestore.rules)" = a2e1690e87439dcb12325fdf38e5d238851c673d
           test "$(git hash-object tests/connection-recovery-browser.cjs)" = ca85249efdc59fa34e1a97141f7e1ba9bbba3040
+          test "$(git hash-object tests/host-create-browser.cjs)" = 3e96c57f42b3f5f1ec0eee86d27c194dbaefa6b7
+          test "$(git hash-object tests/browser-contrast.cjs)" = 084052565b6f8000b203f9c9b82f42f7605afc3d
           for f in tests/p2-visual-audit/*.cjs; do node --check "$f"; done
       - name: Install isolated browser tools
         run: |
           npm install --prefix "$RUNNER_TEMP/moqi-p2" --no-save --no-package-lock --no-audit --no-fund playwright@1.65.1 @axe-core/playwright@4.10.2
           "$RUNNER_TEMP/moqi-p2/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Render Batch 1 with reused synthetic SDK
+      - name: Render Batch 2 onboarding and host creation
         env:
           NODE_PATH: ${{ runner.temp }}/moqi-p2/node_modules
-          MOQI_AUDIT_OUT: ${{ runner.temp }}/moqi-audit-batch1
-        run: node tests/p2-visual-audit/batch1.cjs
+          MOQI_AUDIT_BATCH: '2'
+          MOQI_AUDIT_OUT: ${{ runner.temp }}/moqi-audit-batch2
+        run: node tests/p2-visual-audit/batch2.cjs
       - name: Verify and index captured evidence
         if: always()
         env:
           NODE_PATH: ${{ runner.temp }}/moqi-p2/node_modules
-          MOQI_AUDIT_OUT: ${{ runner.temp }}/moqi-audit-batch1
+          MOQI_AUDIT_BATCH: '2'
+          MOQI_AUDIT_OUT: ${{ runner.temp }}/moqi-audit-batch2
         run: |
           test -d "$MOQI_AUDIT_OUT/records"
           node tests/p2-visual-audit/capture.cjs
@@ -61,8 +65,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: moqi-p2-batch1-${{ github.sha }}
-          path: ${{ runner.temp }}/moqi-audit-batch1/
+          name: moqi-p2-batch2-${{ github.sha }}
+          path: ${{ runner.temp }}/moqi-audit-batch2/
           if-no-files-found: error
           retention-days: 7
           compression-level: 6
