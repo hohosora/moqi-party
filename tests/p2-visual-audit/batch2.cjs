@@ -34,7 +34,7 @@
     if(theme!=='party'){await click('open-host');await click('choose-host-custom');await page.locator('[data-action="choose-theme"][data-theme-id="'+theme+'"]').click();await themeReady();await home();}
     await themeReady();
     if(flow==='onboarding'){
-     await snap('home','.simple-home-hero');await page.locator('.how-to-play summary').click();await snap('how-to-play','.how-to-play[open]');
+     await snap('home','.simple-home-hero');await page.locator('main.container > details.how-to-play > summary').click();await snap('how-to-play','main.container > details.how-to-play[open]');
      await click('open-join');await snap('join','[data-action="join"]');await home();
      await click('open-host');await snap('host-choice','.host-mode-grid');await click('choose-host-custom');await click('manage');
      await snap('manager-custom','[data-action="bank-tab"][data-tab="custom"]');
