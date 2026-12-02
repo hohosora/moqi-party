@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const out=process.env.MOQI_PREFLIGHT_OUT,base='8637a2fc2be5d33cb09000fe6ce10418738a9f11',head=process.env.GITHUB_SHA,results=[],failures=[],coverage={G03:0,G04:0,G05:0,G06:0,G07:0,G09:0,focus:0};
+const out=process.env.MOQI_PREFLIGHT_OUT,base='8637a2fc2be5d33cb09000fe6ce10418738a9f11',head=process.env.GITHUB_SHA,results=[],failures=[],coverage={G03:0,G04:0,G05:0,G06:0,G07:0,G09:0,focus:0,focusRanking:0,focusNamed:0,clippedFocus:0};
 const fail=(id,rule,evidence)=>failures.push({id,rule,evidence});
 for(const batch of [1,2,3]){
  const read=side=>JSON.parse(fs.readFileSync(path.join(out,side,'batch'+batch,'manifest.json'),'utf8')),before=read('before'),after=read('after');
@@ -17,7 +17,7 @@ for(const batch of [1,2,3]){
   if(a.scene.startsWith('manager-')&&a.viewport.width===320){coverage.G05++;if(q.tabs.length!==3||q.tabs.some(x=>x.scrollWidth>x.clientWidth+1||x.rect.h<44)||new Set(q.tabs.map(x=>Math.round(x.rect.top))).size!==3)fail(a.id,'G-05',q.tabs);}
   if(q.tips.length){coverage.G06++;const hits=a.axe.violations.filter(v=>v.id==='color-contrast').flatMap(v=>v.nodes).filter(n=>JSON.stringify(n.target).includes('vote-tip'));if(hits.length)fail(a.id,'G-06 axe contrast',hits);}
   if(a.scene.endsWith('-lobby')&&a.viewport.width<=390){coverage.G07++;if(q.themes.length!==3||q.themes.some(x=>x.rect.w<44||x.rect.h<44||x.rect.right>a.viewport.width+1))fail(a.id,'G-07',q.themes);}
-  if(q.names.length){coverage.G09++;if(q.names.length!==o.names.length||q.rankRows!==o.rankRows||q.namedRows!==o.namedRows||q.names.some((n,i)=>n.text!==o.names[i].text||n.whiteSpace!=='nowrap'||n.textOverflow!=='ellipsis'||n.tabIndex!==0))fail(a.id,'G-09 name integrity',{count:q.names.length,before:o.names.length,bad:q.names.filter((n,i)=>n.text!==o.names[i]?.text||n.whiteSpace!=='nowrap'||n.textOverflow!=='ellipsis'||n.tabIndex!==0).slice(0,3)});if(q.nameFocus){coverage.focus++;if(!q.nameFocus.focused||q.nameFocus.whiteSpace!=='normal'||!q.names.some(n=>n.text===q.nameFocus.fullText))fail(a.id,'G-09 focus expansion',q.nameFocus);}}
+  if(q.names.length){coverage.G09++;if(q.names.length!==o.names.length||q.rankRows!==o.rankRows||q.namedRows!==o.namedRows||q.names.some((n,i)=>n.text!==o.names[i].text||n.whiteSpace!=='nowrap'||n.textOverflow!=='ellipsis'||n.tabIndex!==0))fail(a.id,'G-09 name integrity',{count:q.names.length,before:o.names.length,bad:q.names.filter((n,i)=>n.text!==o.names[i]?.text||n.whiteSpace!=='nowrap'||n.textOverflow!=='ellipsis'||n.tabIndex!==0).slice(0,3)});const expectedKinds=[...(q.rankRows?['ranking']:[]),...(q.namedRows?['named']:[])];if(JSON.stringify(q.nameFocusChecks.map(x=>x.kind))!==JSON.stringify(expectedKinds))fail(a.id,'G-09 focus coverage',q.nameFocusChecks);for(const check of q.nameFocusChecks){coverage.focus++;coverage[check.kind==='ranking'?'focusRanking':'focusNamed']++;if(check.wasClipped)coverage.clippedFocus++;if(!check.focused||!check.connected||check.whiteSpace!=='normal'||!q.names.some(n=>n.text===check.fullText))fail(a.id,'G-09 focus expansion',check);}}
   results.push({id:a.id,before:o,after:q,axeBefore:b.axe.violations?.length,axeAfter:a.axe.violations?.length});
  }
 }

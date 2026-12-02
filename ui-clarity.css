@@ -1571,3 +1571,11 @@ html[data-theme] .rank-list .rank-name:is(:focus,:active),html[data-theme] .name
  white-space:normal;overflow-wrap:anywhere;text-overflow:clip;
 }
 html[data-theme] :is(.rank-name,.named-vote-player):focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+
+/* Stage 2 correction: the older panel-specific completed-step selector
+   has higher specificity than the global non-current reset. Keep its
+   completion checkmark but flatten the surface, without dimming text. */
+html[data-theme="panel"] .vote-area.vote-step-guess .answer-stepper span.done:not(.current){
+  color:#08323b;background:#c4f7ef;border-color:#377a81;
+  box-shadow:none;text-shadow:none;transform:none;font-weight:750;
+}
