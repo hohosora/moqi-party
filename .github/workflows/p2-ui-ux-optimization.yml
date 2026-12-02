@@ -18,12 +18,12 @@ concurrency:
   group: p2-ui-ux-optimization
   cancel-in-progress: false
 jobs:
-  stage3:
+  stage4:
     if: github.repository == 'hohosora/moqi-party' && github.ref == 'refs/heads/p2/ui-ux-optimization' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
-      MOQI_STAGE: '3'
+      MOQI_STAGE: '4'
       MOQI_PRODUCT_SHA: ${{ github.sha }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -47,7 +47,7 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/moqi-p2" --no-save --no-package-lock --no-audit --no-fund playwright@1.65.1 @axe-core/playwright@4.10.2
           "$RUNNER_TEMP/moqi-p2/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Stage 3 paired visual evidence and mock functional regression
+      - name: Stage 4 paired visual evidence and mock functional regression
         run: |
           set -euo pipefail
           base=8637a2fc2be5d33cb09000fe6ce10418738a9f11
@@ -69,6 +69,8 @@ jobs:
           echo 'P2_STAGE2_PASS'
           node tests/p2-visual-audit/stage3-compare.cjs
           echo 'P2_STAGE3_PASS'
+          node tests/p2-visual-audit/stage4-compare.cjs
+          echo 'P2_STAGE4_PASS'
       - name: Current candidate scoring, recovery, sync and client security regression
         if: ${{ !cancelled() }}
         run: |
@@ -78,11 +80,11 @@ jobs:
           node tests/client-security.cjs
           node --test tests/connection-recovery.cjs tests/host-vote-sync.cjs
           node tests/connection-recovery-browser.cjs
-      - name: Upload stage 3 paired evidence
+      - name: Upload stage 4 paired evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: moqi-p2-stage3-${{ github.sha }}
+          name: moqi-p2-stage4-${{ github.sha }}
           path: ${{ runner.temp }}/moqi-p2-preflight/
           if-no-files-found: error
           retention-days: 7

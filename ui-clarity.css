@@ -1630,3 +1630,80 @@ html[data-theme="panel"] .round-header + .progress{
 html[data-theme="panel"] .round-header + .progress > div{
  box-shadow:none;filter:none;opacity:1;
 }
+
+/* P2-01 stage 4 — desktop workspaces, scoped to actual game screens.
+   Keep DOM/tab order and existing event targets. No desktop rules below 1024. */
+@media(min-width:1024px){
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)){
+   box-sizing:border-box;width:calc(100% - 40px);max-width:1320px;
+   display:grid;grid-template-columns:minmax(0, .85fr) minmax(0,1.15fr);
+   grid-template-rows:repeat(19,auto);column-gap:24px;align-items:start;align-content:start;
+ }
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > *{grid-column:1/-1;min-width:0;box-sizing:border-box}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .topbar{grid-row:1}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .header-room-status{grid-row:2}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .retro-circuit-deck{grid-row:3}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .room-look{grid-row:4}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .notice{grid-row:5}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .chip.mint{grid-row:6}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > #room-connection-status{grid-row:7}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > :is(.round-header,.progress,.voting-question,.poll-status,.vote-sync-indicator,#clock-sync-note){
+   grid-column:1;min-width:0;max-width:100%;
+ }
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .round-header{grid-row:8;margin-top:0}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .progress{grid-row:9}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .voting-question{grid-row:10}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .poll-status{grid-row:11}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .vote-sync-indicator{grid-row:12}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > #clock-sync-note{grid-row:13}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > :is(.vote-area,.submitted){grid-column:2;grid-row:8/14;margin:0;min-width:0;max-width:100%}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .submit-feedback{grid-column:2;grid-row:14;min-width:0}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .sticky-submit{grid-column:2;grid-row:15;position:relative;bottom:auto;margin:8px 0 0;min-width:0;max-width:100%}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .score-lookup{grid-row:16}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > :is(.host-vote-tools,.look-up-note){grid-row:17}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .footer{grid-row:18}
+ /* D-02: finished screen uses a compact summary rail plus full rank workspace.
+    The list remains row-major, all rows retained, no fixed-height clipping. */
+ html[data-theme][data-game-screen="finished"] main.container{
+   box-sizing:border-box;width:calc(100% - 40px);max-width:1360px;
+   display:grid;grid-template-columns:minmax(0, .27fr) minmax(0,.73fr);
+   column-gap:20px;align-items:start;align-content:start;padding-top:16px;
+ }
+ html[data-theme][data-game-screen="finished"] main.container > *{grid-column:1/-1;min-width:0;box-sizing:border-box}
+ html[data-theme][data-game-screen="finished"] main.container > .topbar{grid-row:1;grid-column:1;margin:0 0 8px;min-height:48px;padding:3px 6px}
+ html[data-theme][data-game-screen="finished"] main.container > .header-room-status{grid-row:1;grid-column:2;align-self:center;margin:0 0 8px}
+ html[data-theme][data-game-screen="finished"] main.container > .retro-circuit-deck{grid-row:2;height:32px;margin-bottom:10px}
+ html[data-theme][data-game-screen="finished"] main.container > .room-look{grid-row:3}
+ html[data-theme][data-game-screen="finished"] main.container > .notice{grid-row:4}
+ html[data-theme][data-game-screen="finished"] main.container > .chip.mint{grid-row:5}
+ html[data-theme][data-game-screen="finished"] main.container > #room-connection-status{grid-row:6;margin:0 0 10px;padding-block:6px}
+ html[data-theme][data-game-screen="finished"] main.container > :is(.tutorial-guide,.tutorial-tools){grid-row:7}
+ html[data-theme][data-game-screen="finished"] main.container > .eyebrow{grid-column:1;grid-row:8}
+ html[data-theme][data-game-screen="finished"] main.container > .question-card{grid-column:1;grid-row:9;min-width:0;overflow-wrap:anywhere;padding:14px 10px}
+ html[data-theme][data-game-screen="finished"] main.container > .card:not(:has(> .rank-list)){grid-column:1;grid-row:10}
+ html[data-theme][data-game-screen="finished"] main.container > .card:has(> .rank-list){grid-column:2;grid-row:8/12;margin-top:0;padding:12px;min-width:0}
+ html[data-theme][data-game-screen="finished"] main.container > .info-box.section-gap{grid-row:12}
+ html[data-theme][data-game-screen="finished"] main.container > .btn-row{grid-row:13}
+ html[data-theme][data-game-screen="finished"] main.container > .footer{grid-row:14}
+ html[data-theme][data-game-screen="finished"] .leader-top{margin:8px 0 10px;gap:8px;align-items:stretch}
+ html[data-theme][data-game-screen="finished"] .leader-top :is(.podium,.podium.first){padding:6px 5px;min-width:0}
+ html[data-theme][data-game-screen="finished"] .podium :is(.medal,.person){font-size:20px;line-height:1.25;margin:0}
+ html[data-theme][data-game-screen="finished"] .leader-top .podium .points{font-size:16px;line-height:1.25;margin:4px 0;padding:4px 2px}
+ html[data-theme][data-game-screen="finished"] .rank-list{
+   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px;
+   align-content:start;box-sizing:border-box;min-width:0;max-width:100%;padding:8px;
+ }
+ html[data-theme][data-game-screen="finished"] .rank-list .rank-item{
+   box-sizing:border-box;min-width:0;max-width:100%;min-height:44px;
+   margin:0;padding:5px 6px;gap:5px;line-height:1.4;
+ }
+ html[data-theme][data-game-screen="finished"] .rank-list .rank-index{flex:0 0 26px;min-width:26px;width:26px}
+ html[data-theme][data-game-screen="finished"] .rank-list .rank-points{flex-shrink:0;min-width:0;max-width:45%;font-size:14px;padding:3px 4px;white-space:normal;overflow-wrap:anywhere}
+ /* D-03: only the manager grows; home/host setup/lobby stay untouched. */
+ html[data-theme][data-game-screen="manager"] main.container{box-sizing:border-box;width:calc(100% - 48px);max-width:920px}
+ html[data-theme][data-game-screen="manager"] .bank-answer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ html[data-theme][data-game-screen="manager"] :is(.bank-answer-grid,.bank-answer-grid .field,.bank-answer-grid input){min-width:0;max-width:100%;box-sizing:border-box}
+}
+@media(min-width:1280px){
+ html[data-theme][data-game-screen="finished"] .rank-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
