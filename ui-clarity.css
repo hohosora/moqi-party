@@ -1728,3 +1728,20 @@ html[data-theme="panel"] .vote-area.vote-step-choice .answer-stepper span.curren
   position:relative;bottom:auto;
  }
 }
+
+/* Final accessibility triage: observed lobby contrast failures, independent
+   of the player's adjustable theme hue. Do not change the room code or URL. */
+html[data-theme="minimal"][data-game-screen="lobby"] .lobby-code .eyebrow{
+ color:#3b2925;text-shadow:none;
+}
+html[data-theme="minimal"][data-game-screen="lobby"] .lobby-code .code-digits{
+ color:#32201b;text-shadow:none;
+}
+html[data-theme="party"][data-game-screen="lobby"] .card .share-link,
+html[data-theme="party"][data-game-screen="lobby"] .card .room-theme-label{
+ color:#291934;text-shadow:none;
+}
+/* Keyboard-visible scroll entry for the existing bank list. */
+html[data-theme] .bank-list:focus-visible{
+ outline:2px solid currentColor;outline-offset:-3px;
+}
