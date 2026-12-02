@@ -1,9 +1,11 @@
 'use strict';
-const smoke=process.env.MOQI_AUDIT_SMOKE==='1';const themes=smoke?['minimal']:['party','panel','minimal'],widths=smoke?[320]:[320,390,1440];
-const height=w=>w===320?568:w===390?844:900;
+const stage1=process.env.MOQI_STAGE==='1',smoke=process.env.MOQI_AUDIT_SMOKE==='1';const themes=smoke?['minimal']:['party','panel','minimal'],widths=stage1?[320,390,768,1024,1440]:smoke?[320]:[320,390,1440];
+const height=w=>w===320?568:w===390?844:w===768?1024:w===1024?768:900;
 const onboarding=['home','how-to-play','join','host-choice','manager-custom','manager-gemini','manager-classic','tutorial-welcome','tutorial-choice','tutorial-guess','tutorial-double','tutorial-submit','tutorial-wait','tutorial-result','tutorial-skip','tutorial-help'];
 const hosting=['quick-setup','quick-preparing','quick-writing','quick-lobby','custom-setup','custom-preparing','custom-writing','custom-lobby'];
 const context=(theme,w,role,scene)=>[theme,role,20,w+'x'+height(w),scene].join('-');
-const expected=themes.flatMap(t=>widths.flatMap(w=>[...onboarding.map(s=>context(t,w,'guest',s)),...hosting.map(s=>context(t,w,'host',s))]));
-const supplemental=(scene,width)=>width===320&&['quick-setup','custom-setup','tutorial-welcome','tutorial-choice','tutorial-submit'].includes(scene);
-module.exports={themes,widths,height,onboarding,hosting,expected,supplemental};
+const flows=(t,w)=>stage1?['onboarding',...(t==='minimal'&&w===320?['quick']:[])]:['onboarding','quick','custom'];
+const keep=(scene,w)=>!stage1||scene==='quick-lobby'||(w<=390?['tutorial-welcome','tutorial-choice','tutorial-guess','tutorial-double','tutorial-submit','tutorial-wait','tutorial-result','tutorial-skip','tutorial-help'].includes(scene):['tutorial-welcome','tutorial-choice','tutorial-submit'].includes(scene));
+const expected=themes.flatMap(t=>widths.flatMap(w=>[...onboarding.filter(s=>keep(s,w)).map(s=>context(t,w,'guest',s)),...hosting.filter(s=>flows(t,w).includes(s.split('-')[0])&&keep(s,w)).map(s=>context(t,w,'host',s))]));
+const supplemental=(scene,width)=>!stage1&&width===320&&['quick-setup','custom-setup','tutorial-welcome','tutorial-choice','tutorial-submit'].includes(scene);
+module.exports={themes,widths,height,onboarding,hosting,expected,supplemental,flows,keep};

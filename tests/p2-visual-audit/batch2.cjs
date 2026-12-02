@@ -14,17 +14,17 @@
  if(!allowed.has(rel)){res.writeHead(404);return res.end();}
  fs.readFile(p,(e,data)=>{`);
  async function main(){
-  const {capture}=require('./p2-visual-audit/capture.cjs'),{themes,widths,height}=require('./p2-visual-audit/batch2-plan.cjs');
+  const {capture}=require('./p2-visual-audit/capture.cjs'),{themes,widths,height,flows,keep}=require('./p2-visual-audit/batch2-plan.cjs');
   await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
   const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
   try{
-   for(const theme of themes)for(const width of widths)for(const flow of ['onboarding','quick','custom']){
+   for(const theme of themes)for(const width of widths)for(const flow of flows(theme,width)){
     const ctx=await browser.newContext({viewport:{width,height:height(width)},deviceScaleFactor:1,serviceWorkers:'block'}),page=await ctx.newPage(),errors=[];
     page.on('pageerror',e=>errors.push(String(e)));
     await ctx.addInitScript(()=>{const gate=()=>{let resolve;const promise=new Promise(r=>{resolve=r});return {promise,resolve}};window.__hostMock={events:[],token:gate(),room:gate(),host:gate(),failRoom:false};});
     await ctx.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin===url)return route.continue();const key=u.pathname.split('/').at(-1);if(u.origin==='https://www.gstatic.com'&&u.pathname==='/firebasejs/11.10.0/'+key&&Object.hasOwn(modules,key))return route.fulfill({status:200,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:modules[key]});return route.abort();});
     const click=action=>page.locator('[data-action="'+action+'"]').first().click();
-    const home=()=>click('brand-home'),snap=(scene,sel)=>capture(page,{theme,host:flow!=='onboarding',flow:flow==='onboarding'?'onboarding-local-tutorial':'host-create-mock'},scene,sel);
+    const home=()=>click('brand-home'),snap=(scene,sel)=>keep(scene,width)?capture(page,{theme,host:flow!=='onboarding',flow:flow==='onboarding'?'onboarding-local-tutorial':'host-create-mock',focusSelector:process.env.MOQI_STAGE==='1'&&scene.startsWith('tutorial-')?sel:null},scene,sel):Promise.resolve();
     const themeReady=()=>page.waitForFunction(t=>document.documentElement.dataset.theme===t,theme);
     const events=()=>page.evaluate(()=>window.__hostMock.events.slice());
     const resolve=k=>page.evaluate(k=>window.__hostMock[k].resolve(),k);

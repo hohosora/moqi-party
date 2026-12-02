@@ -18,13 +18,13 @@ concurrency:
   group: p2-ui-ux-optimization
   cancel-in-progress: false
 jobs:
-  compatibility:
+  stage1:
     if: github.repository == 'hohosora/moqi-party' && github.ref == 'refs/heads/p2/ui-ux-optimization' && github.event_name == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     env:
-      MOQI_AUDIT_SMOKE: '1'
-      MOQI_PRODUCT_SHA: '8637a2fc2be5d33cb09000fe6ce10418738a9f11'
+      MOQI_STAGE: '1'
+      MOQI_PRODUCT_SHA: ${{ github.sha }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -47,23 +47,31 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/moqi-p2" --no-save --no-package-lock --no-audit --no-fund playwright@1.65.1 @axe-core/playwright@4.10.2
           "$RUNNER_TEMP/moqi-p2/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Compatibility smoke on unchanged P1 product
+      - name: Stage 1 paired visual evidence and mock functional regression
         run: |
           set -euo pipefail
-          for batch in 1 2 3; do
-            export MOQI_AUDIT_BATCH="$batch"
-            export MOQI_AUDIT_OUT="$MOQI_PREFLIGHT_OUT/batch$batch"
-            node "tests/p2-visual-audit/batch$batch.cjs"
-            node tests/p2-visual-audit/capture.cjs
+          base=8637a2fc2be5d33cb09000fe6ce10418738a9f11
+          before="$RUNNER_TEMP/moqi-p2-base"
+          git worktree add --detach "$before" "$base"
+          trap 'git worktree remove --force "$before"' EXIT
+          cp -R tests/p2-visual-audit "$before/tests/"
+          for side in before after; do
+            if [ "$side" = before ]; then root="$before"; export MOQI_PRODUCT_SHA="$base"; else root="$GITHUB_WORKSPACE"; export MOQI_PRODUCT_SHA="$GITHUB_SHA"; fi
+            for batch in 2 3; do
+              export MOQI_AUDIT_BATCH="$batch"
+              export MOQI_AUDIT_OUT="$MOQI_PREFLIGHT_OUT/$side/batch$batch"
+              (cd "$root"; node "tests/p2-visual-audit/batch$batch.cjs"; node tests/p2-visual-audit/capture.cjs)
+            done
           done
           test -z "$(git status --porcelain --untracked-files=all)"
           node tests/p2-visual-audit/preflight.cjs
-          echo 'P2_COMPATIBILITY_PASS'
-      - name: Upload compatibility evidence
+          node tests/p2-visual-audit/stage1-compare.cjs
+          echo 'P2_STAGE1_PASS'
+      - name: Upload stage 1 paired evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: moqi-p2-compatibility-${{ github.sha }}
+          name: moqi-p2-stage1-${{ github.sha }}
           path: ${{ runner.temp }}/moqi-p2-preflight/
           if-no-files-found: error
           retention-days: 7

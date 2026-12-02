@@ -33,3 +33,9 @@ Stage 1: G-01 tutorial backdrop .6 alpha, G-02 guide above sticky controls witho
 
 ### Preflight workflow initialization repair
 Run 46794092500 failed with zero jobs and no check-runs or executable logs. Suspected invalid runner context in job-level env (no exact parser annotation exposed). Set runner-local paths from RUNNER_TEMP in a step via GITHUB_ENV; no product change or weakening of gates. Fresh exact-SHA validation required.
+
+### Compatibility PASS
+a2c1a53e4e50d26ea43744ebd88aab7ab326a671 run 46794246227 job 143164244034 artifact 15562982866. 19/19 protected fingerprints, seven cases, 48/48 scenes, 56 PNG. Batch1 9, B2 24, B3 15. Two observed overflows minimal-host-20-320x568-quick-lobby and minimal-guest-50-320x568-long-choice. No missing/hash/scan error. Current P1 fixture intact. Gate accepted before editing CSS.
+
+### Stage 1 candidate
+CSS-only ui-clarity.css append: G-01/G-02 scoped non-modal backdrop and in-flow submit during guide, active target raised, no pointer blocking; G-08 bounded intrinsic sizing/wrap at <=390 and inert question decoration only; T-04 pixel panel shadow allowance. No app/index/logic change. Before/After same tool SHA, fixture hash, browser tools, synthetic data, target scenarios; detached fixed P1 worktree, temporary copies cleaned. B2 tutorial widths 320/390/768/1024/1440 all themes, quick-lobby regression at minimal320; B3 long string 52 ASCII letters, historical 320/390 overflow paths plus sampled tablet/desktop 50-player cases; functional mock assertions retained. Objective gate checks document and targeted element bounds, backdrop/layer hit testing, shadow allowance, matching long text. Remaining final-step tutorial, keyboard/reduced-motion and broader cross-stage checks must be completed before final acceptance; visual spec needs Gemini review. No re-run of historical P1 17 or P2 three batches, no Firebase traffic. Candidate not PASS until actual CI.

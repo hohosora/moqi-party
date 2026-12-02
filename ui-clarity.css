@@ -1412,3 +1412,93 @@ html[data-theme] [data-large-list="roster"] .avatar-name{min-width:0;max-width:1
 html[data-theme] [data-large-list="ranking"] .rank-name{min-width:0;overflow-wrap:anywhere;white-space:normal;}
 html[data-theme] [data-large-list="ranking"] .rank-points{flex-shrink:0;max-width:45%;overflow-wrap:anywhere;white-space:normal;}
 html[data-theme] [data-large-list="named"] .named-vote-entry{min-width:0;max-width:100%;}
+
+/* P2-01 stage 1: UI-G-01/G-02 — local tutorial, never a modal or a new input gate.
+   In-flow guide and target remain keyboard/pointer accessible. The existing
+   container decorative ::after is temporarily replaced only during guidance.
+   Non-tutorial play retains the original sticky submit and theme decoration. */
+html[data-theme] main.container:has(> .tutorial-guide)::after{
+  content:"";display:block;position:fixed;inset:0;z-index:20;
+  width:auto;height:auto;border:0;border-radius:0;box-shadow:none;
+  transform:none;opacity:1;background:rgba(0,0,0,.6);pointer-events:none;
+}
+html[data-theme] main.container:has(> .tutorial-guide) > .tutorial-guide{
+  position:relative;z-index:40;
+}
+html[data-theme] main.container:has(> .tutorial-guide) > .sticky-submit{
+  position:relative;bottom:auto;z-index:10;
+}
+html[data-theme] main.container:has(> .tutorial-guide) > .tutorial-focus,
+html[data-theme] main.container:has(> .tutorial-guide) > :has(.tutorial-focus){
+  position:relative;z-index:30;
+}
+/* Preserve a readable focus area even when the target is inside the vote
+   section. No pointer-events:none on real controls; no focus trap. */
+html[data-theme] main.container:has(> .tutorial-guide) > .tutorial-focus:focus-within,
+html[data-theme] main.container:has(> .tutorial-guide) > :has(.tutorial-focus):focus-within{
+  z-index:30;
+}
+
+/* UI-G-08 — intrinsic sizing, never hide overflowing functional content.
+   390px is included because the frozen audit found overflow there too. */
+@media(max-width:390px){
+  html[data-theme] main.container{
+    box-sizing:border-box;min-width:0;max-width:100%;
+  }
+  html[data-theme] main.container > :is(.card,.vote-area,.voting-question,.host-vote-tools,.score-lookup,.sticky-submit,.submit-feedback,.poll-status,.vote-sync-indicator,.round-header){
+    box-sizing:border-box;min-width:0;max-width:100%;
+  }
+  html[data-theme] .one-step .option-grid{
+    grid-template-columns:minmax(0,1fr);min-width:0;max-width:100%;
+  }
+  html[data-theme] .one-step .option{
+    box-sizing:border-box;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;
+  }
+  html[data-theme] .one-step .option > span:last-child,
+  html[data-theme] .voting-question .question-text,
+  html[data-theme] .self-selection > span,
+  html[data-theme] .self-selection strong,
+  html[data-theme] .powerup > span,
+  html[data-theme] .host-vote-tools > summary,
+  html[data-theme] .host-vote-tools .fineprint,
+  html[data-theme] .submitted p,
+  html[data-theme] .rank-name,
+  html[data-theme] .avatar-name,
+  html[data-theme] .named-vote-player,
+  html[data-theme] .named-vote-answer{
+    min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal;
+  }
+  html[data-theme] .one-step .option-letter{flex-shrink:0}
+  html[data-theme] .self-selection,
+  html[data-theme] .round-header,
+  html[data-theme] .poll-status{flex-wrap:wrap;min-width:0}
+  html[data-theme] .round-header > *,
+  html[data-theme] .poll-status > *{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+  html[data-theme] .host-vote-tools .btn,
+  html[data-theme] .sticky-submit .btn{
+    box-sizing:border-box;max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;
+  }
+  /* Only the question card's inert question-mark decoration is clipped. */
+  html[data-theme] .voting-question{overflow:hidden}
+  html[data-theme] .theme-grid{min-width:0;max-width:100%}
+  html[data-theme] .theme-choice,
+  html[data-theme] .theme-choice > :is(strong,small,.theme-check),
+  html[data-theme] .theme-selected-name,
+  html[data-theme] .lobby-code > div,
+  html[data-theme] .share-link{
+    min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal;
+  }
+  html[data-theme] .theme-setting-heading,
+  html[data-theme] .lobby-code{flex-wrap:wrap;min-width:0;max-width:100%}
+}
+@media(max-width:340px){
+  html[data-theme] .theme-grid{grid-template-columns:minmax(0,1fr)}
+  html[data-theme="minimal"] .theme-choice{grid-template-columns:82px minmax(0,1fr)}
+}
+/* UI-T-04 — reserve actual space for the existing pixel 4px offset shadow. */
+@media(max-width:320px){
+  html[data-theme="party"] main.container > .host-vote-tools{
+    box-sizing:border-box;width:calc(100% - 6px);max-width:calc(100% - 6px);
+    min-width:0;margin-inline:0 6px;
+  }
+}
