@@ -12,3 +12,6 @@ Reuse exact frozen host-create SDK mock prefix and browser-contrast tutorial seq
 
 ### Batch 2 first-run targeted repair
 Run 46781336173 / job 143120026327: product/fixture hashes and installation PASS, 1/216 scenes captured. Playwright strict locator matched both the outer how-to-play summary and nested scoring summary. Scope to direct child of the home main container and assert its open state for capture. Partial artifact 15557162066 is diagnostic only; not a design handoff. No product changes. New exact-SHA validation required.
+
+### Batch 2 second-run targeted repair
+Run 46782287796 / job 143123276610: outer details selector fixed, 14/216 scenes (17 PNG) through tutorial result; then demo button timeout following tutorial exit. Frozen goHomeFromBrand explicitly requires confirmation for unfinished local tutorial; default Playwright dismissal keeps tutorial open. Handle only the expected local confirm with message assertion, then verify home before restart. Partial artifact 15558015776 diagnostic only. No product changes. New exact-SHA validation required.

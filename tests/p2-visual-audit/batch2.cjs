@@ -47,7 +47,10 @@
      await snap('tutorial-double','[data-tutorial-step="double"]');await click('tutorial-continue');await snap('tutorial-submit','[data-tutorial-step="submit"]');
      await click('submit');await snap('tutorial-wait','[data-tutorial-step="wait"]');await click('tutorial-continue');
      await page.locator('[data-tutorial-step="result"]').waitFor({timeout:25000});await snap('tutorial-result','[data-tutorial-step="result"]');
-     await click('tutorial-exit');await click('demo');await click('tutorial-skip-all');await snap('tutorial-skip','.tutorial-tools');
+     // Explicitly accept only the expected local tutorial exit confirmation; Playwright otherwise dismisses it.
+     const [exitDialog]=await Promise.all([page.waitForEvent('dialog',{timeout:10000}).then(async d=>{const info={type:d.type(),message:d.message()};if(info.type==='confirm'&&info.message.includes('這場示範局的進度將不會保留'))await d.accept();else await d.dismiss();return info;}),click('tutorial-exit')]);
+     assert.equal(exitDialog.type,'confirm');assert.match(exitDialog.message,/這場示範局的進度將不會保留/);
+     await page.locator('.simple-home-hero').waitFor();await click('demo');await click('tutorial-skip-all');await snap('tutorial-skip','.tutorial-tools');
      await click('tutorial-help');await snap('tutorial-help','[data-tutorial-step="choice"]');
      assert(!(await events()).includes('signin'),'onboarding and tutorial never authenticate');
      assert(!(await events()).includes('batch-write'),'onboarding and tutorial never write');
