@@ -16,7 +16,7 @@ for(const batch of [1,2,3]){
   if(a.scene==='tutorial-complete'){coverage.tutorialComplete++;if(q.guide||q.focusTargets||q.backdrop==='rgba(0, 0, 0, 0.6)'||q.phase!=='finished')fail(a.id,'tutorial cleanup',q);}
   coverage.motion++;if(!q.motion.matched||q.motion.violations.length)fail(a.id,'reduced-motion',q.motion);
   coverage.targets+=q.primary.length;const small=q.primary.filter(x=>!x.disabled&&(x.w<43.99||x.h<43.99));if(small.length)fail(a.id,'44px primary target',small);
-  for(const x of q.contrast||[]){if(!x.samples||x.min===null){manual.push({id:a.id,rule:'contrast unresolved',evidence:x});continue;}coverage.contrast++;if(x.min<4.5)fail(a.id,'rendered foreground/background contrast',x);}
+  for(const x of q.contrast||[]){if(x.blocked?.length)fail(a.id,'contrast text obscured',x);if(!x.samples||x.min===null){manual.push({id:a.id,rule:'contrast unresolved',evidence:x});continue;}coverage.contrast++;if(x.min<4.5)fail(a.id,'rendered foreground/background contrast',x);}
   if(['sending','delivery-unknown','reload-pending-absent-unknown'].includes(a.scene)){coverage.unknownDelivery++;if(!q.delivery||q.delivery.includes('答案已成功送達'))fail(a.id,'premature success',q.delivery);}
   if(['confirmed','delivery-confirmed'].includes(a.scene)){coverage.confirmedDelivery++;if(!q.delivery?.includes('答案已成功送達'))fail(a.id,'missing confirmed feedback',q.delivery);}
  }

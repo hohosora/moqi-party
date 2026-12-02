@@ -44,7 +44,9 @@ jobs:
           set -euo pipefail
           for f in tests/p2-visual-audit/*.cjs; do node --check "$f"; done
           node tests/p2-visual-audit/preflight.cjs
-          git diff --exit-code 1af47d58c352b2afe73df9e8887e0a598c90d5e6 HEAD -- app.js index.html styles.css retro-mechanical.css ui-clarity.css cozy-3d.css emoji-compat.js assets firestore.rules firebase-config.js app-check-config.js firebase.json package.json package-lock.json
+          git diff --exit-code 1af47d58c352b2afe73df9e8887e0a598c90d5e6 HEAD -- app.js index.html styles.css retro-mechanical.css cozy-3d.css emoji-compat.js assets firestore.rules firebase-config.js app-check-config.js firebase.json package.json package-lock.json
+          git show 1af47d58c352b2afe73df9e8887e0a598c90d5e6:ui-clarity.css > "$RUNNER_TEMP/moqi-stage4-css"
+          cmp -n "$(wc -c < "$RUNNER_TEMP/moqi-stage4-css")" "$RUNNER_TEMP/moqi-stage4-css" ui-clarity.css
           git diff --name-only 1af47d58c352b2afe73df9e8887e0a598c90d5e6 HEAD
       - name: Install isolated browser tools
         run: |

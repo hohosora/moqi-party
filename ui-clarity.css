@@ -1707,3 +1707,24 @@ html[data-theme="panel"] .round-header + .progress > div{
 @media(min-width:1280px){
  html[data-theme][data-game-screen="finished"] .rank-list{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+/* Final contrast hardening (G-03/G-06). Use opaque theme-specific ink
+   surfaces without increasing the intrinsic height of the instruction.
+   Avoid text/shadow blends on the active mechanical label. */
+html[data-theme="party"] .vote-area .vote-tip{
+ color:#fff;background:#32146a;text-shadow:none;box-shadow:none;
+}
+html[data-theme="minimal"] .vote-area .vote-tip{
+ color:#20282b;background:#f4f5f3;text-shadow:none;box-shadow:none;
+}
+html[data-theme="panel"] .vote-area.vote-step-choice .answer-stepper span.current{
+ color:#062f37;background:#a3edf4;box-shadow:0 3px 0 #104956;
+ text-shadow:none;
+}
+/* A disabled submit affordance need not float over the instruction while
+   the player is choosing. Enabled submit stays sticky as before. */
+@media(max-width:1023px){
+ html[data-theme] main.container > .sticky-submit:has(> button:disabled){
+  position:relative;bottom:auto;
+ }
+}

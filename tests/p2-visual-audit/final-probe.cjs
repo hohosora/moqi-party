@@ -17,7 +17,18 @@ async function contrastPixels(page,selector){
  const list=page.locator(selector),out=[];
  for(let i=0;i<await list.count();i++){
   const el=list.nth(i);if(!await el.isVisible())continue;
-  const data=await el.evaluate(e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(e);return {text:e.textContent,color:s.color,style:e.getAttribute('style'),boxes:[...range.getClientRects()].filter(b=>b.width>0&&b.height>0).map(b=>({x:b.left-r.left,y:b.top-r.top,w:b.width,h:b.height}))};});
+  await el.evaluate(e=>e.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  const data=await el.evaluate(e=>{
+   const s=getComputedStyle(e),r=e.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(e);
+   const boxes=[...range.getClientRects()].filter(b=>b.width>0&&b.height>0);
+   const blocked=[];
+   for(const b of boxes){for(const x of [b.left+1,(b.left+b.right)/2,b.right-1])for(const y of [b.top+1,(b.top+b.bottom)/2,b.bottom-1]){
+    if(x<0||y<0||x>=innerWidth||y>=innerHeight){blocked.push({reason:'outside viewport',x,y});continue;}
+    const hit=document.elementFromPoint(x,y);if(!e.contains(hit))blocked.push({reason:'obscured',x,y,by:hit?.className||hit?.tagName||null});
+   }}
+   return {text:e.textContent,color:s.color,style:e.getAttribute('style'),background:s.backgroundColor,backgroundImage:s.backgroundImage,blocked,boxes:boxes.map(b=>({x:b.left-r.left,y:b.top-r.top,w:b.width,h:b.height}))};
+  });
   if(!/^rgb\(/.test(data.color)||!data.boxes.length){out.push({text:data.text,unresolved:true});continue;}
   let image;
   try{await el.evaluate(e=>{e.style.setProperty('color','transparent','important');e.style.setProperty('text-shadow','none','important');e.style.setProperty('-webkit-text-fill-color','transparent','important');});image=await el.screenshot({animations:'disabled',scale:'css',timeout:10000});}
@@ -30,7 +41,7 @@ async function contrastPixels(page,selector){
    for(const b of data.boxes){for(let y=Math.max(0,Math.ceil(b.y+1));y<Math.min(cv.height,Math.floor(b.y+b.h-1));y+=2)for(let x=Math.max(0,Math.ceil(b.x+1));x<Math.min(cv.width,Math.floor(b.x+b.w-1));x+=2){const k=4*(y*cv.width+x),bg=lum([px[k],px[k+1],px[k+2]]);min=Math.min(min,(Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05));samples++;}}
    return {text:data.text,color:data.color,min:samples?min:null,samples};
   },{image:image.toString('base64'),data});
-  out.push(measured);
+  out.push({...measured,background:data.background,backgroundImage:data.backgroundImage,blocked:data.blocked});
  }
  return out;
 }
