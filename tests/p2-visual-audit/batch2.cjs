@@ -49,11 +49,22 @@
      if(final)await keys.activate(page,'[data-action="submit"]',theme+'-'+width+'-tutorial-submit');else await click('submit');await snap('tutorial-wait','[data-tutorial-step="wait"]');await click('tutorial-continue');
      await page.locator('[data-tutorial-step="result"]').waitFor({timeout:25000});await snap('tutorial-result','[data-tutorial-step="result"]');
      if(final){await click('tutorial-continue');for(let round=1;round<3;round++){assert.equal(await page.evaluate(()=>window.__GAME_TEST__.getRoom().roundIndex),round);await keys.activate(page,'[data-choice="0"]',theme+'-'+width+'-round'+round+'-choice');await keys.activate(page,'[data-guess="1"]',theme+'-'+width+'-round'+round+'-guess');await keys.activate(page,'[data-action="submit"]',theme+'-'+width+'-round'+round+'-submit');await page.locator('[data-action="tutorial-next"]').waitFor({timeout:25000});await click('tutorial-next');}await page.locator('[data-tutorial-step="final"]').waitFor({timeout:10000});assert.equal(await page.evaluate(()=>window.__GAME_TEST__.getRoom().phase),'finished');await snap('tutorial-final','[data-tutorial-step="final"]');await click('tutorial-continue');assert.equal(await page.locator('.tutorial-guide,.tutorial-focus').count(),0);await snap('tutorial-complete','.tutorial-tools');}
-     // Explicitly accept only the expected local tutorial exit confirmation; Playwright otherwise dismisses it.
-     const [exitDialog]=await Promise.all([page.waitForEvent('dialog',{timeout:10000}).then(async d=>{const info={type:d.type(),message:d.message()};if(info.type==='confirm'&&info.message.includes('這場示範局的進度將不會保留'))await d.accept();else await d.dismiss();return info;}),click('tutorial-exit')]);
-     assert.equal(exitDialog.type,'confirm');assert.match(exitDialog.message,/這場示範局的進度將不會保留/);
+     // Completed games exit without a dialog; unfinished games must still
+     // show the exact confirmation. Exercise both paths in final coverage.
+     const exitUnfinished=async()=>{
+      assert.notEqual(await page.evaluate(()=>window.__GAME_TEST__.getRoom().phase),'finished');
+      const [dialog]=await Promise.all([page.waitForEvent('dialog',{timeout:10000}).then(async d=>{const info={type:d.type(),message:d.message()};if(info.type==='confirm'&&info.message.includes('這場示範局的進度將不會保留'))await d.accept();else await d.dismiss();return info;}),click('tutorial-exit')]);
+      assert.equal(dialog.type,'confirm');assert.match(dialog.message,/這場示範局的進度將不會保留/);
+     };
+     if(final){
+      assert.equal(await page.evaluate(()=>window.__GAME_TEST__.getRoom().phase),'finished');
+      const dialogs=[],unexpected=async d=>{dialogs.push({type:d.type(),message:d.message()});await d.dismiss();};
+      page.on('dialog',unexpected);
+      try{await click('tutorial-exit');await page.locator('.simple-home-hero').waitFor();assert.deepEqual(dialogs,[],'finished exit must not prompt');}finally{page.off('dialog',unexpected);}
+     }else await exitUnfinished();
      await page.locator('.simple-home-hero').waitFor();await click('demo');await click('tutorial-skip-all');await snap('tutorial-skip','.tutorial-tools');
      await click('tutorial-help');await snap('tutorial-help','[data-tutorial-step="choice"]');
+     if(final){await exitUnfinished();await page.locator('.simple-home-hero').waitFor();console.log('P2_FINAL_EXIT_PASS '+theme+' '+width+' finished-direct and unfinished-confirmed');}
      assert(!(await events()).includes('signin'),'onboarding and tutorial never authenticate');
      assert(!(await events()).includes('batch-write'),'onboarding and tutorial never write');
     }else{
