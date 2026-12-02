@@ -16,7 +16,7 @@ for(const batch of [1,2,3]){
    const target=JSON.stringify(n.target);
    const semantic=(v.id==='aria-prohibited-attr'&&/\.progress|\.answer-stepper/.test(target))||(v.id==='scrollable-region-focusable'&&target.includes('.bank-list'))||(v.id==='listitem'&&a.scene==='named-results');
    const lobbyContrast=v.id==='color-contrast'&&a.scene.endsWith('lobby')&&/\.eyebrow|\.code-digits|\.share-link|\.room-theme-label/.test(target);
-   if(semantic||lobbyContrast&&type==='violations')failures.push({id:a.id,type,rule:v.id,target:n.target,summary:n.failureSummary});
+   if(semantic||lobbyContrast&&type==='violations'||process.env.MOQI_FINAL==='1'&&type==='violations')failures.push({id:a.id,type,rule:v.id,target:n.target,summary:n.failureSummary});
   }
  }
 }
@@ -25,4 +25,4 @@ const summarize=side=>Object.fromEntries(Object.entries(groups[side]).map(([type
 fs.writeFileSync(path.join(root,'a11y-triage.json'),JSON.stringify({base,head,coverage,groups,failures},null,2));
 console.log('P2_A11Y_TRIAGE '+JSON.stringify({coverage,before:summarize('before'),after:summarize('after'),failures:failures.length}));
 for(const f of failures)console.log('P2_A11Y_DETAIL '+JSON.stringify(f));
-assert.equal(failures.length,0,'known accessibility targets must be resolved');
+assert.equal(failures.length,0,'known accessibility targets and final confirmed axe violations must be resolved');

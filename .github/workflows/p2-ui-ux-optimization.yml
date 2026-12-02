@@ -18,12 +18,13 @@ concurrency:
   group: p2-ui-ux-optimization
   cancel-in-progress: false
 jobs:
-  stage4-revalidation:
+  final-same-product:
     if: github.repository == 'hohosora/moqi-party' && github.ref == 'refs/heads/p2/ui-ux-optimization' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       MOQI_STAGE: '4'
+      MOQI_FINAL: '1'
       MOQI_PRODUCT_SHA: ${{ github.sha }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -43,15 +44,14 @@ jobs:
           set -euo pipefail
           for f in tests/p2-visual-audit/*.cjs; do node --check "$f"; done
           node tests/p2-visual-audit/preflight.cjs
-          git diff --exit-code 82e28c4680d45abda05a5313bb6c1b8094e823c6 HEAD -- index.html styles.css retro-mechanical.css cozy-3d.css emoji-compat.js assets firestore.rules firebase-config.js app-check-config.js firebase.json package.json package-lock.json
-          git show 82e28c4680d45abda05a5313bb6c1b8094e823c6:ui-clarity.css > "$RUNNER_TEMP/moqi-stage4-css"
-          cmp -n "$(wc -c < "$RUNNER_TEMP/moqi-stage4-css")" "$RUNNER_TEMP/moqi-stage4-css" ui-clarity.css
+          git diff --exit-code b86dad6d73cb078060a66b8547e9503bf66b5f25 HEAD -- app.js index.html styles.css retro-mechanical.css ui-clarity.css cozy-3d.css emoji-compat.js assets firestore.rules firebase-config.js app-check-config.js firebase.json package.json package-lock.json
+          git diff --name-only b86dad6d73cb078060a66b8547e9503bf66b5f25 HEAD
           git diff --name-only 1af47d58c352b2afe73df9e8887e0a598c90d5e6 HEAD
       - name: Install isolated browser tools
         run: |
           npm install --prefix "$RUNNER_TEMP/moqi-p2" --no-save --no-package-lock --no-audit --no-fund playwright@1.65.1 @axe-core/playwright@4.10.2
           "$RUNNER_TEMP/moqi-p2/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Stage 4 same-product paired revalidation and known axe target triage
+      - name: Final same-product paired tutorial, keyboard, contrast, recovery and axe gates
         run: |
           set -euo pipefail
           base=8637a2fc2be5d33cb09000fe6ce10418738a9f11
@@ -69,11 +69,11 @@ jobs:
           done
           test -z "$(git status --porcelain --untracked-files=all)"
           node tests/p2-visual-audit/preflight.cjs
-          node tests/p2-visual-audit/stage2-compare.cjs
-          node tests/p2-visual-audit/stage3-compare.cjs
-          node tests/p2-visual-audit/stage4-compare.cjs
-          node tests/p2-visual-audit/a11y-triage.cjs
-          echo 'P2_STAGE4_REVALIDATION_PASS'
+          result=0
+          node tests/p2-visual-audit/final-compare.cjs || result=1
+          node tests/p2-visual-audit/a11y-triage.cjs || result=1
+          test "$result" -eq 0
+          echo 'P2_FINAL_SAME_PRODUCT_PASS'
       - name: Current candidate scoring, recovery, sync and client security regression
         if: ${{ !cancelled() }}
         run: |
@@ -83,11 +83,11 @@ jobs:
           node tests/client-security.cjs
           node --test tests/connection-recovery.cjs tests/host-vote-sync.cjs
           node tests/connection-recovery-browser.cjs
-      - name: Upload same-product stage4 and triage evidence
+      - name: Upload final same-product and triage evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: moqi-p2-stage4-revalidation-${{ github.sha }}
+          name: moqi-p2-final-same-product-${{ github.sha }}
           path: ${{ runner.temp }}/moqi-p2-preflight/
           if-no-files-found: error
           retention-days: 7
