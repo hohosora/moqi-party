@@ -5,7 +5,7 @@ const hash=b=>createHash('sha256').update(b).digest('hex');
 function fixture(){
  const sourceAssets=Object.fromEntries(paths.map(p=>[p,Buffer.from('fixture '+p)]));
  sourceAssets['app.js']=Buffer.from('const P3_PUBLIC_CAPACITY=20;\nconst marker=1;');
- sourceAssets['index.html']=Buffer.from('<script src="firebase-config.js"></script><script src="app-check-config.js?v=old"></script><script src="app.js?v=old"></script>');
+ sourceAssets['index.html']=Buffer.from('<link rel="stylesheet" href="styles.css?v=old"><link rel="stylesheet" href="retro-mechanical.css?v=old"><link rel="stylesheet" href="ui-clarity.css?v=old"><script src="firebase-config.js"></script><script src="app-check-config.js?v=old"></script><script src="emoji-compat.js?v=old"></script><script src="app.js?v=old"></script>');
  sourceAssets['firebase-config.js']=Buffer.from('production-public-key');
  sourceAssets['app-check-config.js']=Buffer.from('production-public-site-key');
  const config={apiKey:'synthetic-staging-key',authDomain:'moqi-party-staging.firebaseapp.com',projectId:'moqi-party-staging',storageBucket:'moqi-party-staging.appspot.com',messagingSenderId:'608129531009',appId:'1:608129531009:web:abcdef'};
@@ -47,4 +47,23 @@ test('readback detects stale cache and one-byte asset drift without exposing ass
  const drift={...b.assets,'assets/white-dog.webp':Buffer.concat([b.assets['assets/white-dog.webp'],Buffer.from([0])])};
  assert.deepEqual(verifyReadback(b.manifest,drift),{matches:false,mismatches:['assets/white-dog.webp']});
  delete drift['index.html'];assert.throws(()=>verifyReadback(b.manifest,drift),/allowlist/);
+});
+
+test('all seven linked assets use actual staged content identities; CSS drift changes only the corresponding URL and manifest',()=>{
+ const a=fixture(),first=makeStaging(a);
+ const names=['styles.css','retro-mechanical.css','ui-clarity.css','firebase-config.js','app-check-config.js','emoji-compat.js','app.js'];
+ const tag=(out,name)=>out.assets['index.html'].toString().match(new RegExp((name.endsWith('.css')?'href':'src')+'="('+name.replaceAll('.','\\.')+'\\?v=staging-[0-9a-f]{20})"'))?.[1];
+ for(const name of names)assert.equal(tag(first,name),name+'?v=staging-'+hash(first.assets[name]).slice(0,20));
+ const changed={...a,sourceAssets:{...a.sourceAssets,'ui-clarity.css':Buffer.from('updated CSS only')}};
+ const second=makeStaging(changed);
+ for(const name of names)assert.equal(tag(second,name)===tag(first,name),name!=='ui-clarity.css');
+ assert.deepEqual(verifyReadback(second.manifest,{...second.assets,'ui-clarity.css':first.assets['ui-clarity.css']}),{matches:false,mismatches:['ui-clarity.css']});
+ assert.deepEqual(verifyReadback(first.manifest,second.assets),{matches:false,mismatches:['index.html','ui-clarity.css']});
+ assert.equal(verifyReadback(first.manifest,first.assets).matches,true);
+});
+test('missing and duplicate stylesheet references fail closed',()=>{
+ let a=fixture();a.sourceAssets['index.html']=Buffer.from(a.sourceAssets['index.html'].toString().replace('<link rel="stylesheet" href="ui-clarity.css?v=old">',''));
+ assert.throws(()=>makeStaging(a),/missing or duplicate stylesheet/);
+ a=fixture();a.sourceAssets['index.html']=Buffer.concat([a.sourceAssets['index.html'],Buffer.from('<link rel="stylesheet" href="ui-clarity.css?v=other">')]);
+ assert.throws(()=>makeStaging(a),/missing or duplicate stylesheet/);
 });

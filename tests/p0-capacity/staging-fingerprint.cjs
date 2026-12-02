@@ -41,13 +41,15 @@ function makeStaging({sourceSha,sourceAssets,capacity,config,siteKey,approvedCon
  assets['app.js']=Buffer.from(app);
  assets['firebase-config.js']=configBytes;
  assets['app-check-config.js']=appCheckBytes;
- // Fresh cache identities for all changed browser scripts, including config without a prior query.
+ // Fresh content identities for every stylesheet/script actually linked by the entry.
+ // Unlinked assets stay in the full byte manifest; do not introduce new CSS.
  let index=assets['index.html'].toString('utf8');
- for(const name of ['firebase-config.js','app-check-config.js','app.js']){
-  const pattern=new RegExp('src="'+name.replace('.','\\.')+'(?:\\?[^"]*)?"','g');
+ for(const name of ['styles.css','retro-mechanical.css','ui-clarity.css','firebase-config.js','app-check-config.js','emoji-compat.js','app.js']){
+  const attr=name.endsWith('.css')?'href':'src';
+  const pattern=new RegExp(attr+'="'+name.replaceAll('.','\\.')+'(?:\\?[^"]*)?"','g');
   const hits=[...index.matchAll(pattern)];
-  assert.equal(hits.length,1,'missing or duplicate script tag: '+name);
-  index=index.replace(pattern,'src="'+name+'?v=staging-'+hash(assets[name]).slice(0,20)+'"');
+  assert.equal(hits.length,1,'missing or duplicate '+(attr==='src'?'script':'stylesheet')+' tag: '+name);
+  index=index.replace(pattern,attr+'="'+name+'?v=staging-'+hash(assets[name]).slice(0,20)+'"');
  }
  assets['index.html']=Buffer.from(index);
  const files=sha256Manifest(assets);

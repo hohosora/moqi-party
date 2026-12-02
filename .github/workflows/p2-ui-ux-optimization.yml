@@ -1,31 +1,26 @@
-name: P2 UI UX optimization
+name: P2 isolated integration INT-01 INT-02
 on:
   push:
     branches: ['p2/ui-ux-optimization']
     paths:
-      - 'tests/p2-visual-audit/**'
+      - 'index.html'
+      - 'tests/p0-capacity/staging-fingerprint.cjs'
+      - 'tests/p0-capacity/staging-fingerprint.test.cjs'
+      - 'tests/p2-visual-audit/integration-*.cjs'
       - 'docs/P2-VISUAL-AUDIT.md'
       - '.github/workflows/p2-ui-ux-optimization.yml'
-      - 'styles.css'
-      - 'retro-mechanical.css'
-      - 'ui-clarity.css'
-      - 'cozy-3d.css'
-      - 'index.html'
-      - 'app.js'
 permissions:
   contents: read
 concurrency:
   group: p2-ui-ux-optimization
   cancel-in-progress: false
 jobs:
-  final-same-product:
+  int-tool:
     if: github.repository == 'hohosora/moqi-party' && github.ref == 'refs/heads/p2/ui-ux-optimization' && github.event_name == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     env:
-      MOQI_STAGE: '4'
-      MOQI_FINAL: '1'
-      MOQI_PRODUCT_SHA: ${{ github.sha }}
+      MOQI_PREFLIGHT_OUT: ${{ runner.temp }}/moqi-int-evidence
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -35,60 +30,191 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - name: Configure runner-local paths
+      - name: Exact frozen product and integration scope
         run: |
-          echo "MOQI_PREFLIGHT_OUT=$RUNNER_TEMP/moqi-p2-preflight" >> "$GITHUB_ENV"
-          echo "NODE_PATH=$RUNNER_TEMP/moqi-p2/node_modules" >> "$GITHUB_ENV"
-      - name: Verify ancestry, protected files, and frozen fixture
+          node --check tests/p2-visual-audit/integration-guard.cjs
+          node --check tests/p2-visual-audit/integration-cache-browser.cjs
+          node tests/p2-visual-audit/integration-guard.cjs
+      - name: Reuse P1 offline tool regression (no capacity measurement)
         run: |
-          set -euo pipefail
-          for f in tests/p2-visual-audit/*.cjs; do node --check "$f"; done
-          node tests/p2-visual-audit/preflight.cjs
-          git diff --exit-code b86dad6d73cb078060a66b8547e9503bf66b5f25 HEAD -- app.js index.html styles.css retro-mechanical.css ui-clarity.css cozy-3d.css emoji-compat.js assets firestore.rules firebase-config.js app-check-config.js firebase.json package.json package-lock.json
-          git diff --name-only b86dad6d73cb078060a66b8547e9503bf66b5f25 HEAD
-          git diff --name-only 1af47d58c352b2afe73df9e8887e0a598c90d5e6 HEAD
-      - name: Install isolated browser tools
+          bash -n tests/p0-capacity/run-pair.sh
+          node --check tests/p0-capacity/capacity.cjs
+          node --check tests/p0-capacity/meter.js
+          python3 -m py_compile tests/p0-capacity/{compare,coverage-count,prepare-sdk}.py
+          node --test tests/p0-capacity/meter.test.cjs tests/p0-capacity/capacity-model.test.cjs tests/p0-capacity/sla-evidence.test.cjs tests/p0-capacity/cloud-budget.test.cjs tests/p0-capacity/staging-fingerprint.test.cjs tests/p0-capacity/rollback-evidence.test.cjs tests/p0-capacity/release-review.test.cjs
+          python3 tests/p0-capacity/coverage-count.test.py
+          python3 tests/p0-capacity/compare.test.py
+      - name: Install isolated browser tooling
         run: |
-          npm install --prefix "$RUNNER_TEMP/moqi-p2" --no-save --no-package-lock --no-audit --no-fund playwright@1.65.1 @axe-core/playwright@4.10.2
-          "$RUNNER_TEMP/moqi-p2/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Final same-product paired tutorial, keyboard, contrast, recovery and axe gates
-        run: |
-          set -euo pipefail
-          base=8637a2fc2be5d33cb09000fe6ce10418738a9f11
-          before="$RUNNER_TEMP/moqi-p2-base"
-          git worktree add --detach "$before" "$base"
-          trap 'git worktree remove --force "$before"' EXIT
-          cp -R tests/p2-visual-audit "$before/tests/"
-          for side in before after; do
-            if [ "$side" = before ]; then root="$before"; export MOQI_PRODUCT_SHA="$base"; else root="$GITHUB_WORKSPACE"; export MOQI_PRODUCT_SHA="$GITHUB_SHA"; fi
-            for batch in 1 2 3; do
-              export MOQI_AUDIT_BATCH="$batch"
-              export MOQI_AUDIT_OUT="$MOQI_PREFLIGHT_OUT/$side/batch$batch"
-              (cd "$root"; node "tests/p2-visual-audit/batch$batch.cjs"; node tests/p2-visual-audit/capture.cjs)
-            done
-          done
-          test -z "$(git status --porcelain --untracked-files=all)"
-          node tests/p2-visual-audit/preflight.cjs
-          result=0
-          node tests/p2-visual-audit/final-compare.cjs || result=1
-          node tests/p2-visual-audit/a11y-triage.cjs || result=1
-          test "$result" -eq 0
-          echo 'P2_FINAL_SAME_PRODUCT_PASS'
-      - name: Current candidate scoring, recovery, sync and client security regression
-        if: ${{ !cancelled() }}
-        run: |
-          set -euo pipefail
-          node --check app.js
-          node tests/scoring-rules.cjs
-          node tests/client-security.cjs
-          node --test tests/connection-recovery.cjs tests/host-vote-sync.cjs
-          node tests/connection-recovery-browser.cjs
-      - name: Upload final same-product and triage evidence
+          npm install --prefix "$RUNNER_TEMP/moqi-int" --no-save --no-package-lock --no-audit --no-fund playwright@1.65.1 @axe-core/playwright@4.10.2
+          echo "NODE_PATH=$RUNNER_TEMP/moqi-int/node_modules" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/moqi-int/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Actual local Chromium cold, warm, upgrade and rollback cache
+        run: node tests/p2-visual-audit/integration-cache-browser.cjs
+      - name: Upload integration byte and cache evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: moqi-p2-final-same-product-${{ github.sha }}
-          path: ${{ runner.temp }}/moqi-p2-preflight/
-          if-no-files-found: error
+          name: moqi-int-tool-${{ github.sha }}
+          path: ${{ runner.temp }}/moqi-int-evidence/
           retention-days: 7
-          compression-level: 6
+          if-no-files-found: error
+  int-ui:
+    needs: int-tool
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install isolated browser tooling
+        run: |
+          npm install --prefix "$RUNNER_TEMP/moqi-int" --no-save --no-package-lock --no-audit --no-fund playwright@1.65.1 @axe-core/playwright@4.10.2
+          echo "NODE_PATH=$RUNNER_TEMP/moqi-int/node_modules" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/moqi-int/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Reuse complete P1 UI and scoring regression
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node tests/theme-contrast.cjs
+          node tests/surface-text-contrast.cjs
+          node tests/browser-contrast.cjs
+          node tests/host-create-browser.cjs
+          node tests/emoji-compat.cjs
+          node tests/client-security.cjs
+          node --test tests/host-vote-sync.cjs tests/connection-recovery.cjs
+          node tests/connection-recovery-browser.cjs
+          node --test tests/p1-capacity/capacity-picker.cjs tests/room-retention.cjs
+          node tests/scoring-rules.cjs
+          node tests/quick-host.cjs
+  int-rules:
+    needs: int-tool
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci --no-audit --no-fund
+      - name: Original Firestore rules emulator regression
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          npm run test:rules
+  int-p3-games:
+    needs: int-tool
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci --no-audit --no-fund
+      - name: P3 diagnostics, admission, games and mixed-version compatibility
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --test tests/p3-auto/diagnostics.cjs tests/p3-auto/admission-retry.cjs
+          npx --no-install firebase emulators:exec --project demo-moqi-party-p1 --only firestore "node tests/p3-auto/game-matrix.cjs"
+          npx --no-install firebase emulators:exec --project demo-moqi-party-p1 --only firestore "node tests/p3-auto/mixed-compatibility.cjs"
+  int-p3-large:
+    needs: int-tool
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci --no-audit --no-fund
+      - name: 20/30/50-player 12-round functional matrix (not capacity proxy measurement)
+        env:
+          MOQI_TEST_CAPACITY: all
+          GCLOUD_PROJECT: demo-moqi-party-p1
+        run: npx --no-install firebase emulators:exec --project demo-moqi-party-p1 --only firestore "node tests/p3-auto/game-matrix.cjs"
+  int-p3-edges:
+    needs: int-tool
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - {players: 30, edge: burst}
+          - {players: 50, edge: burst}
+          - {players: 30, edge: last-seat}
+          - {players: 50, edge: last-seat}
+          - {players: 20, edge: same-uid}
+          - {players: 30, edge: same-uid}
+          - {players: 50, edge: same-uid}
+          - {players: 50, edge: start-join}
+          - {players: 50, edge: lower-cap}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci --no-audit --no-fund
+      - name: Existing isolated capacity edge
+        env:
+          MOQI_TEST_CAPACITY: ${{ matrix.players }}
+          EDGE: ${{ matrix.edge }}
+          GCLOUD_PROJECT: demo-moqi-party-p1
+        run: npx --no-install firebase emulators:exec --project demo-moqi-party-p1 --only firestore "node tests/p3-auto/game-matrix.cjs --edge=$EDGE"
+  int-p3-browser:
+    needs: int-tool
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install isolated browser tooling
+        run: |
+          npm install --prefix "$RUNNER_TEMP/moqi-int" --no-save --no-package-lock --no-audit --no-fund playwright@1.65.1 @axe-core/playwright@4.10.2
+          echo "NODE_PATH=$RUNNER_TEMP/moqi-int/node_modules" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/moqi-int/node_modules/.bin/playwright" install --with-deps chromium firefox webkit
+      - name: Existing cross-engine browser matrix
+        run: node tests/p3-auto/browser-matrix.cjs
