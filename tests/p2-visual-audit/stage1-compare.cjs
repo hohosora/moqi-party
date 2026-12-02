@@ -15,7 +15,7 @@ for(const batch of [2,3]){
   const b=old.get(a.id);assert(b,a.id);assert.equal(b.browser,a.browser);assert.deepEqual(b.viewport,a.viewport);
   const q=a.layout.stage1,o=b.layout.stage1;assert(q&&o);
   if(a.layout.overflow)fail(a.id,'G-08 document overflow',{width:a.layout.documentWidth});
-  if(batch===3&&a.viewport.width<=390&&q.overflow.length)fail(a.id,'G-08 element overflow',q.overflow);
+  if(q.overflow.length)fail(a.id,'G-08 element overflow',q.overflow);
   if(batch===3&&a.scene==='long-choice'){
    if(q.optionText!==o.optionText||!/[A-Z]{50}/.test(q.optionText||''))fail(a.id,'G-08 long string missing or changed',q.optionText);
   }
@@ -33,4 +33,5 @@ for(const batch of [2,3]){
 }
 fs.writeFileSync(path.join(out,'stage1-comparison.json'),JSON.stringify({base,head,paired:results.length,failures,results},null,2));
 console.log('P2_STAGE1 '+JSON.stringify({pairs:results.length,beforeOverflow:results.filter(r=>r.beforeOverflow).length,afterOverflow:results.filter(r=>r.afterOverflow).length,failures:failures.map(f=>[f.id,f.rule])}));
+for(const f of failures)console.log('P2_STAGE1_DETAIL '+JSON.stringify(f));
 assert.equal(failures.length,0,'stage1 objective gates failed');

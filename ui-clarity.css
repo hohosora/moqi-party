@@ -1502,3 +1502,34 @@ html[data-theme] main.container:has(> .tutorial-guide) > :has(.tutorial-focus):f
     min-width:0;margin-inline:0 6px;
   }
 }
+
+/* P2-01 stage 1 correction: measured overflow from a0c96e7f.
+   The first patch fixed the narrow page but the unbounded desktop grid
+   still widened its first track, even when the document itself fit.
+   Keep the existing mobile single-column / wide two-column layout,
+   while making intrinsic sizing safe at every viewport. */
+html[data-theme] .vote-area.one-step,
+html[data-theme] .one-step .option-grid,
+html[data-theme] .one-step .option{
+  box-sizing:border-box;min-width:0;max-width:100%;
+}
+html[data-theme] .one-step .option > span:last-child,
+html[data-theme] .voting-question .question-text,
+html[data-theme] .self-selection > span,
+html[data-theme] .self-selection strong,
+html[data-theme] .powerup > span{
+  min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal;
+}
+html[data-theme] .one-step .option{white-space:normal;overflow-wrap:anywhere}
+@media(min-width:391px){
+  html[data-theme] .one-step .option-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* The 17 residual mobile element failures all measured the inherited
+   question-card watermark, 28px wider than its own inner box.
+   Keep the motif within the card instead of relying on overflow clipping.
+   Mechanical theme has its own circuit decoration and is unchanged. */
+html:is([data-theme="party"],[data-theme="minimal"]) .voting-question::after{
+  right:8px;bottom:4px;transform:none;
+  font-size:clamp(48px,16vw,96px);line-height:1;
+  max-width:calc(100% - 16px);
+}
