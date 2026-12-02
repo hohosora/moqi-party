@@ -51,6 +51,10 @@ jobs:
           "$RUNNER_TEMP/moqi-int/node_modules/.bin/playwright" install --with-deps chromium
       - name: Actual local Chromium cold, warm, upgrade and rollback cache
         run: node tests/p2-visual-audit/integration-cache-browser.cjs
+      - name: F07 directed scoring-rule accessibility tree and keyboard evidence
+        run: |
+          node --check tests/p2-visual-audit/integration-f07-browser.cjs
+          node tests/p2-visual-audit/integration-f07-browser.cjs
       - name: Upload integration byte and cache evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

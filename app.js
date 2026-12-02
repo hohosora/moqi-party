@@ -638,7 +638,7 @@
   // 首頁只做角色分流；進階設定全部放進主持人頁面。
   // 玩家只從「猜大家」得分：最熱門 +100、非零最冷門 +40；選自己不計分。
   function scoringRules(){
-    return `<div class="scoring-rules" aria-label="遊戲計分方式">
+    return `<div class="scoring-rules" role="group" aria-label="遊戲計分方式">
       <div class="scoring-rule-grid"><div class="scoring-rule-item"><strong>🔥 最多票</strong><b>+100 分</b></div><div class="scoring-rule-item"><strong>🧊 最少票</strong><b>+40 分</b></div><div class="scoring-rule-item"><strong>➖ 其他</strong><b>+0 分</b></div></div>
       <p class="scoring-rule-note">只有「猜大家」計分；「選自己」只用來統計票數，可以放心選真心話。</p>
       <details class="scoring-rule-details"><summary>平手、連勝、雙倍王牌怎麼算？</summary>

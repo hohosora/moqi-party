@@ -5,6 +5,7 @@ const fs=require('node:fs'),cp=require('node:child_process'),http=require('node:
 const p1='8637a2fc2be5d33cb09000fe6ce10418738a9f11';
 const {paths}=require('../p0-capacity/staging-fingerprint.cjs'),names=['styles.css','retro-mechanical.css','ui-clarity.css','firebase-config.js','app-check-config.js','emoji-compat.js','app.js'];
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex'),fromGit=p=>cp.execFileSync('git',['show',p1+':'+p],{maxBuffer:16*1024*1024});
+const previous='76357a797eb85ed5a4fd9788cf67f3251a43341c',prior=Object.fromEntries(paths.map(p=>[p,cp.execFileSync('git',['show',previous+':'+p],{maxBuffer:16*1024*1024})]));
 const old=Object.fromEntries(paths.map(p=>[p,fromGit(p)])),next=Object.fromEntries(paths.map(p=>[p,fs.readFileSync(p)]));
 let current=old;const requests=[],types={'.js':'application/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.webp':'image/webp'};
 const srv=http.createServer((req,res)=>{
@@ -48,7 +49,16 @@ async function visit(s,origin,assets,label){
  const reload=await visit(warm,origin,next,'warm candidate reload');
  for(const name of ['app.js','ui-clarity.css'])assert(!reload.serverRequests.some(x=>x.url==='/'+n.checks.find(c=>c.name===name).ref),'expected HTTP cache hit '+name);
  current=old;const rollback=await visit(warm,origin,old,'rollback to cached P1 entry');await warm.ctx.close();
- const report={head:process.env.GITHUB_SHA,scope:'loopback Chromium HTTP cache; not live Hosting or physical device',cases:[c,o,n,reload,rollback]};
- fs.writeFileSync(process.env.MOQI_PREFLIGHT_OUT+'/integration-cache.json',JSON.stringify(report,null,2));console.log('P2_INT_CACHE_PASS 5 visits / 35 byte checks');
+ const f07=await session(browser,origin);current=prior;const prime=await visit(f07,origin,prior,'INT prior cache prime');
+ current=next;const upgrade=await visit(f07,origin,next,'F07 upgrade with INT cache');
+ for(const name of names){
+  const a=prime.checks.find(x=>x.name===name),b=upgrade.checks.find(x=>x.name===name);
+  assert.equal(a.ref===b.ref,name!=='app.js');assert.equal(a.sha256===b.sha256,name!=='app.js');
+  if(name==='app.js')assert(upgrade.serverRequests.some(x=>x.url==='/'+b.ref&&x.sha256===b.sha256),'F07 new app reaches origin');
+ }
+ const again=await visit(f07,origin,next,'F07 warm reload');assert(!again.serverRequests.some(x=>x.url==='/'+upgrade.checks.find(x=>x.name==='app.js').ref),'F07 cache hit');
+ current=prior;const back=await visit(f07,origin,prior,'F07 rollback to INT cached entry');await f07.ctx.close();
+ const report={head:process.env.GITHUB_SHA,previous,scope:'loopback Chromium HTTP cache; not live Hosting or physical device',cases:[c,o,n,reload,rollback,prime,upgrade,again,back]};
+ fs.writeFileSync(process.env.MOQI_PREFLIGHT_OUT+'/integration-cache.json',JSON.stringify(report,null,2));console.log('P2_INT_CACHE_PASS 9 visits / 63 byte checks (5 original + 4 F07)');
  }finally{if(browser)await browser.close();await new Promise(r=>srv.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});
