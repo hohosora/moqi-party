@@ -6,7 +6,7 @@ assert.equal(git('rev-parse','HEAD'),process.env.GITHUB_SHA,'checkout mismatch')
 git('merge-base','--is-ancestor',base,'HEAD');
 const diff=git('diff','--name-only',base,'HEAD').split('\n').filter(Boolean);
 assert(diff.length>0);
-const stage2=process.env.MOQI_STAGE==='2',stage1=process.env.MOQI_STAGE==='1'||stage2;
+const stage2=['2','3'].includes(process.env.MOQI_STAGE),stage1=process.env.MOQI_STAGE==='1'||stage2;
 for(const f of diff)assert(f.startsWith('tests/p2-visual-audit/')||f==='docs/P2-VISUAL-AUDIT.md'||f==='.github/workflows/p2-ui-ux-optimization.yml'||(stage1&&f==='ui-clarity.css')||(stage2&&f==='app.js'),'preflight forbids unauthorized change: '+f);
 if(stage1)assert(diff.includes('ui-clarity.css'),'stage1 missing CSS');
 const files=['app.js','index.html','styles.css','retro-mechanical.css','ui-clarity.css','cozy-3d.css','emoji-compat.js','assets/white-dog-hd.svg','assets/white-dog-pixel-hd.svg','assets/white-dog.webp','firestore.rules','firebase-config.js','app-check-config.js','firebase.json','package.json','package-lock.json','tests/connection-recovery-browser.cjs','tests/host-create-browser.cjs','tests/browser-contrast.cjs'];

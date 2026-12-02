@@ -1,5 +1,5 @@
 'use strict';
-const stage2=process.env.MOQI_STAGE==='2',stage1=process.env.MOQI_STAGE==='1',smoke=process.env.MOQI_AUDIT_SMOKE==='1';const themes=smoke?['minimal']:['party','panel','minimal'],widths=stage1||stage2?[320,390,768,1024,1440]:smoke?[320]:[320,390,1440];
+const stage2=['2','3'].includes(process.env.MOQI_STAGE),stage1=process.env.MOQI_STAGE==='1',smoke=process.env.MOQI_AUDIT_SMOKE==='1';const themes=smoke?['minimal']:['party','panel','minimal'],widths=stage1||stage2?[320,390,768,1024,1440]:smoke?[320]:[320,390,1440];
 const height=w=>w===320?568:w===390?844:w===768?1024:w===1024?768:900;
 const onboarding=['home','how-to-play','join','host-choice','manager-custom','manager-gemini','manager-classic','tutorial-welcome','tutorial-choice','tutorial-guess','tutorial-double','tutorial-submit','tutorial-wait','tutorial-result','tutorial-skip','tutorial-help'];
 const hosting=['quick-setup','quick-preparing','quick-writing','quick-lobby','custom-setup','custom-preparing','custom-writing','custom-lobby'];

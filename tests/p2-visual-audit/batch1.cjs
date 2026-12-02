@@ -13,8 +13,8 @@
  if(rel==='app-check-config.js'){res.writeHead(200,{'Content-Type':'text/javascript'});return res.end('window.GAME_APP_CHECK_SITE_KEY="mock-only";');}
  if(!allowed.has(rel)){res.writeHead(404);return res.end();}
  fs.readFile(p,(e,data)=>{`);
- replaceOnce("[{width:390,host:false},{width:1280,host:false},{width:390,host:true},...privateCases]","(process.env.MOQI_STAGE==='2'?require('./p2-visual-audit/stage2-b1-plan.cjs').cases:process.env.MOQI_AUDIT_SMOKE==='1'?[{theme:'party',width:320,host:false,privateRoom:true}]:['party','panel','minimal'].flatMap(theme=>[320,390,1440].flatMap(width=>[true,false].map(host=>({width,host,privateRoom:true,theme})))))");
- replaceOnce("viewport:{width,height:844}","viewport:{width,height:process.env.MOQI_STAGE==='2'?require('./p2-visual-audit/stage2-b1-plan.cjs').height(width):width===320?568:width===1440?900:844},deviceScaleFactor:1,serviceWorkers:'block'");
+ replaceOnce("[{width:390,host:false},{width:1280,host:false},{width:390,host:true},...privateCases]","(['2','3'].includes(process.env.MOQI_STAGE)?require('./p2-visual-audit/stage2-b1-plan.cjs').cases:process.env.MOQI_AUDIT_SMOKE==='1'?[{theme:'party',width:320,host:false,privateRoom:true}]:['party','panel','minimal'].flatMap(theme=>[320,390,1440].flatMap(width=>[true,false].map(host=>({width,host,privateRoom:true,theme})))))");
+ replaceOnce("viewport:{width,height:844}","viewport:{width,height:['2','3'].includes(process.env.MOQI_STAGE)?require('./p2-visual-audit/stage2-b1-plan.cjs').height(width):width===320?568:width===1440?900:844},deviceScaleFactor:1,serviceWorkers:'block'");
  replaceOnce("m.meta=cache=>",`m.room.roundIndex=5;m.room.seconds=60;m.room.roundStartedAt=m.realNow();m.room.deadline=m.realNow()+60000;
     m.room.questions[5]={q:'如果突然多出一天假期，你最想怎麼度過？',a:['在家放空，睡到自然醒','和朋友探索一個新地方','吃遍最想念的美食','找個安靜角落做自己的事'],talk:'分享一件讓你真正放鬆的小事。'};
     m.room.scores=Object.fromEntries(players.map((p,i)=>[p.uid,100+(i*137)%640]));
@@ -22,10 +22,10 @@
     m.meta=cache=>`);
  replaceOnce("if(u.hostname==='www.gstatic.com'&&modules[key])","if(u.origin==='https://www.gstatic.com'&&u.pathname==='/firebasejs/11.10.0/'+key&&Object.hasOwn(modules,key))");
  async function auditCase(page,meta,capture,assert){
-  const {host}=meta,snap=(scene,selector)=>process.env.MOQI_STAGE!=='2'||['choice','ready','finished'].includes(scene)?capture(page,{...meta,focusSelector:process.env.MOQI_STAGE==='2'&&scene==='ready'?'.self-selection':null},scene,selector):Promise.resolve();
+  const {host}=meta,snap=(scene,selector)=>!['2','3'].includes(process.env.MOQI_STAGE)||require('./p2-visual-audit/stage2-b1-plan.cjs').keep(scene)?capture(page,{...meta,focusSelector:['2','3'].includes(process.env.MOQI_STAGE)&&scene==='ready'?'.self-selection':null},scene,selector):Promise.resolve();
   await page.waitForFunction(()=>{const n=Number(document.getElementById('timer')?.textContent.match(/(\d+) 秒/)?.[1]);return n>=30&&n<=60;});
   await snap('choice','.vote-step-choice');
-  await page.locator('[data-choice="1"]').click();assert(await page.locator('[data-action="submit"]').isDisabled());await snap('guess-disabled','.vote-step-guess');if(process.env.MOQI_STAGE==='2'){await page.locator('[data-action="edit-choice"]').click();await page.locator('.vote-step-choice').waitFor();await page.locator('[data-choice="1"]').click();}
+  await page.locator('[data-choice="1"]').click();assert(await page.locator('[data-action="submit"]').isDisabled());await snap('guess-disabled','.vote-step-guess');if(['2','3'].includes(process.env.MOQI_STAGE)){await page.locator('[data-action="edit-choice"]').click();await page.locator('.vote-step-choice').waitFor();await page.locator('[data-choice="1"]').click();}
   await page.locator('[data-guess="0"]').click();await page.locator('#double').check();assert(!(await page.locator('[data-action="submit"]').isDisabled()));await snap('ready','[data-action="submit"]');
   await page.locator('[data-action="submit"]').click();await page.waitForFunction(()=>window.__recoveryMock.writes.length===1);await page.locator('.submitted').waitFor();assert(!(await page.locator('.submitted').innerText()).includes('答案已成功送達'),'premature success');await snap('sending','.submitted');
   await page.evaluate(()=>{const m=window.__recoveryMock;m.votes.push(m.writes[0].payload);m.send(m.live('own-vote'));m.send(m.live('receipts'));m.writes[0].resolve();});
