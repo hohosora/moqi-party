@@ -31,6 +31,7 @@ async function directed(page,theme,assert){
  const measure=require('./p2-visual-audit/final-probe.cjs').contrastPixels;
  const colors=await measure(page,sel);
  results.F11=colors;await snap('F11-modified');
+ console.log('P2_F11_SAMPLE '+JSON.stringify({theme,colors}));
  assert(colors.length===1&&colors[0].samples>0&&Number.isFinite(colors[0].min),'F11 missing sample');
  // Record exact result separately from hard gates so further cases are not lost.
  results.F11pass=colors[0].min>=4.5&&colors[0].blocked.length===0;
@@ -45,7 +46,7 @@ async function directed(page,theme,assert){
   assert(box.w>=44&&box.h>=44&&box.x>=-1&&box.right<=box.viewport+1&&box.hit,JSON.stringify(box));
   await button.tap();await page.waitForFunction(t=>document.documentElement.dataset.theme===t, next);
   await page.waitForFunction(t=>document.querySelector('[data-theme-id="'+t+'"]')?.getAttribute('aria-pressed')==='true',next);
-  results.G07.push({next,...box});await snap('G07-'+next);
+  results.G07.push({next,...box});console.log('P2_G07_SAMPLE '+JSON.stringify({theme,next,...box}));await snap('G07-'+next);
  }
  // Return to case theme, then a synthetic settled reveal; use real named UI.
  await tap('[data-action="choose-theme"][data-theme-id="'+theme+'"]');
@@ -73,6 +74,7 @@ async function directed(page,theme,assert){
   assert(keyboard,'keyboard could not reach '+selector);
   const fits=x=>x.focused&&x.whiteSpace==='normal'&&x.scroll<=x.client+1&&x.rects.every(b=>b.left>=x.rect.left-1&&b.right<=x.rect.right+1&&b.top>=x.rect.top-1&&b.bottom<=x.rect.bottom+1);
   results.G09.push({selector,touch,keyboard,touchPass:fits(touch),keyboardPass:fits(keyboard)});
+  console.log('P2_G09_SAMPLE '+JSON.stringify({theme,selector,touch,keyboard,touchPass:fits(touch),keyboardPass:fits(keyboard)}));
   await snap('G09-'+selector.slice(1));
  }
  results.G09pass=results.G09.every(x=>x.touchPass&&x.keyboardPass);

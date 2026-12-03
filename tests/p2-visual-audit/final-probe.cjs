@@ -68,4 +68,4 @@ async function probe(page,scene){
  }
  return state;
 }
-module.exports={activate,probe};
+module.exports={activate,probe,contrastPixels};
