@@ -34,9 +34,9 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/moqi-overlay/node_modules" >> "$GITHUB_ENV"
           echo "MOQI_OVERLAY_OUT=$RUNNER_TEMP/moqi-overlay-evidence" >> "$GITHUB_ENV"
           "$RUNNER_TEMP/moqi-overlay/node_modules/.bin/playwright" install --with-deps chromium webkit
-      - name: Exact scope and WebKit minimal welcome and submit verification
+      - name: Exact scope and Chromium panel choice target verification
         env:
-          MOQI_TUT_FOCUS_ONLY: '1'
+          MOQI_TUT_TARGET_ONLY: '1'
           MOQI_OVERLAY_OUT: ${{ runner.temp }}/moqi-overlay-evidence/focused
         run: |
           node --check tests/p2-visual-audit/tutorial-overlay-browser.cjs

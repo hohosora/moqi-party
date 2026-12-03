@@ -25,7 +25,7 @@ const source=read('tests/host-create-browser.cjs'),marker='async function main()
 assert.equal(source.split(marker).length,2);assert(!fs.existsSync(temp));
 async function main(){
  const cp=require('node:child_process'),{webkit}=require('playwright'),base='956387b2023cfa28f1ef61175e3d984f38c89bd0',out=process.env.MOQI_OVERLAY_OUT,results=[],errors=[],failures=[];
- const diagnostic=process.env.MOQI_TUT_DIAG_ONLY==='1',focused=process.env.MOQI_TUT_FOCUS_ONLY==='1',guideDiag=process.env.MOQI_TUT_GUIDE_DIAG==='1';
+ const diagnostic=process.env.MOQI_TUT_DIAG_ONLY==='1',focused=process.env.MOQI_TUT_FOCUS_ONLY==='1',guideDiag=process.env.MOQI_TUT_GUIDE_DIAG==='1',targetFocus=process.env.MOQI_TUT_TARGET_ONLY==='1';
  assert(!(diagnostic&&focused),'diagnostic and verification must be separate');
  const prior=Object.fromEntries(['app.js','ui-clarity.css','index.html'].map(p=>[p,cp.execFileSync('git',['show',base+':'+p],{cwd:root})]));
  const allowed=new Set(['index.html','app.js','styles.css','retro-mechanical.css','ui-clarity.css','emoji-compat.js','assets/white-dog-hd.svg','assets/white-dog-pixel-hd.svg','assets/white-dog.webp']);
@@ -34,10 +34,12 @@ async function main(){
  try{
  for(const [engine,kind,viewport] of [['webkit',webkit,{width:390,height:844}],['chromium',chromium,{width:320,height:568}]]){
   if((diagnostic||focused||guideDiag)&&engine!=='webkit')continue;
+  if(targetFocus&&engine!=='chromium')continue;
   const browser=await kind.launch(engine==='chromium'?{headless:true,args:['--no-sandbox']}:{headless:true});
   try{
   for(const theme of ['party','panel','minimal'])for(const side of ['before','after']){
    if((diagnostic||focused||guideDiag)&&(theme!=='minimal'||side!=='after'))continue;
+   if(targetFocus&&(theme!=='panel'||side!=='after'))continue;
    const ctx=await browser.newContext({viewport,screen:viewport,isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce'}),page=await ctx.newPage();
    try{
     page.on('pageerror',e=>errors.push({engine,theme,side,error:String(e)}));
@@ -62,7 +64,22 @@ async function main(){
     const capture=async(step,tag=step,view='target')=>{
      const guide=page.locator('[data-tutorial-step="'+step+'"]'),target=page.locator('.tutorial-focus');
      await guide.waitFor();assert.equal(await target.count(),1);
-     if(view==='top')await page.evaluate(()=>window.scrollTo(0,0));
+     let retryTrace=null;
+     if(view==='target-retry'){
+      // Preserve the first capture. A new view must show the exact same
+      // target and tutorial step, without advancing or modifying the UI.
+      retryTrace=[];
+      for(let attempt=0;attempt<3;attempt++){
+       const before=await target.evaluate(e=>{const r=e.getBoundingClientRect();return {y:r.y,h:r.height,scrollY,viewport:innerHeight};});
+       await target.scrollIntoViewIfNeeded();
+       await target.evaluate(e=>{const r=e.getBoundingClientRect();window.scrollTo({top:Math.round(scrollY+r.top-Math.max(0,(innerHeight-r.height)/2)),behavior:'instant'});});
+       await page.waitForTimeout(250);
+       await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+       const after=await target.evaluate(e=>{const r=e.getBoundingClientRect(),g=document.querySelector('.tutorial-guide').getBoundingClientRect();const visible=Math.max(0,Math.min(innerHeight,r.bottom-5)-Math.max(0,r.top+5));return {y:r.y,h:r.height,scrollY,viewport:innerHeight,visible,guideY:g.y,guideH:g.height};});
+       retryTrace.push({attempt,before,after});
+       if(after.visible>=20)break;
+      }
+     }else if(view==='top')await page.evaluate(()=>window.scrollTo(0,0));
      else await (view==='guide'?guide:target).evaluate(e=>{const r=e.getBoundingClientRect();window.scrollTo(0,Math.round(scrollY+r.top-Math.max(0,(innerHeight-r.height)/2)));});
      // Wait for real rendering and touch-scroll momentum to settle; no
      // mutation of the tested guide, target, layout or background pixels.
@@ -220,7 +237,7 @@ async function main(){
       console.log('P2_TUT_DIAG '+JSON.stringify({filename,counts:diagnosis.counts,bad:diagnosis.bad.length,first:diagnosis.bad.slice(0,2),target:layers.nodes.find(x=>x.cls.includes('tutorial-focus')),guide:layers.nodes.find(x=>x.cls.includes('tutorial-guide'))}));
      }
      await freeze.evaluate(e=>e.remove());
-     const entry={engine,theme,side,step,tag,view,filename,state,pixels,inputOn};results.push(entry);
+     const entry={engine,theme,side,step,tag,view,filename,state,pixels,inputOn,retryTrace};results.push(entry);
      console.log('P2_OVERLAY_SAMPLE '+JSON.stringify({engine,theme,side,step,tag,view,pixels}));
      return entry;
     };
@@ -232,6 +249,14 @@ async function main(){
      if(step==='welcome'||step==='submit'||(side==='after'&&records[0].pixels.total<20))records.push(await capture(step,tag+'-top','top'));
      if(side!=='after'||diagnostic||guideDiag)return;
      if(!records.some(r=>r.pixels.guideTotal>=20))records.push(await capture(step,tag+'-guide','guide'));
+     // Independent regions need independent views. The guide and backdrop
+     // can already pass while the actual target is entirely off-screen.
+     // Add evidence, never discard existing records or weaken a gate.
+     if(records.reduce((n,r)=>n+r.pixels.targetTotal,0)<20){
+      const extra=await capture(step,tag+'-target-retry','target-retry');
+      records.push(extra);
+      console.log('P2_TARGET_RECAPTURE '+JSON.stringify({engine,theme,step,tag,first:records[0].state,target:extra.state,trace:extra.retryTrace,pixels:extra.pixels}));
+     }
      const sum=k=>records.reduce((n,r)=>n+r.pixels[k],0);
      const label=engine+'/'+theme+'/'+step+'/'+tag+' ';
      try{
@@ -258,10 +283,12 @@ async function main(){
      // is unchanged, with the same z-index/DOM assertions for every step.
      if(step==='submit')assert(sum('targetBright')/sum('targetTotal')>=.95,label+' submit paint');
      else assert(sum('targetBright')>=20,label+' no undimmed target paint');
-     }catch(e){if(focused)throw e;failures.push({label,error:String(e)});console.error('P2_TUT_GATE_FAIL '+JSON.stringify(failures.at(-1)));}
+     }catch(e){if(focused||targetFocus)throw e;failures.push({label,error:String(e)});console.error('P2_TUT_GATE_FAIL '+JSON.stringify(failures.at(-1)));}
     };
-    await tap('demo');await snap('welcome');if(diagnostic){const events=await page.evaluate(()=>window.__hostMock.events.slice());assert(!events.includes('signin')&&!events.includes('batch-write'));continue;}await tap('tutorial-continue');
-    if(side==='after')await snap('choice');await page.locator('[data-choice="0"]').tap();
+    await tap('demo');if(!targetFocus)await snap('welcome');if(diagnostic){const events=await page.evaluate(()=>window.__hostMock.events.slice());assert(!events.includes('signin')&&!events.includes('batch-write'));continue;}await tap('tutorial-continue');
+    if(side==='after')await snap('choice');
+    if(targetFocus){const events=await page.evaluate(()=>window.__hostMock.events.slice());assert(!events.includes('signin')&&!events.includes('batch-write'));continue;}
+    await page.locator('[data-choice="0"]').tap();
     if(side==='after')await snap('guess');await page.locator('[data-guess="1"]').tap();
     if(side==='after')await snap('double');await tap('tutorial-continue');await snap('submit');
     if(guideDiag||focused){const events=await page.evaluate(()=>window.__hostMock.events.slice());assert(!events.includes('signin')&&!events.includes('batch-write'));continue;}
@@ -283,7 +310,7 @@ async function main(){
   }
   }finally{await browser.close();}
  }
- assert.deepEqual(errors,[]);assert.deepEqual(failures,[],'one or more original TUT gates failed');console.log((diagnostic||guideDiag?'P2_DIAGNOSTIC_COMPLETE_NOT_RELEASE_PASS ':focused?'P2_TUT_FOCUS_PASS ':'P2_OVERLAY_PASS ')+JSON.stringify({screens:results.length,scope:diagnostic||guideDiag?'single failure diagnostic only':focused?'welcome and submit verification with original gates':'WebKit and Chromium mobile emulation; not physical Safari'}));
+ assert.deepEqual(errors,[]);assert.deepEqual(failures,[],'one or more original TUT gates failed');console.log((diagnostic||guideDiag?'P2_DIAGNOSTIC_COMPLETE_NOT_RELEASE_PASS ':targetFocus?'P2_TUT_TARGET_PASS ':focused?'P2_TUT_FOCUS_PASS ':'P2_OVERLAY_PASS ')+JSON.stringify({screens:results.length,scope:diagnostic||guideDiag?'single failure diagnostic only':targetFocus?'Chromium panel choice verification with original gates':focused?'welcome and submit verification with original gates':'WebKit and Chromium mobile emulation; not physical Safari'}));
  }finally{fs.writeFileSync(path.join(out,'overlay-evidence.json'),JSON.stringify({head:process.env.GITHUB_SHA,base,scope:'offline SDK mock, mobile browser emulation, not physical devices',results,errors,failures},null,2));await new Promise(r=>server.close(r));}
 }
 try{fs.writeFileSync(temp,source.split(marker)[0]+'\n('+main.toString()+')().catch(e=>{console.error(e);server.close();process.exitCode=1});\n',{flag:'wx'});cp.execFileSync(process.execPath,[temp],{cwd:root,stdio:'inherit',timeout:12*60*1000});}finally{fs.rmSync(temp,{force:true});}
