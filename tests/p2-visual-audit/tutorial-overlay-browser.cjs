@@ -25,15 +25,18 @@ const source=read('tests/host-create-browser.cjs'),marker='async function main()
 assert.equal(source.split(marker).length,2);assert(!fs.existsSync(temp));
 async function main(){
  const cp=require('node:child_process'),{webkit}=require('playwright'),base='956387b2023cfa28f1ef61175e3d984f38c89bd0',out=process.env.MOQI_OVERLAY_OUT,results=[],errors=[];
+ const diagnostic=process.env.MOQI_TUT_DIAG_ONLY==='1';
  const prior=Object.fromEntries(['app.js','ui-clarity.css','index.html'].map(p=>[p,cp.execFileSync('git',['show',base+':'+p],{cwd:root})]));
  const allowed=new Set(['index.html','app.js','styles.css','retro-mechanical.css','ui-clarity.css','emoji-compat.js','assets/white-dog-hd.svg','assets/white-dog-pixel-hd.svg','assets/white-dog.webp']);
  const type=p=>p.endsWith('.css')?'text/css':p.endsWith('.js')?'text/javascript':'text/html';
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
  try{
  for(const [engine,kind,viewport] of [['webkit',webkit,{width:390,height:844}],['chromium',chromium,{width:320,height:568}]]){
+  if(diagnostic&&engine!=='webkit')continue;
   const browser=await kind.launch(engine==='chromium'?{headless:true,args:['--no-sandbox']}:{headless:true});
   try{
   for(const theme of ['party','panel','minimal'])for(const side of ['before','after']){
+   if(diagnostic&&(theme!=='minimal'||side!=='after'))continue;
    const ctx=await browser.newContext({viewport,screen:viewport,isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce'}),page=await ctx.newPage();
    try{
     page.on('pageerror',e=>errors.push({engine,theme,side,error:String(e)}));
@@ -109,6 +112,54 @@ async function main(){
        return {dark,total,targetBright,targetTotal,guideBright,guideTotal,bottom,bottomTotal,unstable,eligible,stability};
       },{on:on.toString('base64'),off:off.toString('base64'),repeat:repeat.toString('base64'),state});
      }
+     if(diagnostic&&side==='after'){
+      const normalOff=await page.addStyleTag({content:'html[data-theme] body:has(#app main.container > .tutorial-guide)::after{opacity:0!important}'});
+      await settled();await page.waitForTimeout(200);
+      const rawOff=await page.screenshot({path:path.join(out,filename.replace('.png','-off.png')),animations:'disabled',scale:'css'});
+      await normalOff.evaluate(e=>e.remove());await settled();
+      const layers=await page.evaluate(()=>{
+       const nodes=[...document.querySelectorAll('.tutorial-guide,.tutorial-focus,.tutorial-focus *, .tutorial-guide *')];
+       const describe=e=>{const r=e.getBoundingClientRect();const read=p=>{const s=getComputedStyle(e,p);return Object.fromEntries(['position','zIndex','opacity','boxShadow','textShadow','filter','backdropFilter','mixBlendMode','isolation','backgroundColor','backgroundImage','outline','outlineOffset','content','width','height','transform','overflow','pointerEvents'].map(k=>[k,s[k]]));};return {tag:e.tagName,cls:String(e.className),rect:{x:r.x,y:r.y,w:r.width,h:r.height},style:read(null),before:read('::before'),after:read('::after')};};
+       return {nodes:nodes.map(describe),body:describe(document.body),main:describe(document.querySelector('main.container'))};
+      });
+      const images={on:on.toString('base64'),off:rawOff.toString('base64')};
+      // Counterfactuals isolate paint contributors without changing layout,
+      // each sampled with the actual backdrop on and off.
+      for(const [key,rule] of [
+       ['targetShadow','.tutorial-focus{box-shadow:none!important}'],
+       ['guideShadow','.tutorial-guide{box-shadow:none!important}'],
+       ['bothShadows','.tutorial-focus,.tutorial-guide{box-shadow:none!important}'],
+       ['targetOutline','.tutorial-focus{outline:none!important}']
+      ]){
+       const control=await page.addStyleTag({content:rule});
+       await settled();await page.waitForTimeout(200);
+       const con=await page.screenshot({path:path.join(out,filename.replace('.png','-'+key+'-on.png')),animations:'disabled',scale:'css'});
+       const offStyle=await page.addStyleTag({content:'html[data-theme] body:has(#app main.container > .tutorial-guide)::after{opacity:0!important}'});
+       await settled();await page.waitForTimeout(200);
+       const coff=await page.screenshot({path:path.join(out,filename.replace('.png','-'+key+'-off.png')),animations:'disabled',scale:'css'});
+       await offStyle.evaluate(e=>e.remove());await control.evaluate(e=>e.remove());await settled();
+       images[key+'On']=con.toString('base64');images[key+'Off']=coff.toString('base64');
+      }
+      const diagnosis=await page.evaluate(async({images,state})=>{
+       const decode=async data=>{const i=new Image();i.src='data:image/png;base64,'+data;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);return {w:c.width,h:c.height,p:x.getImageData(0,0,c.width,c.height).data}};
+       const all=Object.fromEntries(await Promise.all(Object.entries(images).map(async([key,v])=>[key,await decode(v)])));
+       const a=all.on,b=all.off,rect=(x,y,r,p)=>x>r.x-p&&x<r.x+r.w+p&&y>r.y-p&&y<r.y+r.h+p;
+       const rgb=(im,x,y)=>Array.from(im.p.slice((y*im.w+x)*4,(y*im.w+x)*4+3));
+       const keys=['targetShadow','guideShadow','bothShadows','targetOutline'],bad=[],counts=Object.fromEntries(['original',...keys,'negative'].map(k=>[k,{pass:0,total:0}]));
+       const ok=(on,off)=>off.every((v,i)=>Math.abs(v*.4-on[i])<=5);
+       for(let y=2;y<a.h-1;y+=7)for(let x=2;x<a.w-1;x+=7){
+        if(rect(x,y,state.target,12)||rect(x,y,state.guide,12))continue;
+        const old=rgb(b,x,y),actual=rgb(a,x,y);if(Math.max(...old)<24)continue;
+        counts.original.total++;if(ok(actual,old))counts.original.pass++;
+        counts.negative.total++;if(ok(old,old))counts.negative.pass++;
+        const controls={};for(const key of keys){const on=rgb(all[key+'On'],x,y),off=rgb(all[key+'Off'],x,y);const pass=ok(on,off);counts[key].total++;if(pass)counts[key].pass++;controls[key]={on,off,pass};}
+        if(!ok(actual,old))bad.push({x,y,actual,off:old,expected:old.map(v=>v*.4),delta:actual.map((v,i)=>v-old[i]*.4),hit:document.elementsFromPoint(x,y).map(e=>({tag:e.tagName,cls:String(e.className)})),controls});
+       }
+       return {counts,bad};
+      },{images,state});
+      fs.writeFileSync(path.join(out,filename.replace('.png','-diagnosis.json')),JSON.stringify({state,layers,...diagnosis},null,2));
+      console.log('P2_TUT_DIAG '+JSON.stringify({filename,counts:diagnosis.counts,bad:diagnosis.bad.length,first:diagnosis.bad.slice(0,2),target:layers.nodes.find(x=>x.cls.includes('tutorial-focus')),guide:layers.nodes.find(x=>x.cls.includes('tutorial-guide'))}));
+     }
      await freeze.evaluate(e=>e.remove());
      const entry={engine,theme,side,step,tag,view,filename,state,pixels};results.push(entry);
      console.log('P2_OVERLAY_SAMPLE '+JSON.stringify({engine,theme,side,step,tag,view,pixels}));
@@ -120,7 +171,7 @@ async function main(){
      // separate scroll position instead of failing an empty sample or
      // calling the obscured region a pass.
      if(step==='welcome'||step==='submit'||(side==='after'&&records[0].pixels.total<20))records.push(await capture(step,tag+'-top','top'));
-     if(side!=='after')return;
+     if(side!=='after'||diagnostic)return;
      if(!records.some(r=>r.pixels.guideTotal>=20))records.push(await capture(step,tag+'-guide','guide'));
      const sum=k=>records.reduce((n,r)=>n+r.pixels[k],0);
      const label=engine+'/'+theme+'/'+step+'/'+tag+' ';
@@ -148,7 +199,7 @@ async function main(){
      if(step==='submit')assert(sum('targetBright')/sum('targetTotal')>=.95,label+' submit paint');
      else assert(sum('targetBright')>=20,label+' no undimmed target paint');
     };
-    await tap('demo');await snap('welcome');await tap('tutorial-continue');
+    await tap('demo');await snap('welcome');if(diagnostic)continue;await tap('tutorial-continue');
     if(side==='after')await snap('choice');await page.locator('[data-choice="0"]').tap();
     if(side==='after')await snap('guess');await page.locator('[data-guess="1"]').tap();
     if(side==='after')await snap('double');await tap('tutorial-continue');await snap('submit');
@@ -170,7 +221,7 @@ async function main(){
   }
   }finally{await browser.close();}
  }
- assert.deepEqual(errors,[]);console.log('P2_OVERLAY_PASS '+JSON.stringify({screens:results.length,scope:'WebKit and Chromium mobile emulation; not physical Safari'}));
+ assert.deepEqual(errors,[]);console.log((diagnostic?'P2_DIAGNOSTIC_COMPLETE_NOT_RELEASE_PASS ':'P2_OVERLAY_PASS ')+JSON.stringify({screens:results.length,scope:diagnostic?'single failure diagnostic only':'WebKit and Chromium mobile emulation; not physical Safari'}));
  }finally{fs.writeFileSync(path.join(out,'overlay-evidence.json'),JSON.stringify({head:process.env.GITHUB_SHA,base,scope:'offline SDK mock, mobile browser emulation, not physical devices',results,errors},null,2));await new Promise(r=>server.close(r));}
 }
 try{fs.writeFileSync(temp,source.split(marker)[0]+'\n('+main.toString()+')().catch(e=>{console.error(e);server.close();process.exitCode=1});\n',{flag:'wx'});cp.execFileSync(process.execPath,[temp],{cwd:root,stdio:'inherit',timeout:12*60*1000});}finally{fs.rmSync(temp,{force:true});}
