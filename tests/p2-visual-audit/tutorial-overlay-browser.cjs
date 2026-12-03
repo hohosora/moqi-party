@@ -10,7 +10,7 @@ const expected=['app.js','ui-clarity.css','index.html','tests/p2-visual-audit/tu
 assert.deepEqual(git('diff','--name-only',base,'HEAD').trim().split('\n').sort(),expected);
 const oldBlock="/* P2-01 stage 1: UI-G-01/G-02 — local tutorial, never a modal or a new input gate.\n   In-flow guide and target remain keyboard/pointer accessible. The existing\n   container decorative ::after is temporarily replaced only during guidance.\n   Non-tutorial play retains the original sticky submit and theme decoration. */\nhtml[data-theme] main.container:has(> .tutorial-guide)::after{\n  content:\"\";display:block;position:fixed;inset:0;z-index:20;\n  width:auto;height:auto;border:0;border-radius:0;box-shadow:none;\n  transform:none;opacity:1;background:rgba(0,0,0,.6);pointer-events:none;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .tutorial-guide{\n  position:relative;z-index:40;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .sticky-submit{\n  position:relative;bottom:auto;z-index:10;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .tutorial-focus,\nhtml[data-theme] main.container:has(> .tutorial-guide) > :has(.tutorial-focus){\n  position:relative;z-index:30;\n}\n/* Preserve a readable focus area even when the target is inside the vote\n   section. No pointer-events:none on real controls; no focus trap. */\nhtml[data-theme] main.container:has(> .tutorial-guide) > .tutorial-focus:focus-within,\nhtml[data-theme] main.container:has(> .tutorial-guide) > :has(.tutorial-focus):focus-within{\n  z-index:30;\n}\n\n",newBlock="/* P2-01 stage 1: UI-G-01/G-02 — local tutorial, never a modal or a new input gate.\n   Keep the same in-flow guide and exact focus target above a viewport backdrop.\n   A body-level pseudo-element avoids the mechanical chassis' clipping and\n   stacking context, and is removed automatically when the guide is removed. */\nhtml[data-theme] body:has(#app main.container > .tutorial-guide)::after{\n  content:\"\";display:block;position:fixed;inset:0;z-index:20;\n  width:auto;height:100vh;height:100dvh;min-height:100%;\n  background:#000;opacity:.6;will-change:opacity;pointer-events:none;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide){\n  z-index:auto;isolation:auto;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide)::after{content:none}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .tutorial-guide{\n  position:relative;z-index:40;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .sticky-submit{\n  position:relative;bottom:auto;z-index:10;\n}\n/* Do not promote a whole parent section when its child is the target.\n   Release only the ancestor stacking contexts on the focus path. */\nhtml[data-theme] main.container:has(> .tutorial-guide) :has(.tutorial-focus){\n  z-index:auto;isolation:auto;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) .tutorial-focus{\n  position:relative;z-index:30;\n}\n\n";
 assert.equal(prior('ui-clarity.css').split(oldBlock).length,2);
-assert.equal(read('ui-clarity.css'),prior('ui-clarity.css').replace(oldBlock,()=>newBlock)+"\n/* F11: keep selected self-answer ink on a continuous light cyan surface.\n   Separate the text from the chassis gradient, inset shadow and indicator. */\nhtml[data-theme=\"panel\"] .vote-area.vote-step-choice .option.selected > span:last-child{\n  position:relative;z-index:1;color:#103339;background:#b9f5f5;text-shadow:none;\n}\n");
+assert.equal(read('ui-clarity.css'),prior('ui-clarity.css').replace(oldBlock,()=>newBlock)+"\n/* F11: keep selected self-answer ink on a continuous light cyan surface.\n   Separate the text from the chassis gradient, inset shadow and indicator. */\nhtml[data-theme=\"panel\"] .vote-area.vote-step-choice .option.selected > span:last-child{\n  position:relative;z-index:1;color:#103339;background:#b9f5f5;text-shadow:none;\n}\n"+"\n/* TUT: the minimal theme's external soft-raised shadow paints beyond the\n   focused element above the viewport backdrop. Keep the gold focus outline\n   and surface; suppress only that external shadow during active guidance. */\nhtml[data-theme=\"minimal\"] main.container:has(> .tutorial-guide) .tutorial-focus{\n  box-shadow:none;\n}\n");
 const oldTarget="target:'.sticky-submit'",newTarget="target:'.sticky-submit > button[data-action=\"submit\"]'";
 assert.equal(prior('app.js').split(oldTarget).length,2);
 assert.equal(read('app.js'),prior('app.js').replace(oldTarget,()=>newTarget));
@@ -25,18 +25,19 @@ const source=read('tests/host-create-browser.cjs'),marker='async function main()
 assert.equal(source.split(marker).length,2);assert(!fs.existsSync(temp));
 async function main(){
  const cp=require('node:child_process'),{webkit}=require('playwright'),base='956387b2023cfa28f1ef61175e3d984f38c89bd0',out=process.env.MOQI_OVERLAY_OUT,results=[],errors=[];
- const diagnostic=process.env.MOQI_TUT_DIAG_ONLY==='1';
+ const diagnostic=process.env.MOQI_TUT_DIAG_ONLY==='1',focused=process.env.MOQI_TUT_FOCUS_ONLY==='1';
+ assert(!(diagnostic&&focused),'diagnostic and verification must be separate');
  const prior=Object.fromEntries(['app.js','ui-clarity.css','index.html'].map(p=>[p,cp.execFileSync('git',['show',base+':'+p],{cwd:root})]));
  const allowed=new Set(['index.html','app.js','styles.css','retro-mechanical.css','ui-clarity.css','emoji-compat.js','assets/white-dog-hd.svg','assets/white-dog-pixel-hd.svg','assets/white-dog.webp']);
  const type=p=>p.endsWith('.css')?'text/css':p.endsWith('.js')?'text/javascript':'text/html';
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
  try{
  for(const [engine,kind,viewport] of [['webkit',webkit,{width:390,height:844}],['chromium',chromium,{width:320,height:568}]]){
-  if(diagnostic&&engine!=='webkit')continue;
+  if((diagnostic||focused)&&engine!=='webkit')continue;
   const browser=await kind.launch(engine==='chromium'?{headless:true,args:['--no-sandbox']}:{headless:true});
   try{
   for(const theme of ['party','panel','minimal'])for(const side of ['before','after']){
-   if(diagnostic&&(theme!=='minimal'||side!=='after'))continue;
+   if((diagnostic||focused)&&(theme!=='minimal'||side!=='after'))continue;
    const ctx=await browser.newContext({viewport,screen:viewport,isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce'}),page=await ctx.newPage();
    try{
     page.on('pageerror',e=>errors.push({engine,theme,side,error:String(e)}));
@@ -199,7 +200,7 @@ async function main(){
      if(step==='submit')assert(sum('targetBright')/sum('targetTotal')>=.95,label+' submit paint');
      else assert(sum('targetBright')>=20,label+' no undimmed target paint');
     };
-    await tap('demo');await snap('welcome');if(diagnostic)continue;await tap('tutorial-continue');
+    await tap('demo');await snap('welcome');if(diagnostic||focused){const events=await page.evaluate(()=>window.__hostMock.events.slice());assert(!events.includes('signin')&&!events.includes('batch-write'));continue;}await tap('tutorial-continue');
     if(side==='after')await snap('choice');await page.locator('[data-choice="0"]').tap();
     if(side==='after')await snap('guess');await page.locator('[data-guess="1"]').tap();
     if(side==='after')await snap('double');await tap('tutorial-continue');await snap('submit');
@@ -221,7 +222,7 @@ async function main(){
   }
   }finally{await browser.close();}
  }
- assert.deepEqual(errors,[]);console.log((diagnostic?'P2_DIAGNOSTIC_COMPLETE_NOT_RELEASE_PASS ':'P2_OVERLAY_PASS ')+JSON.stringify({screens:results.length,scope:diagnostic?'single failure diagnostic only':'WebKit and Chromium mobile emulation; not physical Safari'}));
+ assert.deepEqual(errors,[]);console.log((diagnostic?'P2_DIAGNOSTIC_COMPLETE_NOT_RELEASE_PASS ':focused?'P2_TUT_FOCUS_PASS ':'P2_OVERLAY_PASS ')+JSON.stringify({screens:results.length,scope:diagnostic?'single failure diagnostic only':focused?'single failure verification with original gates':'WebKit and Chromium mobile emulation; not physical Safari'}));
  }finally{fs.writeFileSync(path.join(out,'overlay-evidence.json'),JSON.stringify({head:process.env.GITHUB_SHA,base,scope:'offline SDK mock, mobile browser emulation, not physical devices',results,errors},null,2));await new Promise(r=>server.close(r));}
 }
 try{fs.writeFileSync(temp,source.split(marker)[0]+'\n('+main.toString()+')().catch(e=>{console.error(e);server.close();process.exitCode=1});\n',{flag:'wx'});cp.execFileSync(process.execPath,[temp],{cwd:root,stdio:'inherit',timeout:12*60*1000});}finally{fs.rmSync(temp,{force:true});}

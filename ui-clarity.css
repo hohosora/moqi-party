@@ -1753,3 +1753,10 @@ html[data-theme] .bank-list:focus-visible{
 html[data-theme="panel"] .vote-area.vote-step-choice .option.selected > span:last-child{
   position:relative;z-index:1;color:#103339;background:#b9f5f5;text-shadow:none;
 }
+
+/* TUT: the minimal theme's external soft-raised shadow paints beyond the
+   focused element above the viewport backdrop. Keep the gold focus outline
+   and surface; suppress only that external shadow during active guidance. */
+html[data-theme="minimal"] main.container:has(> .tutorial-guide) .tutorial-focus{
+  box-shadow:none;
+}

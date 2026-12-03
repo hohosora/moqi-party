@@ -34,12 +34,17 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/moqi-overlay/node_modules" >> "$GITHUB_ENV"
           echo "MOQI_OVERLAY_OUT=$RUNNER_TEMP/moqi-overlay-evidence" >> "$GITHUB_ENV"
           "$RUNNER_TEMP/moqi-overlay/node_modules/.bin/playwright" install --with-deps chromium webkit
-      - name: Exact scope and single-failure diagnostic (not release gate)
+      - name: Exact scope and WebKit minimal welcome focused verification
         env:
-          MOQI_TUT_DIAG_ONLY: '1'
+          MOQI_TUT_FOCUS_ONLY: '1'
+          MOQI_OVERLAY_OUT: ${{ runner.temp }}/moqi-overlay-evidence/focused
         run: |
           node --check tests/p2-visual-audit/tutorial-overlay-browser.cjs
           node tests/p2-visual-audit/tutorial-overlay-browser.cjs
+      - name: Full directed tutorial regression (only after focused PASS)
+        env:
+          MOQI_OVERLAY_OUT: ${{ runner.temp }}/moqi-overlay-evidence/full
+        run: node tests/p2-visual-audit/tutorial-overlay-browser.cjs
       - name: Upload local browser evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -49,7 +54,7 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
   release-core:
-    if: false && github.repository == 'hohosora/moqi-party' && github.ref == 'refs/heads/p2/tutorial-overlay-fix' && github.event_name == 'push'
+    if: github.repository == 'hohosora/moqi-party' && github.ref == 'refs/heads/p2/tutorial-overlay-fix' && github.event_name == 'push' && contains(github.event.head_commit.message, '[F11]')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
