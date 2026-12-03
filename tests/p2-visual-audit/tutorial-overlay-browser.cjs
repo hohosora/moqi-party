@@ -1,0 +1,123 @@
+'use strict';
+// Directed regression only: actual local product UI, mock SDK, no real Firebase.
+const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'../..'),base='956387b2023cfa28f1ef61175e3d984f38c89bd0',out=process.env.MOQI_OVERLAY_OUT;
+const git=(...args)=>cp.execFileSync('git',args,{cwd:root,encoding:'utf8',maxBuffer:16*1024*1024});
+const read=p=>fs.readFileSync(path.join(root,p),'utf8'),prior=p=>git('show',base+':'+p);
+assert(out);fs.mkdirSync(out,{recursive:true});
+assert.equal(git('rev-parse','HEAD').trim(),process.env.GITHUB_SHA);
+const expected=['app.js','ui-clarity.css','index.html','tests/p2-visual-audit/tutorial-overlay-browser.cjs','.github/workflows/p2-tutorial-overlay-fix.yml'].sort();
+assert.deepEqual(git('diff','--name-only',base,'HEAD').trim().split('\n').sort(),expected);
+const oldBlock="/* P2-01 stage 1: UI-G-01/G-02 — local tutorial, never a modal or a new input gate.\n   In-flow guide and target remain keyboard/pointer accessible. The existing\n   container decorative ::after is temporarily replaced only during guidance.\n   Non-tutorial play retains the original sticky submit and theme decoration. */\nhtml[data-theme] main.container:has(> .tutorial-guide)::after{\n  content:\"\";display:block;position:fixed;inset:0;z-index:20;\n  width:auto;height:auto;border:0;border-radius:0;box-shadow:none;\n  transform:none;opacity:1;background:rgba(0,0,0,.6);pointer-events:none;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .tutorial-guide{\n  position:relative;z-index:40;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .sticky-submit{\n  position:relative;bottom:auto;z-index:10;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .tutorial-focus,\nhtml[data-theme] main.container:has(> .tutorial-guide) > :has(.tutorial-focus){\n  position:relative;z-index:30;\n}\n/* Preserve a readable focus area even when the target is inside the vote\n   section. No pointer-events:none on real controls; no focus trap. */\nhtml[data-theme] main.container:has(> .tutorial-guide) > .tutorial-focus:focus-within,\nhtml[data-theme] main.container:has(> .tutorial-guide) > :has(.tutorial-focus):focus-within{\n  z-index:30;\n}\n\n",newBlock="/* P2-01 stage 1: UI-G-01/G-02 — local tutorial, never a modal or a new input gate.\n   Keep the same in-flow guide and exact focus target above a viewport backdrop.\n   A body-level pseudo-element avoids the mechanical chassis' clipping and\n   stacking context, and is removed automatically when the guide is removed. */\nhtml[data-theme] body:has(#app main.container > .tutorial-guide)::after{\n  content:\"\";display:block;position:fixed;inset:0;z-index:20;\n  width:auto;height:100vh;height:100dvh;min-height:100%;\n  background:rgba(0,0,0,.6);pointer-events:none;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide){\n  z-index:auto;isolation:auto;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide)::after{content:none}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .tutorial-guide{\n  position:relative;z-index:40;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .sticky-submit{\n  position:relative;bottom:auto;z-index:10;\n}\n/* Do not promote a whole parent section when its child is the target.\n   Release only the ancestor stacking contexts on the focus path. */\nhtml[data-theme] main.container:has(> .tutorial-guide) :has(.tutorial-focus){\n  z-index:auto;isolation:auto;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) .tutorial-focus{\n  position:relative;z-index:30;\n}\n\n";
+assert.equal(prior('ui-clarity.css').split(oldBlock).length,2);
+assert.equal(read('ui-clarity.css'),prior('ui-clarity.css').replace(oldBlock,()=>newBlock));
+const oldTarget="target:'.sticky-submit'",newTarget="target:'.sticky-submit > button[data-action=\"submit\"]'";
+assert.equal(prior('app.js').split(oldTarget).length,2);
+assert.equal(read('app.js'),prior('app.js').replace(oldTarget,()=>newTarget));
+let expectedIndex=prior('index.html');
+for(const p of ['app.js','ui-clarity.css']){
+ const old=p+'?v=git-'+git('rev-parse',base+':'+p).trim(),next=p+'?v=git-'+git('hash-object',p).trim();
+ assert.equal(expectedIndex.split(old).length,2);expectedIndex=expectedIndex.replace(old,next);
+}
+assert.equal(read('index.html'),expectedIndex);
+console.log('P2_OVERLAY_SCOPE_PASS '+process.env.GITHUB_SHA);
+const source=read('tests/host-create-browser.cjs'),marker='async function main(){',temp=path.join(root,'tests/.p2-overlay-temporary.cjs');
+assert.equal(source.split(marker).length,2);assert(!fs.existsSync(temp));
+async function main(){
+ const cp=require('node:child_process'),{webkit}=require('playwright'),base='956387b2023cfa28f1ef61175e3d984f38c89bd0',out=process.env.MOQI_OVERLAY_OUT,results=[],errors=[];
+ const prior=Object.fromEntries(['app.js','ui-clarity.css','index.html'].map(p=>[p,cp.execFileSync('git',['show',base+':'+p],{cwd:root})]));
+ const allowed=new Set(['index.html','app.js','styles.css','retro-mechanical.css','ui-clarity.css','emoji-compat.js','assets/white-dog-hd.svg','assets/white-dog-pixel-hd.svg','assets/white-dog.webp']);
+ const type=p=>p.endsWith('.css')?'text/css':p.endsWith('.js')?'text/javascript':'text/html';
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+ try{
+ for(const [engine,kind,viewport] of [['webkit',webkit,{width:390,height:844}],['chromium',chromium,{width:320,height:568}]]){
+  const browser=await kind.launch(engine==='chromium'?{headless:true,args:['--no-sandbox']}:{headless:true});
+  try{
+  for(const theme of ['party','panel','minimal'])for(const side of ['before','after']){
+   const ctx=await browser.newContext({viewport,screen:viewport,isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce'}),page=await ctx.newPage();
+   try{
+    page.on('pageerror',e=>errors.push({engine,theme,side,error:String(e)}));
+    await ctx.addInitScript(()=>{let seed=22127;Math.random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};const gate=()=>{let resolve;const promise=new Promise(r=>{resolve=r});return {promise,resolve}};window.__hostMock={events:[],token:gate(),room:gate(),host:gate(),failRoom:false};});
+    await ctx.route('**/*',route=>{
+     const u=new URL(route.request().url()),p=u.pathname==='/'?'index.html':u.pathname.slice(1);
+     if(u.origin===origin){
+      if(p==='firebase-config.js')return route.fulfill({contentType:'text/javascript',body:'window.GAME_FIREBASE_CONFIG={apiKey:"mock-only",projectId:"demo-moqi-overlay",appId:"1:123:web:mock",authDomain:"localhost"};'});
+      if(p==='app-check-config.js')return route.fulfill({contentType:'text/javascript',body:'window.GAME_APP_CHECK_SITE_KEY="mock-only";'});
+      if(side==='before'&&Object.hasOwn(prior,p))return route.fulfill({contentType:type(p),body:prior[p]});
+      return allowed.has(p)?route.continue():route.abort();
+     }
+     const key=u.pathname.split('/').at(-1);
+     if(u.origin==='https://www.gstatic.com'&&u.pathname==='/firebasejs/11.10.0/'+key&&Object.hasOwn(modules,key))return route.fulfill({contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:modules[key]});
+     return route.abort();
+    });
+    const tap=a=>page.locator('[data-action="'+a+'"]').first().tap();
+    await page.clock.install();
+    await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.brand-title').waitFor();
+    if(theme!=='party'){await tap('open-host');await tap('choose-host-custom');await page.locator('[data-action="choose-theme"][data-theme-id="'+theme+'"]').tap();await tap('brand-home');}
+    await page.waitForFunction(t=>document.documentElement.dataset.theme===t,theme);
+    const snap=async(step,tag=step)=>{
+     const guide=page.locator('[data-tutorial-step="'+step+'"]'),target=page.locator('.tutorial-focus');
+     await guide.waitFor();assert.equal(await target.count(),1);
+     await target.scrollIntoViewIfNeeded();await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+     const state=await page.evaluate(()=>{
+      const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}};
+      const g=document.querySelector('.tutorial-guide'),t=document.querySelector('.tutorial-focus'),m=document.querySelector('main.container'),body=getComputedStyle(document.body,'::after'),old=getComputedStyle(m,'::after');
+      return {guide:rect(g),target:rect(t),targetTag:t.tagName,targetAction:t.dataset.action||null,width:innerWidth,height:innerHeight,visualHeight:visualViewport?.height,scrollY,body:{content:body.content,position:body.position,z:body.zIndex,background:body.backgroundColor,width:body.width,height:body.height},old:{content:old.content,background:old.backgroundColor,z:old.zIndex},guideZ:getComputedStyle(g).zIndex,targetZ:getComputedStyle(t).zIndex,mainZ:getComputedStyle(m).zIndex,mainIsolation:getComputedStyle(m).isolation};
+     });
+     const filename=engine+'-'+theme+'-'+side+'-'+tag+'.png';
+     const on=await page.screenshot({path:path.join(out,filename),animations:'disabled',scale:'css'});
+     let pixels=null;
+     if(side==='after'){
+      assert.equal(state.body.position,'fixed');assert.equal(state.body.z,'20');assert.equal(state.body.background,'rgba(0, 0, 0, 0.6)');assert.equal(state.old.content,'none');
+      assert(parseFloat(state.body.height)>=state.height-1);assert(parseFloat(state.body.width)>=state.width-1);
+      assert(+state.guideZ>20&&+state.targetZ>20);assert.equal(state.mainZ,'auto');assert.equal(state.mainIsolation,'auto');
+      if(step==='submit'){assert.equal(state.targetTag,'BUTTON');assert.equal(state.targetAction,'submit');}
+      // Compare actual rendered pixels with the *same* viewport and layout,
+      // disabling only the backdrop for the reference image.
+      const style=await page.addStyleTag({content:'html[data-theme] body:has(#app main.container > .tutorial-guide)::after{visibility:hidden!important}'});
+      let off;try{off=await page.screenshot({animations:'disabled',scale:'css'});}finally{await style.evaluate(e=>e.remove());}
+      pixels=await page.evaluate(async({on,off,state})=>{
+       const decode=async data=>{const i=new Image();i.src='data:image/png;base64,'+data;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);return {w:c.width,h:c.height,p:x.getImageData(0,0,c.width,c.height).data}};
+       const a=await decode(on),b=await decode(off),inRect=(x,y,r,pad)=>x>r.x-pad&&x<r.x+r.w+pad&&y>r.y-pad&&y<r.y+r.h+pad;
+       let dark=0,total=0,bright=0,brightTotal=0,bottom=0,bottomTotal=0;
+       for(let y=2;y<a.h-1;y+=7)for(let x=2;x<a.w-1;x+=7){
+        const k=(y*a.w+x)*4,old=[b.p[k],b.p[k+1],b.p[k+2]],next=[a.p[k],a.p[k+1],a.p[k+2]];
+        if(Math.max(...old)<24)continue;
+        const inside=inRect(x,y,state.target,-5)||inRect(x,y,state.guide,-5),outside=!inRect(x,y,state.target,12)&&!inRect(x,y,state.guide,12);
+        if(inside){brightTotal++;if(old.every((v,i)=>Math.abs(v-next[i])<=5))bright++;}
+        if(outside){total++;const ok=old.every((v,i)=>Math.abs(v*.4-next[i])<=5);if(ok)dark++;if(y>a.h-36){bottomTotal++;if(ok)bottom++;}}
+       }
+       return {dark,total,bright,brightTotal,bottom,bottomTotal};
+      },{on:on.toString('base64'),off:off.toString('base64'),state});
+      assert(pixels.total>0&&pixels.dark/pixels.total>=.95,JSON.stringify(pixels)+' non-target coverage');
+      assert(pixels.brightTotal>0&&pixels.bright/pixels.brightTotal>=.95,JSON.stringify(pixels)+' target not fully above overlay');
+      if(pixels.bottomTotal>0)assert(pixels.bottom/pixels.bottomTotal>=.95,JSON.stringify(pixels)+' bottom coverage');
+     }
+     results.push({engine,theme,side,step,tag,filename,state,pixels});
+    };
+    await tap('demo');await snap('welcome');await tap('tutorial-continue');
+    if(side==='after')await snap('choice');await page.locator('[data-choice="0"]').tap();
+    if(side==='after')await snap('guess');await page.locator('[data-guess="1"]').tap();
+    if(side==='after')await snap('double');await tap('tutorial-continue');await snap('submit');
+    if(side==='after'){
+     await page.setViewportSize({width:viewport.width,height:viewport.height-120});await snap('submit','submit-short-viewport');await page.setViewportSize(viewport);
+     await tap('submit');await snap('wait');await tap('tutorial-continue');await page.clock.fastForward(10000);await snap('result');await tap('tutorial-continue');
+     for(let round=1;round<3;round++){
+      assert.equal(await page.evaluate(()=>window.__GAME_TEST__.getRoom().roundIndex),round);
+      await page.locator('[data-choice="0"]').tap();await page.locator('[data-guess="1"]').tap();await tap('submit');await page.clock.fastForward(10000);await tap('tutorial-next');
+     }
+     await snap('final');await tap('tutorial-continue');assert.equal(await page.locator('.tutorial-guide,.tutorial-focus').count(),0);
+     assert.equal(await page.evaluate(()=>getComputedStyle(document.body,'::after').content),'none');
+     await tap('tutorial-exit');await page.locator('.simple-home-hero').waitFor();await tap('demo');await tap('tutorial-skip-all');
+     assert.equal(await page.locator('.tutorial-guide,.tutorial-focus').count(),0);assert.equal(await page.evaluate(()=>getComputedStyle(document.body,'::after').content),'none');
+     await tap('tutorial-help');await snap('choice','help');
+    }
+    const events=await page.evaluate(()=>window.__hostMock.events.slice());assert(!events.includes('signin')&&!events.includes('batch-write'),'tutorial must not authenticate or write');
+   }finally{await ctx.close();}
+  }
+  }finally{await browser.close();}
+ }
+ assert.deepEqual(errors,[]);console.log('P2_OVERLAY_PASS '+JSON.stringify({screens:results.length,scope:'WebKit and Chromium mobile emulation; not physical Safari'}));
+ }finally{fs.writeFileSync(path.join(out,'overlay-evidence.json'),JSON.stringify({head:process.env.GITHUB_SHA,base,scope:'offline SDK mock, mobile browser emulation, not physical devices',results,errors},null,2));await new Promise(r=>server.close(r));}
+}
+try{fs.writeFileSync(temp,source.split(marker)[0]+'\n('+main.toString()+')().catch(e=>{console.error(e);server.close();process.exitCode=1});\n',{flag:'wx'});cp.execFileSync(process.execPath,[temp],{cwd:root,stdio:'inherit',timeout:12*60*1000});}finally{fs.rmSync(temp,{force:true});}

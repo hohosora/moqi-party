@@ -1414,29 +1414,31 @@ html[data-theme] [data-large-list="ranking"] .rank-points{flex-shrink:0;max-widt
 html[data-theme] [data-large-list="named"] .named-vote-entry{min-width:0;max-width:100%;}
 
 /* P2-01 stage 1: UI-G-01/G-02 — local tutorial, never a modal or a new input gate.
-   In-flow guide and target remain keyboard/pointer accessible. The existing
-   container decorative ::after is temporarily replaced only during guidance.
-   Non-tutorial play retains the original sticky submit and theme decoration. */
-html[data-theme] main.container:has(> .tutorial-guide)::after{
+   Keep the same in-flow guide and exact focus target above a viewport backdrop.
+   A body-level pseudo-element avoids the mechanical chassis' clipping and
+   stacking context, and is removed automatically when the guide is removed. */
+html[data-theme] body:has(#app main.container > .tutorial-guide)::after{
   content:"";display:block;position:fixed;inset:0;z-index:20;
-  width:auto;height:auto;border:0;border-radius:0;box-shadow:none;
-  transform:none;opacity:1;background:rgba(0,0,0,.6);pointer-events:none;
+  width:auto;height:100vh;height:100dvh;min-height:100%;
+  background:rgba(0,0,0,.6);pointer-events:none;
 }
+html[data-theme] main.container:has(> .tutorial-guide){
+  z-index:auto;isolation:auto;
+}
+html[data-theme] main.container:has(> .tutorial-guide)::after{content:none}
 html[data-theme] main.container:has(> .tutorial-guide) > .tutorial-guide{
   position:relative;z-index:40;
 }
 html[data-theme] main.container:has(> .tutorial-guide) > .sticky-submit{
   position:relative;bottom:auto;z-index:10;
 }
-html[data-theme] main.container:has(> .tutorial-guide) > .tutorial-focus,
-html[data-theme] main.container:has(> .tutorial-guide) > :has(.tutorial-focus){
-  position:relative;z-index:30;
+/* Do not promote a whole parent section when its child is the target.
+   Release only the ancestor stacking contexts on the focus path. */
+html[data-theme] main.container:has(> .tutorial-guide) :has(.tutorial-focus){
+  z-index:auto;isolation:auto;
 }
-/* Preserve a readable focus area even when the target is inside the vote
-   section. No pointer-events:none on real controls; no focus trap. */
-html[data-theme] main.container:has(> .tutorial-guide) > .tutorial-focus:focus-within,
-html[data-theme] main.container:has(> .tutorial-guide) > :has(.tutorial-focus):focus-within{
-  z-index:30;
+html[data-theme] main.container:has(> .tutorial-guide) .tutorial-focus{
+  position:relative;z-index:30;
 }
 
 /* UI-G-08 — intrinsic sizing, never hide overflowing functional content.

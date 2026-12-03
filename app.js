@@ -1074,7 +1074,7 @@
     choice:{n:2,title:'選自己的答案',body:'看題目，點你真正喜歡的選項。這一步只統計大家的選擇，不直接得分。',target:'.vote-step-choice'},
     guess:{n:3,title:'猜大家的答案',body:'猜哪個選項會最多票或非零最少票。最多票 +100 分，非零最少票 +40 分；可以跟自己的答案不同。',target:'.vote-step-guess .option-grid'},
     double:{n:4,title:'雙倍王牌（選用）',body:'每場只能用一次。猜中熱門或冷門時加倍，猜錯也會消耗；不加倍連勝分。你可以勾選，也可以保留。',target:'.powerup'},
-    submit:{n:5,title:'確認送出才算完成',body:'選好兩個答案後，按確認送出。畫面顯示答案已成功送達，才代表完成本題。',target:'.sticky-submit'},
+    submit:{n:5,title:'確認送出才算完成',body:'選好兩個答案後，按確認送出。畫面顯示答案已成功送達，才代表完成本題。',target:'.sticky-submit > button[data-action="submit"]'},
     wait:{n:6,title:'等其他玩家作答',body:'已送出你的答案。繼續後虛擬玩家會陸續完成，練習由系統在全員作答或倒數結束時開獎；正式場由主持人提前開獎，或等待倒數結束。',target:'.poll-status'},
     result:{n:7,title:'看開獎與得分',body:'票數圖顯示全場選擇；皇冠是熱門，冰塊是非零冷門。下方顯示你的得分明細及名次，連勝會另外加分。讀完再繼續。',target:'.score-highlight'},
     final:{n:8,title:'教學完成：看最終排名',body:'排行榜顯示整場總分。正式多人遊戲由主持人推進題目，你只需作答、等待、看結果及與朋友分享。',target:'.rank-list'}

@@ -1,0 +1,47 @@
+name: P2 tutorial overlay directed regression
+on:
+  push:
+    branches: ['p2/tutorial-overlay-fix']
+    paths:
+      - 'ui-clarity.css'
+      - 'app.js'
+      - 'index.html'
+      - 'tests/p2-visual-audit/tutorial-overlay-browser.cjs'
+      - '.github/workflows/p2-tutorial-overlay-fix.yml'
+permissions:
+  contents: read
+concurrency:
+  group: p2-tutorial-overlay-fix
+  cancel-in-progress: false
+jobs:
+  tutorial-overlay:
+    if: github.repository == 'hohosora/moqi-party' && github.ref == 'refs/heads/p2/tutorial-overlay-fix' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install isolated browser tooling
+        run: |
+          npm install --prefix "$RUNNER_TEMP/moqi-overlay" --no-save --no-package-lock --no-audit --no-fund playwright@1.65.1
+          echo "NODE_PATH=$RUNNER_TEMP/moqi-overlay/node_modules" >> "$GITHUB_ENV"
+          echo "MOQI_OVERLAY_OUT=$RUNNER_TEMP/moqi-overlay-evidence" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/moqi-overlay/node_modules/.bin/playwright" install --with-deps chromium webkit
+      - name: Exact scope and directed tutorial regression
+        run: |
+          node --check tests/p2-visual-audit/tutorial-overlay-browser.cjs
+          node tests/p2-visual-audit/tutorial-overlay-browser.cjs
+      - name: Upload local browser evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: moqi-tutorial-overlay-${{ github.sha }}
+          path: ${{ runner.temp }}/moqi-overlay-evidence/
+          retention-days: 7
+          if-no-files-found: warn
