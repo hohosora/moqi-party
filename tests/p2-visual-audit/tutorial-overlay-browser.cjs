@@ -25,7 +25,7 @@ const source=read('tests/host-create-browser.cjs'),marker='async function main()
 assert.equal(source.split(marker).length,2);assert(!fs.existsSync(temp));
 async function main(){
  const cp=require('node:child_process'),{webkit}=require('playwright'),base='956387b2023cfa28f1ef61175e3d984f38c89bd0',out=process.env.MOQI_OVERLAY_OUT,results=[],errors=[];
- const diagnostic=process.env.MOQI_TUT_DIAG_ONLY==='1',focused=process.env.MOQI_TUT_FOCUS_ONLY==='1';
+ const diagnostic=process.env.MOQI_TUT_DIAG_ONLY==='1',focused=process.env.MOQI_TUT_FOCUS_ONLY==='1',guideDiag=process.env.MOQI_TUT_GUIDE_DIAG==='1';
  assert(!(diagnostic&&focused),'diagnostic and verification must be separate');
  const prior=Object.fromEntries(['app.js','ui-clarity.css','index.html'].map(p=>[p,cp.execFileSync('git',['show',base+':'+p],{cwd:root})]));
  const allowed=new Set(['index.html','app.js','styles.css','retro-mechanical.css','ui-clarity.css','emoji-compat.js','assets/white-dog-hd.svg','assets/white-dog-pixel-hd.svg','assets/white-dog.webp']);
@@ -33,11 +33,11 @@ async function main(){
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
  try{
  for(const [engine,kind,viewport] of [['webkit',webkit,{width:390,height:844}],['chromium',chromium,{width:320,height:568}]]){
-  if((diagnostic||focused)&&engine!=='webkit')continue;
+  if((diagnostic||focused||guideDiag)&&engine!=='webkit')continue;
   const browser=await kind.launch(engine==='chromium'?{headless:true,args:['--no-sandbox']}:{headless:true});
   try{
   for(const theme of ['party','panel','minimal'])for(const side of ['before','after']){
-   if((diagnostic||focused)&&(theme!=='minimal'||side!=='after'))continue;
+   if((diagnostic||focused||guideDiag)&&(theme!=='minimal'||side!=='after'))continue;
    const ctx=await browser.newContext({viewport,screen:viewport,isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce'}),page=await ctx.newPage();
    try{
     page.on('pageerror',e=>errors.push({engine,theme,side,error:String(e)}));
@@ -93,6 +93,53 @@ async function main(){
       let off;try{await settled();await page.waitForTimeout(200);off=await page.screenshot({animations:'disabled',scale:'css'});}finally{await style.evaluate(e=>e.remove());}
       await settled();await page.waitForTimeout(200);
       const repeat=await page.screenshot({animations:'disabled',scale:'css'});
+      if(guideDiag&&step==='submit'){
+       fs.writeFileSync(path.join(out,filename.replace('.png','-off.png')),off);
+       fs.writeFileSync(path.join(out,filename.replace('.png','-repeat.png')),repeat);
+       const shots={on:on.toString('base64'),off:off.toString('base64'),repeat:repeat.toString('base64')};
+       const backdrop='html[data-theme] body:has(#app main.container > .tutorial-guide)::after';
+       const take=async(key,rule)=>{
+        const style=await page.addStyleTag({content:rule});
+        try{await settled();await page.waitForTimeout(200);const buf=await page.screenshot({path:path.join(out,filename.replace('.png','-'+key+'.png')),animations:'disabled',scale:'css'});shots[key]=buf.toString('base64');}
+        finally{await style.evaluate(e=>e.remove());await settled();}
+       };
+       // Same geometry; reference retains the compositor layer's opacity.
+       await take('transparent',backdrop+'{background:transparent!important}');
+       await take('transparentRepeat',backdrop+'{background:transparent!important}');
+       // Negative control: put the actual guide under the actual backdrop.
+       await take('negative','.tutorial-guide{z-index:19!important}');
+       // Independently isolate potential product compositor effects.
+       for(const [key,rule] of [['isolated','.tutorial-guide{isolation:isolate!important}'],['promoted','.tutorial-guide{transform:translateZ(0)!important}']]){
+        await take(key+'On',rule);
+        await take(key+'Off',rule+backdrop+'{opacity:0!important}');
+       }
+       const guideReport=await page.evaluate(async({shots,state})=>{
+        const decode=async data=>{const i=new Image();i.src='data:image/png;base64,'+data;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);return {w:c.width,h:c.height,p:x.getImageData(0,0,c.width,c.height).data}};
+        const all=Object.fromEntries(await Promise.all(Object.entries(shots).map(async([k,v])=>[k,await decode(v)])));
+        const rgb=(k,x,y)=>Array.from(all[k].p.slice((y*all[k].w+x)*4,(y*all[k].w+x)*4+3));
+        const same=(a,b)=>a.every((v,i)=>Math.abs(v-b[i])<=5);
+        const dim=(a,b)=>a.every((v,i)=>Math.abs(v*.4-b[i])<=5);
+        const rect=(x,y,r,p)=>x>r.x-p&&x<r.x+r.w+p&&y>r.y-p&&y<r.y+r.h+p;
+        const count={guide:{total:0,original:0,transparent:0,transparentStable:0,negativeSame:0,negativeDim:0,isolated:0,promoted:0},outside:{total:0,original:0,transparent:0},target:{total:0,original:0,transparent:0}},bad=[];
+        const styleOf=e=>{const s=getComputedStyle(e);return {tag:e.tagName,cls:String(e.className),text:(e.childElementCount===0?e.textContent:'').slice(0,100),z:s.zIndex,position:s.position,opacity:s.opacity,shadow:s.boxShadow,textShadow:s.textShadow,filter:s.filter,backdropFilter:s.backdropFilter,background:s.backgroundColor,transform:s.transform,isolation:s.isolation};};
+        for(let y=2;y<all.on.h-1;y+=7)for(let x=2;x<all.on.w-1;x+=7){
+         const on=rgb('on',x,y),off=rgb('off',x,y);if(Math.max(...off)<24)continue;
+         const trans=rgb('transparent',x,y),guide=rect(x,y,state.guide,-5),target=rect(x,y,state.target,-5)&&!rect(x,y,state.guide,5),outside=!rect(x,y,state.guide,12)&&!rect(x,y,state.target,12);
+         if(guide){
+          const g=count.guide;g.total++;if(same(on,off))g.original++;if(same(on,trans))g.transparent++;if(same(trans,rgb('transparentRepeat',x,y)))g.transparentStable++;
+          if(same(on,rgb('negative',x,y)))g.negativeSame++;if(dim(on,rgb('negative',x,y)))g.negativeDim++;
+          if(same(rgb('isolatedOn',x,y),rgb('isolatedOff',x,y)))g.isolated++;
+          if(same(rgb('promotedOn',x,y),rgb('promotedOff',x,y)))g.promoted++;
+          if(!same(on,off))bad.push({x,y,on,off,repeat:rgb('repeat',x,y),transparent:trans,negative:rgb('negative',x,y),isolatedOn:rgb('isolatedOn',x,y),isolatedOff:rgb('isolatedOff',x,y),promotedOn:rgb('promotedOn',x,y),promotedOff:rgb('promotedOff',x,y),hit:document.elementsFromPoint(x,y).map(styleOf)});
+         }
+         if(outside){const o=count.outside;o.total++;if(dim(off,on))o.original++;if(dim(trans,on))o.transparent++;}
+         if(target){const o=count.target;o.total++;if(same(off,on))o.original++;if(same(trans,on))o.transparent++;}
+        }
+        return {count,bad};
+       },{shots,state});
+       fs.writeFileSync(path.join(out,filename.replace('.png','-guide-diagnosis.json')),JSON.stringify({state,...guideReport},null,2));
+       console.log('P2_GUIDE_DIAG '+JSON.stringify({filename,count:guideReport.count,bad:guideReport.bad.length,examples:guideReport.bad.slice(0,3)}));
+      }
       pixels=await page.evaluate(async({on,off,repeat,state})=>{
        const decode=async data=>{const i=new Image();i.src='data:image/png;base64,'+data;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);return {w:c.width,h:c.height,p:x.getImageData(0,0,c.width,c.height).data}};
        const a=await decode(on),b=await decode(off),c=await decode(repeat),inRect=(x,y,r,pad)=>x>r.x-pad&&x<r.x+r.w+pad&&y>r.y-pad&&y<r.y+r.h+pad;
@@ -172,7 +219,7 @@ async function main(){
      // separate scroll position instead of failing an empty sample or
      // calling the obscured region a pass.
      if(step==='welcome'||step==='submit'||(side==='after'&&records[0].pixels.total<20))records.push(await capture(step,tag+'-top','top'));
-     if(side!=='after'||diagnostic)return;
+     if(side!=='after'||diagnostic||guideDiag)return;
      if(!records.some(r=>r.pixels.guideTotal>=20))records.push(await capture(step,tag+'-guide','guide'));
      const sum=k=>records.reduce((n,r)=>n+r.pixels[k],0);
      const label=engine+'/'+theme+'/'+step+'/'+tag+' ';
@@ -204,6 +251,7 @@ async function main(){
     if(side==='after')await snap('choice');await page.locator('[data-choice="0"]').tap();
     if(side==='after')await snap('guess');await page.locator('[data-guess="1"]').tap();
     if(side==='after')await snap('double');await tap('tutorial-continue');await snap('submit');
+    if(guideDiag){const events=await page.evaluate(()=>window.__hostMock.events.slice());assert(!events.includes('signin')&&!events.includes('batch-write'));continue;}
     if(side==='after'){
      await page.setViewportSize({width:viewport.width,height:viewport.height-120});await snap('submit','submit-short-viewport');await page.setViewportSize(viewport);
      await tap('submit');await snap('wait');await tap('tutorial-continue');await page.clock.fastForward(10000);await snap('result');await tap('tutorial-continue');
@@ -222,7 +270,7 @@ async function main(){
   }
   }finally{await browser.close();}
  }
- assert.deepEqual(errors,[]);console.log((diagnostic?'P2_DIAGNOSTIC_COMPLETE_NOT_RELEASE_PASS ':focused?'P2_TUT_FOCUS_PASS ':'P2_OVERLAY_PASS ')+JSON.stringify({screens:results.length,scope:diagnostic?'single failure diagnostic only':focused?'single failure verification with original gates':'WebKit and Chromium mobile emulation; not physical Safari'}));
+ assert.deepEqual(errors,[]);console.log((diagnostic||guideDiag?'P2_DIAGNOSTIC_COMPLETE_NOT_RELEASE_PASS ':focused?'P2_TUT_FOCUS_PASS ':'P2_OVERLAY_PASS ')+JSON.stringify({screens:results.length,scope:diagnostic||guideDiag?'single failure diagnostic only':focused?'single failure verification with original gates':'WebKit and Chromium mobile emulation; not physical Safari'}));
  }finally{fs.writeFileSync(path.join(out,'overlay-evidence.json'),JSON.stringify({head:process.env.GITHUB_SHA,base,scope:'offline SDK mock, mobile browser emulation, not physical devices',results,errors},null,2));await new Promise(r=>server.close(r));}
 }
 try{fs.writeFileSync(temp,source.split(marker)[0]+'\n('+main.toString()+')().catch(e=>{console.error(e);server.close();process.exitCode=1});\n',{flag:'wx'});cp.execFileSync(process.execPath,[temp],{cwd:root,stdio:'inherit',timeout:12*60*1000});}finally{fs.rmSync(temp,{force:true});}
