@@ -6,7 +6,7 @@ const git=(...args)=>cp.execFileSync('git',args,{cwd:root,encoding:'utf8',maxBuf
 const read=p=>fs.readFileSync(path.join(root,p),'utf8'),prior=p=>git('show',base+':'+p);
 assert(out);fs.mkdirSync(out,{recursive:true});
 assert.equal(git('rev-parse','HEAD').trim(),process.env.GITHUB_SHA);
-const expected=['app.js','ui-clarity.css','index.html','tests/p2-visual-audit/tutorial-overlay-browser.cjs','.github/workflows/p2-tutorial-overlay-fix.yml'].sort();
+const expected=['app.js','ui-clarity.css','index.html','tests/p2-visual-audit/tutorial-overlay-browser.cjs','tests/p2-visual-audit/release-core-browser.cjs','.github/workflows/p2-tutorial-overlay-fix.yml'].sort();
 assert.deepEqual(git('diff','--name-only',base,'HEAD').trim().split('\n').sort(),expected);
 const oldBlock="/* P2-01 stage 1: UI-G-01/G-02 — local tutorial, never a modal or a new input gate.\n   In-flow guide and target remain keyboard/pointer accessible. The existing\n   container decorative ::after is temporarily replaced only during guidance.\n   Non-tutorial play retains the original sticky submit and theme decoration. */\nhtml[data-theme] main.container:has(> .tutorial-guide)::after{\n  content:\"\";display:block;position:fixed;inset:0;z-index:20;\n  width:auto;height:auto;border:0;border-radius:0;box-shadow:none;\n  transform:none;opacity:1;background:rgba(0,0,0,.6);pointer-events:none;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .tutorial-guide{\n  position:relative;z-index:40;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .sticky-submit{\n  position:relative;bottom:auto;z-index:10;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .tutorial-focus,\nhtml[data-theme] main.container:has(> .tutorial-guide) > :has(.tutorial-focus){\n  position:relative;z-index:30;\n}\n/* Preserve a readable focus area even when the target is inside the vote\n   section. No pointer-events:none on real controls; no focus trap. */\nhtml[data-theme] main.container:has(> .tutorial-guide) > .tutorial-focus:focus-within,\nhtml[data-theme] main.container:has(> .tutorial-guide) > :has(.tutorial-focus):focus-within{\n  z-index:30;\n}\n\n",newBlock="/* P2-01 stage 1: UI-G-01/G-02 — local tutorial, never a modal or a new input gate.\n   Keep the same in-flow guide and exact focus target above a viewport backdrop.\n   A body-level pseudo-element avoids the mechanical chassis' clipping and\n   stacking context, and is removed automatically when the guide is removed. */\nhtml[data-theme] body:has(#app main.container > .tutorial-guide)::after{\n  content:\"\";display:block;position:fixed;inset:0;z-index:20;\n  width:auto;height:100vh;height:100dvh;min-height:100%;\n  background:rgba(0,0,0,.6);pointer-events:none;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide){\n  z-index:auto;isolation:auto;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide)::after{content:none}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .tutorial-guide{\n  position:relative;z-index:40;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .sticky-submit{\n  position:relative;bottom:auto;z-index:10;\n}\n/* Do not promote a whole parent section when its child is the target.\n   Release only the ancestor stacking contexts on the focus path. */\nhtml[data-theme] main.container:has(> .tutorial-guide) :has(.tutorial-focus){\n  z-index:auto;isolation:auto;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) .tutorial-focus{\n  position:relative;z-index:30;\n}\n\n";
 assert.equal(prior('ui-clarity.css').split(oldBlock).length,2);
@@ -68,6 +68,8 @@ async function main(){
       return {guide:rect(g),target:rect(t),targetTag:t.tagName,targetAction:t.dataset.action||null,width:innerWidth,height:innerHeight,visualHeight:visualViewport?.height,scrollY,body:{content:body.content,position:body.position,z:body.zIndex,background:body.backgroundColor,width:body.width,height:body.height},old:{content:old.content,background:old.backgroundColor,z:old.zIndex},guideZ:getComputedStyle(g).zIndex,targetZ:getComputedStyle(t).zIndex,mainZ:getComputedStyle(m).zIndex,mainIsolation:getComputedStyle(m).isolation};
      });
      const filename=engine+'-'+theme+'-'+side+'-'+tag+'.png';
+     // Freeze incidental theme transitions without altering layout or z-index.
+     const freeze=await page.addStyleTag({content:'*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}'});
      const on=await page.screenshot({path:path.join(out,filename),animations:'disabled',scale:'css'});
      let pixels=null;
      if(side==='after'){
@@ -77,24 +79,27 @@ async function main(){
       if(step==='submit'){assert.equal(state.targetTag,'BUTTON');assert.equal(state.targetAction,'submit');}
       // Compare actual rendered pixels with the *same* viewport and layout,
       // disabling only the backdrop for the reference image.
-      const style=await page.addStyleTag({content:'html[data-theme] body:has(#app main.container > .tutorial-guide)::after{visibility:hidden!important}'});
+      const style=await page.addStyleTag({content:'html[data-theme] body:has(#app main.container > .tutorial-guide)::after{background:transparent!important}'});
       let off;try{off=await page.screenshot({animations:'disabled',scale:'css'});}finally{await style.evaluate(e=>e.remove());}
-      pixels=await page.evaluate(async({on,off,state})=>{
+      const repeat=await page.screenshot({animations:'disabled',scale:'css'});
+      pixels=await page.evaluate(async({on,off,repeat,state})=>{
        const decode=async data=>{const i=new Image();i.src='data:image/png;base64,'+data;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);return {w:c.width,h:c.height,p:x.getImageData(0,0,c.width,c.height).data}};
-       const a=await decode(on),b=await decode(off),inRect=(x,y,r,pad)=>x>r.x-pad&&x<r.x+r.w+pad&&y>r.y-pad&&y<r.y+r.h+pad;
-       let dark=0,total=0,targetBright=0,targetTotal=0,guideBright=0,guideTotal=0,bottom=0,bottomTotal=0;
+       const a=await decode(on),b=await decode(off),c=await decode(repeat),inRect=(x,y,r,pad)=>x>r.x-pad&&x<r.x+r.w+pad&&y>r.y-pad&&y<r.y+r.h+pad;
+       let dark=0,total=0,targetBright=0,targetTotal=0,guideBright=0,guideTotal=0,bottom=0,bottomTotal=0,unstable=0,eligible=0;
        for(let y=2;y<a.h-1;y+=7)for(let x=2;x<a.w-1;x+=7){
         const k=(y*a.w+x)*4,old=[b.p[k],b.p[k+1],b.p[k+2]],next=[a.p[k],a.p[k+1],a.p[k+2]];
-        if(Math.max(...old)<24)continue;
+        if(Math.max(...old)<24)continue;eligible++;
+        if(next.some((v,i)=>Math.abs(v-c.p[k+i])>5)){unstable++;continue;}
         const inGuide=inRect(x,y,state.guide,-5),inTarget=inRect(x,y,state.target,-5)&&!inRect(x,y,state.guide,5),outside=!inRect(x,y,state.target,12)&&!inRect(x,y,state.guide,12);
         const same=old.every((v,i)=>Math.abs(v-next[i])<=5);
         if(inGuide){guideTotal++;if(same)guideBright++;}
         if(inTarget){targetTotal++;if(same)targetBright++;}
         if(outside){total++;const ok=old.every((v,i)=>Math.abs(v*.4-next[i])<=5);if(ok)dark++;if(y>a.h-36){bottomTotal++;if(ok)bottom++;}}
        }
-       return {dark,total,targetBright,targetTotal,guideBright,guideTotal,bottom,bottomTotal};
-      },{on:on.toString('base64'),off:off.toString('base64'),state});
+       return {dark,total,targetBright,targetTotal,guideBright,guideTotal,bottom,bottomTotal,unstable,eligible};
+      },{on:on.toString('base64'),off:off.toString('base64'),repeat:repeat.toString('base64'),state});
      }
+     await freeze.evaluate(e=>e.remove());
      const entry={engine,theme,side,step,tag,view,filename,state,pixels};results.push(entry);
      console.log('P2_OVERLAY_SAMPLE '+JSON.stringify({engine,theme,side,step,tag,view,pixels}));
      return entry;
@@ -112,6 +117,7 @@ async function main(){
      assert(sum('total')>=20,label+' no non-target sample');
      for(const r of records){
       const p=r.pixels;
+      assert(p.eligible>0&&p.unstable/p.eligible<=.05,label+' unstable screenshot '+JSON.stringify(p));
       if(p.total>=20)assert(p.dark/p.total>=.95,label+JSON.stringify(p)+' non-target coverage');
       if(p.bottomTotal>=20)assert(p.bottom/p.bottomTotal>=.95,label+JSON.stringify(p)+' bottom coverage');
      }
