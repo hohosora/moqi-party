@@ -8,9 +8,9 @@ assert(out);fs.mkdirSync(out,{recursive:true});
 assert.equal(git('rev-parse','HEAD').trim(),process.env.GITHUB_SHA);
 const expected=['app.js','ui-clarity.css','index.html','tests/p2-visual-audit/tutorial-overlay-browser.cjs','tests/p2-visual-audit/release-core-browser.cjs','tests/p2-visual-audit/final-probe.cjs','.github/workflows/p2-tutorial-overlay-fix.yml'].sort();
 assert.deepEqual(git('diff','--name-only',base,'HEAD').trim().split('\n').sort(),expected);
-const oldBlock="/* P2-01 stage 1: UI-G-01/G-02 — local tutorial, never a modal or a new input gate.\n   In-flow guide and target remain keyboard/pointer accessible. The existing\n   container decorative ::after is temporarily replaced only during guidance.\n   Non-tutorial play retains the original sticky submit and theme decoration. */\nhtml[data-theme] main.container:has(> .tutorial-guide)::after{\n  content:\"\";display:block;position:fixed;inset:0;z-index:20;\n  width:auto;height:auto;border:0;border-radius:0;box-shadow:none;\n  transform:none;opacity:1;background:rgba(0,0,0,.6);pointer-events:none;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .tutorial-guide{\n  position:relative;z-index:40;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .sticky-submit{\n  position:relative;bottom:auto;z-index:10;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .tutorial-focus,\nhtml[data-theme] main.container:has(> .tutorial-guide) > :has(.tutorial-focus){\n  position:relative;z-index:30;\n}\n/* Preserve a readable focus area even when the target is inside the vote\n   section. No pointer-events:none on real controls; no focus trap. */\nhtml[data-theme] main.container:has(> .tutorial-guide) > .tutorial-focus:focus-within,\nhtml[data-theme] main.container:has(> .tutorial-guide) > :has(.tutorial-focus):focus-within{\n  z-index:30;\n}\n\n",newBlock="/* P2-01 stage 1: UI-G-01/G-02 — local tutorial, never a modal or a new input gate.\n   Keep the same in-flow guide and exact focus target above a viewport backdrop.\n   A body-level pseudo-element avoids the mechanical chassis' clipping and\n   stacking context, and is removed automatically when the guide is removed. */\nhtml[data-theme] body:has(#app main.container > .tutorial-guide)::after{\n  content:\"\";display:block;position:fixed;inset:0;z-index:20;\n  width:auto;height:100vh;height:100dvh;min-height:100%;\n  background:rgba(0,0,0,.6);pointer-events:none;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide){\n  z-index:auto;isolation:auto;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide)::after{content:none}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .tutorial-guide{\n  position:relative;z-index:40;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .sticky-submit{\n  position:relative;bottom:auto;z-index:10;\n}\n/* Do not promote a whole parent section when its child is the target.\n   Release only the ancestor stacking contexts on the focus path. */\nhtml[data-theme] main.container:has(> .tutorial-guide) :has(.tutorial-focus){\n  z-index:auto;isolation:auto;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) .tutorial-focus{\n  position:relative;z-index:30;\n}\n\n";
+const oldBlock="/* P2-01 stage 1: UI-G-01/G-02 — local tutorial, never a modal or a new input gate.\n   In-flow guide and target remain keyboard/pointer accessible. The existing\n   container decorative ::after is temporarily replaced only during guidance.\n   Non-tutorial play retains the original sticky submit and theme decoration. */\nhtml[data-theme] main.container:has(> .tutorial-guide)::after{\n  content:\"\";display:block;position:fixed;inset:0;z-index:20;\n  width:auto;height:auto;border:0;border-radius:0;box-shadow:none;\n  transform:none;opacity:1;background:rgba(0,0,0,.6);pointer-events:none;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .tutorial-guide{\n  position:relative;z-index:40;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .sticky-submit{\n  position:relative;bottom:auto;z-index:10;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .tutorial-focus,\nhtml[data-theme] main.container:has(> .tutorial-guide) > :has(.tutorial-focus){\n  position:relative;z-index:30;\n}\n/* Preserve a readable focus area even when the target is inside the vote\n   section. No pointer-events:none on real controls; no focus trap. */\nhtml[data-theme] main.container:has(> .tutorial-guide) > .tutorial-focus:focus-within,\nhtml[data-theme] main.container:has(> .tutorial-guide) > :has(.tutorial-focus):focus-within{\n  z-index:30;\n}\n\n",newBlock="/* P2-01 stage 1: UI-G-01/G-02 — local tutorial, never a modal or a new input gate.\n   Keep the same in-flow guide and exact focus target above a viewport backdrop.\n   A body-level pseudo-element avoids the mechanical chassis' clipping and\n   stacking context, and is removed automatically when the guide is removed. */\nhtml[data-theme] body:has(#app main.container > .tutorial-guide)::after{\n  content:\"\";display:block;position:fixed;inset:0;z-index:20;\n  width:auto;height:100vh;height:100dvh;min-height:100%;\n  background:#000;opacity:.6;will-change:opacity;pointer-events:none;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide){\n  z-index:auto;isolation:auto;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide)::after{content:none}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .tutorial-guide{\n  position:relative;z-index:40;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) > .sticky-submit{\n  position:relative;bottom:auto;z-index:10;\n}\n/* Do not promote a whole parent section when its child is the target.\n   Release only the ancestor stacking contexts on the focus path. */\nhtml[data-theme] main.container:has(> .tutorial-guide) :has(.tutorial-focus){\n  z-index:auto;isolation:auto;\n}\nhtml[data-theme] main.container:has(> .tutorial-guide) .tutorial-focus{\n  position:relative;z-index:30;\n}\n\n";
 assert.equal(prior('ui-clarity.css').split(oldBlock).length,2);
-assert.equal(read('ui-clarity.css'),prior('ui-clarity.css').replace(oldBlock,()=>newBlock));
+assert.equal(read('ui-clarity.css'),prior('ui-clarity.css').replace(oldBlock,()=>newBlock)+"\n/* F11: keep selected self-answer ink on a continuous light cyan surface.\n   Separate the text from the chassis gradient, inset shadow and indicator. */\nhtml[data-theme=\"panel\"] .vote-area.vote-step-choice .option.selected > span:last-child{\n  position:relative;z-index:1;color:#103339;background:#b9f5f5;text-shadow:none;\n}\n");
 const oldTarget="target:'.sticky-submit'",newTarget="target:'.sticky-submit > button[data-action=\"submit\"]'";
 assert.equal(prior('app.js').split(oldTarget).length,2);
 assert.equal(read('app.js'),prior('app.js').replace(oldTarget,()=>newTarget));
@@ -58,14 +58,16 @@ async function main(){
     const capture=async(step,tag=step,view='target')=>{
      const guide=page.locator('[data-tutorial-step="'+step+'"]'),target=page.locator('.tutorial-focus');
      await guide.waitFor();assert.equal(await target.count(),1);
-     if(view==='top')await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
-     else if(view==='guide')await guide.scrollIntoViewIfNeeded();
-     else await target.scrollIntoViewIfNeeded();
+     if(view==='top')await page.evaluate(()=>window.scrollTo(0,0));
+     else await (view==='guide'?guide:target).evaluate(e=>{const r=e.getBoundingClientRect();window.scrollTo(0,Math.round(scrollY+r.top-Math.max(0,(innerHeight-r.height)/2)));});
+     // Wait for real rendering and touch-scroll momentum to settle; no
+     // mutation of the tested guide, target, layout or background pixels.
+     await page.waitForTimeout(250);
      await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
      const state=await page.evaluate(()=>{
       const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}};
       const g=document.querySelector('.tutorial-guide'),t=document.querySelector('.tutorial-focus'),m=document.querySelector('main.container'),body=getComputedStyle(document.body,'::after'),old=getComputedStyle(m,'::after');
-      return {guide:rect(g),target:rect(t),targetTag:t.tagName,targetAction:t.dataset.action||null,width:innerWidth,height:innerHeight,visualHeight:visualViewport?.height,scrollY,body:{content:body.content,position:body.position,z:body.zIndex,background:body.backgroundColor,width:body.width,height:body.height},old:{content:old.content,background:old.backgroundColor,z:old.zIndex},guideZ:getComputedStyle(g).zIndex,targetZ:getComputedStyle(t).zIndex,mainZ:getComputedStyle(m).zIndex,mainIsolation:getComputedStyle(m).isolation};
+      return {guide:rect(g),target:rect(t),targetTag:t.tagName,targetAction:t.dataset.action||null,width:innerWidth,height:innerHeight,visualHeight:visualViewport?.height,scrollY,body:{content:body.content,position:body.position,z:body.zIndex,background:body.backgroundColor,opacity:body.opacity,width:body.width,height:body.height},old:{content:old.content,background:old.backgroundColor,z:old.zIndex},guideZ:getComputedStyle(g).zIndex,targetZ:getComputedStyle(t).zIndex,mainZ:getComputedStyle(m).zIndex,mainIsolation:getComputedStyle(m).isolation};
      });
      const filename=engine+'-'+theme+'-'+side+'-'+tag+'.png';
      // Freeze incidental theme transitions without altering layout or z-index.
@@ -73,19 +75,19 @@ async function main(){
      // Flush style changes and compositor frames before each capture. Without
      // this WebKit can return a prior frame after changing the pseudo element.
      const settled=()=>page.evaluate(()=>new Promise(r=>{getComputedStyle(document.body,'::after').backgroundColor;requestAnimationFrame(()=>requestAnimationFrame(r));}));
-     await settled();
+     await settled();await page.waitForTimeout(200);
      const on=await page.screenshot({path:path.join(out,filename),animations:'disabled',scale:'css'});
      let pixels=null;
      if(side==='after'){
-      assert.equal(state.body.position,'fixed');assert.equal(state.body.z,'20');assert.equal(state.body.background,'rgba(0, 0, 0, 0.6)');assert.equal(state.old.content,'none');
+      assert.equal(state.body.position,'fixed');assert.equal(state.body.z,'20');assert.equal(state.body.background,'rgb(0, 0, 0)');assert.equal(state.body.opacity,'0.6');assert.equal(state.old.content,'none');
       assert(parseFloat(state.body.height)>=state.height-1);assert(parseFloat(state.body.width)>=state.width-1);
       assert(+state.guideZ>20&&+state.targetZ>20);assert.equal(state.mainZ,'auto');assert.equal(state.mainIsolation,'auto');
       if(step==='submit'){assert.equal(state.targetTag,'BUTTON');assert.equal(state.targetAction,'submit');}
       // Compare actual rendered pixels with the *same* viewport and layout,
       // disabling only the backdrop for the reference image.
-      const style=await page.addStyleTag({content:'html[data-theme] body:has(#app main.container > .tutorial-guide)::after{background:transparent!important}'});
-      let off;try{await settled();off=await page.screenshot({animations:'disabled',scale:'css'});}finally{await style.evaluate(e=>e.remove());}
-      await settled();
+      const style=await page.addStyleTag({content:'html[data-theme] body:has(#app main.container > .tutorial-guide)::after{opacity:0!important}'});
+      let off;try{await settled();await page.waitForTimeout(200);off=await page.screenshot({animations:'disabled',scale:'css'});}finally{await style.evaluate(e=>e.remove());}
+      await settled();await page.waitForTimeout(200);
       const repeat=await page.screenshot({animations:'disabled',scale:'css'});
       pixels=await page.evaluate(async({on,off,repeat,state})=>{
        const decode=async data=>{const i=new Image();i.src='data:image/png;base64,'+data;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);return {w:c.width,h:c.height,p:x.getImageData(0,0,c.width,c.height).data}};
@@ -98,11 +100,11 @@ async function main(){
         const inGuide=inRect(x,y,state.guide,-5),inTarget=inRect(x,y,state.target,-5)&&!inRect(x,y,state.guide,5),outside=!inRect(x,y,state.target,12)&&!inRect(x,y,state.guide,12);
         const regions=[...(inGuide?['guide']:[]),...(inTarget?['target']:[]),...(outside?['outside']:[]),...(outside&&y>a.h-36?['bottom']:[])];
         for(const region of regions)stability[region].eligible++;
-        if(next.some((v,i)=>Math.abs(v-c.p[k+i])>5)){unstable++;for(const region of regions)stability[region].unstable++;continue;}
-        const same=old.every((v,i)=>Math.abs(v-next[i])<=5);
+        const stable=!next.some((v,i)=>Math.abs(v-c.p[k+i])>5);if(!stable){unstable++;for(const region of regions)stability[region].unstable++;}
+        const same=stable&&old.every((v,i)=>Math.abs(v-next[i])<=5);
         if(inGuide){guideTotal++;if(same)guideBright++;}
         if(inTarget){targetTotal++;if(same)targetBright++;}
-        if(outside){total++;const ok=old.every((v,i)=>Math.abs(v*.4-next[i])<=5);if(ok)dark++;if(y>a.h-36){bottomTotal++;if(ok)bottom++;}}
+        if(outside){total++;const ok=stable&&old.every((v,i)=>Math.abs(v*.4-next[i])<=5);if(ok)dark++;if(y>a.h-36){bottomTotal++;if(ok)bottom++;}}
        }
        return {dark,total,targetBright,targetTotal,guideBright,guideTotal,bottom,bottomTotal,unstable,eligible,stability};
       },{on:on.toString('base64'),off:off.toString('base64'),repeat:repeat.toString('base64'),state});

@@ -1420,7 +1420,7 @@ html[data-theme] [data-large-list="named"] .named-vote-entry{min-width:0;max-wid
 html[data-theme] body:has(#app main.container > .tutorial-guide)::after{
   content:"";display:block;position:fixed;inset:0;z-index:20;
   width:auto;height:100vh;height:100dvh;min-height:100%;
-  background:rgba(0,0,0,.6);pointer-events:none;
+  background:#000;opacity:.6;will-change:opacity;pointer-events:none;
 }
 html[data-theme] main.container:has(> .tutorial-guide){
   z-index:auto;isolation:auto;
@@ -1746,4 +1746,10 @@ html[data-theme="party"][data-game-screen="lobby"] .card .room-theme-label{
 /* Keyboard-visible scroll entry for the existing bank list. */
 html[data-theme] .bank-list:focus-visible{
  outline:2px solid currentColor;outline-offset:-3px;
+}
+
+/* F11: keep selected self-answer ink on a continuous light cyan surface.
+   Separate the text from the chassis gradient, inset shadow and indicator. */
+html[data-theme="panel"] .vote-area.vote-step-choice .option.selected > span:last-child{
+  position:relative;z-index:1;color:#103339;background:#b9f5f5;text-shadow:none;
 }

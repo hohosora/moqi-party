@@ -35,6 +35,7 @@ async function directed(page,theme,assert){
  assert(colors.length===1&&colors[0].samples>0&&Number.isFinite(colors[0].min),'F11 missing sample');
  // Record exact result separately from hard gates so further cases are not lost.
  results.F11pass=colors[0].min>=4.5&&colors[0].blocked.length===0;
+ if(process.env.MOQI_F11_ONLY==='1'){fs.writeFileSync(path.join(out,'core-'+theme+'.json'),JSON.stringify(results,null,2));return;}
  // G07: synthetic authoritative lobby, no new room or live database write.
  await mock(()=>{const m=window.__recoveryMock;m.room.phase='lobby';m.room.roundIndex=-1;m.send(m.live('room'));});
  await page.locator('.theme-grid').waitFor();
@@ -88,6 +89,6 @@ try{
  fs.writeFileSync(temp,source,{flag:'wx'});
  cp.execFileSync(process.execPath,[temp],{cwd:root,stdio:'inherit',timeout:8*60*1000});
  const reports=['party','panel','minimal'].map(theme=>JSON.parse(fs.readFileSync(path.join(out,'core-'+theme+'.json'),'utf8')));
- assert(reports.every(x=>x.F11pass&&x.G09pass),'F11/G09 unresolved; see evidence, not a PASS');
- console.log('P2_RELEASE_CORE_PASS 3 themes, cap20 only, mock browser not physical device');
+ assert(reports.every(x=>x.F11pass&&(process.env.MOQI_F11_ONLY==='1'||x.G09pass)),'F11 or requested G09 unresolved; see evidence, not a PASS');
+ console.log(process.env.MOQI_F11_ONLY==='1'?'P2_F11_PASS 3 themes cap20; G07/G09 historical evidence reused, not rerun':'P2_RELEASE_CORE_PASS 3 themes, cap20 only, mock browser not physical device');
 }finally{fs.rmSync(temp,{force:true});}

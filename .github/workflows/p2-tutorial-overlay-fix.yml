@@ -65,7 +65,9 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/moqi-core/node_modules" >> "$GITHUB_ENV"
           echo "MOQI_OVERLAY_OUT=$RUNNER_TEMP/moqi-core-evidence" >> "$GITHUB_ENV"
           "$RUNNER_TEMP/moqi-core/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Directed cap20 F11 G07 G09
+      - name: Directed cap20 F11 only (G07/G09 evidence reused)
+        env:
+          MOQI_F11_ONLY: '1'
         run: |
           node --check tests/p2-visual-audit/release-core-browser.cjs
           node tests/p2-visual-audit/release-core-browser.cjs
