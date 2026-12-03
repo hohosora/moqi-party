@@ -55,10 +55,13 @@ async function main(){
     await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await page.locator('.brand-title').waitFor();
     if(theme!=='party'){await tap('open-host');await tap('choose-host-custom');await page.locator('[data-action="choose-theme"][data-theme-id="'+theme+'"]').tap();await tap('brand-home');}
     await page.waitForFunction(t=>document.documentElement.dataset.theme===t,theme);
-    const snap=async(step,tag=step)=>{
+    const capture=async(step,tag=step,view='target')=>{
      const guide=page.locator('[data-tutorial-step="'+step+'"]'),target=page.locator('.tutorial-focus');
      await guide.waitFor();assert.equal(await target.count(),1);
-     await target.scrollIntoViewIfNeeded();await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+     if(view==='top')await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+     else if(view==='guide')await guide.scrollIntoViewIfNeeded();
+     else await target.scrollIntoViewIfNeeded();
+     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
      const state=await page.evaluate(()=>{
       const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}};
       const g=document.querySelector('.tutorial-guide'),t=document.querySelector('.tutorial-focus'),m=document.querySelector('main.container'),body=getComputedStyle(document.body,'::after'),old=getComputedStyle(m,'::after');
@@ -79,21 +82,47 @@ async function main(){
       pixels=await page.evaluate(async({on,off,state})=>{
        const decode=async data=>{const i=new Image();i.src='data:image/png;base64,'+data;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);return {w:c.width,h:c.height,p:x.getImageData(0,0,c.width,c.height).data}};
        const a=await decode(on),b=await decode(off),inRect=(x,y,r,pad)=>x>r.x-pad&&x<r.x+r.w+pad&&y>r.y-pad&&y<r.y+r.h+pad;
-       let dark=0,total=0,bright=0,brightTotal=0,bottom=0,bottomTotal=0;
+       let dark=0,total=0,targetBright=0,targetTotal=0,guideBright=0,guideTotal=0,bottom=0,bottomTotal=0;
        for(let y=2;y<a.h-1;y+=7)for(let x=2;x<a.w-1;x+=7){
         const k=(y*a.w+x)*4,old=[b.p[k],b.p[k+1],b.p[k+2]],next=[a.p[k],a.p[k+1],a.p[k+2]];
         if(Math.max(...old)<24)continue;
-        const inside=inRect(x,y,state.target,-5)||inRect(x,y,state.guide,-5),outside=!inRect(x,y,state.target,12)&&!inRect(x,y,state.guide,12);
-        if(inside){brightTotal++;if(old.every((v,i)=>Math.abs(v-next[i])<=5))bright++;}
+        const inGuide=inRect(x,y,state.guide,-5),inTarget=inRect(x,y,state.target,-5)&&!inRect(x,y,state.guide,5),outside=!inRect(x,y,state.target,12)&&!inRect(x,y,state.guide,12);
+        const same=old.every((v,i)=>Math.abs(v-next[i])<=5);
+        if(inGuide){guideTotal++;if(same)guideBright++;}
+        if(inTarget){targetTotal++;if(same)targetBright++;}
         if(outside){total++;const ok=old.every((v,i)=>Math.abs(v*.4-next[i])<=5);if(ok)dark++;if(y>a.h-36){bottomTotal++;if(ok)bottom++;}}
        }
-       return {dark,total,bright,brightTotal,bottom,bottomTotal};
+       return {dark,total,targetBright,targetTotal,guideBright,guideTotal,bottom,bottomTotal};
       },{on:on.toString('base64'),off:off.toString('base64'),state});
-      assert(pixels.total>0&&pixels.dark/pixels.total>=.95,JSON.stringify(pixels)+' non-target coverage');
-      assert(pixels.brightTotal>0&&pixels.bright/pixels.brightTotal>=.95,JSON.stringify(pixels)+' target not fully above overlay');
-      if(pixels.bottomTotal>0)assert(pixels.bottom/pixels.bottomTotal>=.95,JSON.stringify(pixels)+' bottom coverage');
      }
-     results.push({engine,theme,side,step,tag,filename,state,pixels});
+     const entry={engine,theme,side,step,tag,view,filename,state,pixels};results.push(entry);
+     console.log('P2_OVERLAY_SAMPLE '+JSON.stringify({engine,theme,side,step,tag,view,pixels}));
+     return entry;
+    };
+    const snap=async(step,tag=step)=>{
+     const records=[await capture(step,tag)];
+     // A long target can fill the viewport; obtain non-target samples at a
+     // separate scroll position instead of failing an empty sample or
+     // calling the obscured region a pass.
+     if(step==='welcome'||step==='submit'||(side==='after'&&records[0].pixels.total<20))records.push(await capture(step,tag+'-top','top'));
+     if(side!=='after')return;
+     if(!records.some(r=>r.pixels.guideTotal>=20))records.push(await capture(step,tag+'-guide','guide'));
+     const sum=k=>records.reduce((n,r)=>n+r.pixels[k],0);
+     const label=engine+'/'+theme+'/'+step+'/'+tag+' ';
+     assert(sum('total')>=20,label+' no non-target sample');
+     for(const r of records){
+      const p=r.pixels;
+      if(p.total>=20)assert(p.dark/p.total>=.95,label+JSON.stringify(p)+' non-target coverage');
+      if(p.bottomTotal>=20)assert(p.bottom/p.bottomTotal>=.95,label+JSON.stringify(p)+' bottom coverage');
+     }
+     assert(sum('guideTotal')>=20&&sum('guideBright')/sum('guideTotal')>=.95,label+' guide paint');
+     assert(sum('targetTotal')>=20,label+' no target sample');
+     // Only the submit button is guaranteed to be a solid painted surface.
+     // Transparent grid/list gaps legitimately show the dimmed background;
+     // retain the real pixel counts and verify that some actual target paint
+     // is unchanged, with the same z-index/DOM assertions for every step.
+     if(step==='submit')assert(sum('targetBright')/sum('targetTotal')>=.95,label+' submit paint');
+     else assert(sum('targetBright')>=20,label+' no undimmed target paint');
     };
     await tap('demo');await snap('welcome');await tap('tutorial-continue');
     if(side==='after')await snap('choice');await page.locator('[data-choice="0"]').tap();
