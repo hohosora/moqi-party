@@ -1425,22 +1425,22 @@ html[data-theme] body > .tutorial-viewport-backdrop{
   min-height:calc(100lvh + 64px);
   background:#000;opacity:.6;will-change:opacity;pointer-events:none;
 }
-html[data-theme] main.container:has(> .tutorial-guide){
+html[data-theme] main.container:has(.tutorial-guide){
   z-index:auto;isolation:auto;
 }
-html[data-theme] main.container:has(> .tutorial-guide)::after{content:none}
-html[data-theme] main.container:has(> .tutorial-guide) > .tutorial-guide{
+html[data-theme] main.container:has(.tutorial-guide)::after{content:none}
+html[data-theme] main.container:has(.tutorial-guide) .tutorial-guide{
   position:relative;z-index:40;
 }
-html[data-theme] main.container:has(> .tutorial-guide) > .sticky-submit{
+html[data-theme] main.container:has(.tutorial-guide) > .sticky-submit{
   position:relative;bottom:auto;z-index:10;
 }
 /* Do not promote a whole parent section when its child is the target.
    Release only the ancestor stacking contexts on the focus path. */
-html[data-theme] main.container:has(> .tutorial-guide) :has(.tutorial-focus){
+html[data-theme] main.container:has(.tutorial-guide) :has(.tutorial-focus){
   z-index:auto;isolation:auto;
 }
-html[data-theme] main.container:has(> .tutorial-guide) .tutorial-focus{
+html[data-theme] main.container:has(.tutorial-guide) .tutorial-focus{
   position:relative;z-index:30;
 }
 
@@ -1589,18 +1589,18 @@ html[data-theme="panel"] .vote-area.vote-step-guess .answer-stepper span.done:no
    height, not game state. Normal-width mechanical chrome is unchanged. */
 @media(max-width:320px){
  html[data-theme="panel"] main.container > .retro-circuit-deck{display:none;margin:0}
- html[data-theme="panel"][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide)){
+ html[data-theme="panel"][data-game-screen="voting"] main.container:not(:has(.tutorial-guide)){
    padding-top:8px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:5px;align-items:start;
  }
- html[data-theme="panel"][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide)) > *{grid-column:1/-1;min-width:0}
- html[data-theme="panel"][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide)) > .topbar{
+ html[data-theme="panel"][data-game-screen="voting"] main.container:not(:has(.tutorial-guide)) > *{grid-column:1/-1;min-width:0}
+ html[data-theme="panel"][data-game-screen="voting"] main.container:not(:has(.tutorial-guide)) > .topbar{
    grid-column:1;grid-row:1;min-height:48px;margin:0 0 6px;padding:0 3px;
  }
- html[data-theme="panel"][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide)) > .topbar::after{display:none}
+ html[data-theme="panel"][data-game-screen="voting"] main.container:not(:has(.tutorial-guide)) > .topbar::after{display:none}
  html[data-theme="panel"][data-game-screen="voting"] .topbar > .brand-home{min-height:44px;padding:0;gap:5px}
  html[data-theme="panel"][data-game-screen="voting"] .topbar .brand-mark{width:30px;height:30px;min-width:30px}
  html[data-theme="panel"][data-game-screen="voting"] .topbar .brand-title{font-size:15px}
- html[data-theme="panel"][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide)) > .header-room-status{grid-column:2;grid-row:1;align-self:center;margin:0 0 6px}
+ html[data-theme="panel"][data-game-screen="voting"] main.container:not(:has(.tutorial-guide)) > .header-room-status{grid-column:2;grid-row:1;align-self:center;margin:0 0 6px}
  html[data-theme="panel"][data-game-screen="voting"] .header-room-status > .status-tag{font-size:12px;padding:5px 6px;min-height:0}
  html[data-theme="panel"][data-game-screen="voting"] #room-connection-status{padding:4px 8px;font-size:13px;line-height:1.4;margin:0 0 5px}
  html[data-theme="panel"][data-game-screen="voting"] .round-header{padding:4px;gap:4px;margin:0 0 5px;flex-wrap:wrap}
@@ -1639,34 +1639,34 @@ html[data-theme="panel"] .round-header + .progress > div{
 /* P2-01 stage 4 — desktop workspaces, scoped to actual game screens.
    Keep DOM/tab order and existing event targets. No desktop rules below 1024. */
 @media(min-width:1024px){
- html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)){
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)){
    box-sizing:border-box;width:calc(100% - 40px);max-width:1320px;
    display:grid;grid-template-columns:minmax(0, .85fr) minmax(0,1.15fr);
    grid-template-rows:repeat(19,auto);column-gap:24px;align-items:start;align-content:start;
  }
- html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > *{grid-column:1/-1;min-width:0;box-sizing:border-box}
- html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .topbar{grid-row:1}
- html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .header-room-status{grid-row:2}
- html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .retro-circuit-deck{grid-row:3}
- html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .room-look{grid-row:4}
- html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .notice{grid-row:5}
- html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .chip.mint{grid-row:6}
- html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > #room-connection-status{grid-row:7}
- html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > :is(.round-header,.progress,.voting-question,.poll-status,.vote-sync-indicator,#clock-sync-note){
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > *{grid-column:1/-1;min-width:0;box-sizing:border-box}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .topbar{grid-row:1}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .header-room-status{grid-row:2}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .retro-circuit-deck{grid-row:3}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .room-look{grid-row:4}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .notice{grid-row:5}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .chip.mint{grid-row:6}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > #room-connection-status{grid-row:7}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > :is(.round-header,.progress,.voting-question,.poll-status,.vote-sync-indicator,#clock-sync-note){
    grid-column:1;min-width:0;max-width:100%;
  }
- html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .round-header{grid-row:8;margin-top:0}
- html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .progress{grid-row:9}
- html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .voting-question{grid-row:10}
- html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .poll-status{grid-row:11}
- html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .vote-sync-indicator{grid-row:12}
- html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > #clock-sync-note{grid-row:13}
- html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > :is(.vote-area,.submitted){grid-column:2;grid-row:8/14;margin:0;min-width:0;max-width:100%}
- html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .submit-feedback{grid-column:2;grid-row:14;min-width:0}
- html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .sticky-submit{grid-column:2;grid-row:15;position:relative;bottom:auto;margin:8px 0 0;min-width:0;max-width:100%}
- html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .score-lookup{grid-row:16}
- html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > :is(.host-vote-tools,.look-up-note){grid-row:17}
- html[data-theme][data-game-screen="voting"] main.container:not(:has(> .tutorial-guide,> .tutorial-tools)) > .footer{grid-row:18}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .round-header{grid-row:8;margin-top:0}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .progress{grid-row:9}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .voting-question{grid-row:10}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .poll-status{grid-row:11}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .vote-sync-indicator{grid-row:12}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > #clock-sync-note{grid-row:13}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > :is(.vote-area,.submitted){grid-column:2;grid-row:8/14;margin:0;min-width:0;max-width:100%}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .submit-feedback{grid-column:2;grid-row:14;min-width:0}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .sticky-submit{grid-column:2;grid-row:15;position:relative;bottom:auto;margin:8px 0 0;min-width:0;max-width:100%}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .score-lookup{grid-row:16}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > :is(.host-vote-tools,.look-up-note){grid-row:17}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .footer{grid-row:18}
  /* D-02: finished screen uses a compact summary rail plus full rank workspace.
     The list remains row-major, all rows retained, no fixed-height clipping. */
  html[data-theme][data-game-screen="finished"] main.container{
@@ -1760,6 +1760,28 @@ html[data-theme="panel"] .vote-area.vote-step-choice .option.selected > span:las
 /* TUT: the minimal theme's external soft-raised shadow paints beyond the
    focused element above the viewport backdrop. Keep the gold focus outline
    and surface; suppress only that external shadow during active guidance. */
-html[data-theme="minimal"] main.container:has(> .tutorial-guide) .tutorial-focus{
+html[data-theme="minimal"] main.container:has(.tutorial-guide) .tutorial-focus{
   box-shadow:none;
+}
+
+/* TUT-LIVE-03/04: show the original explanation next to the actual control.
+   Only the two active local teaching steps use this in-flow pair. */
+html[data-theme] main.container .tutorial-guided-pair{
+  position:relative;z-index:auto;isolation:auto;display:grid;gap:8px;min-width:0;
+  margin:12px 0 16px;scroll-margin:8px;
+}
+html[data-theme] main.container .tutorial-guided-pair > .tutorial-guide{
+  margin:0;padding:10px;border-width:2px;min-width:0;
+}
+html[data-theme] .tutorial-guided-pair .tutorial-guide .tutorial-kicker{font-size:14px;line-height:1.25}
+html[data-theme] .tutorial-guided-pair .tutorial-guide .tutorial-progress{margin:5px 0;height:5px}
+html[data-theme] .tutorial-guided-pair .tutorial-guide h2{font-size:18px;line-height:1.3;margin:5px 0}
+html[data-theme] .tutorial-guided-pair .tutorial-guide p{font-size:15px;line-height:1.4;margin:0 0 5px}
+html[data-theme] .tutorial-guided-pair .tutorial-guide small{font-size:13px;line-height:1.3}
+html[data-theme] .tutorial-guided-pair .tutorial-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:7px}
+html[data-theme] .tutorial-guided-pair .tutorial-actions button{min-width:0;min-height:44px;padding:4px 5px;font-size:14px;line-height:1.25}
+html[data-theme] main.container .tutorial-guided-pair > .powerup{margin:0;min-width:0}
+html[data-theme] main.container .tutorial-guided-pair > .sticky-submit{position:relative;bottom:auto;z-index:auto;margin:0;min-width:0}
+@media(min-width:500px) and (max-height:480px){
+  html[data-theme] main.container .tutorial-guided-pair{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);align-items:center}
 }

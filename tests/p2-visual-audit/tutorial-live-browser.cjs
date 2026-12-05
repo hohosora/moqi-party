@@ -1,11 +1,11 @@
 'use strict';
 // TUT-LIVE-01/02: real input, local SDK mock only, never physical-device proof.
 const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process'),assert=require('node:assert/strict');
-const root=path.resolve(__dirname,'../..'),base='806fa64e9d17ac3aa9304993de6d6b18e3f86143',out=process.env.MOQI_OVERLAY_OUT;
+const root=path.resolve(__dirname,'../..'),base='687257d54aa014e5c55a21c2c2d78fd078b1e981',out=process.env.MOQI_OVERLAY_OUT;
 assert(out);fs.mkdirSync(out,{recursive:true});
 const git=(...args)=>cp.execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
 assert.equal(git('rev-parse','HEAD'),process.env.GITHUB_SHA);
-assert.deepEqual(git('diff','--name-only',base,'HEAD').split('\n').sort(),['app.js','ui-clarity.css','index.html','.github/workflows/p2-tutorial-overlay-fix.yml','tests/p2-visual-audit/tutorial-live-browser.cjs'].sort());
+assert.deepEqual(git('diff','--name-only',base,'HEAD').split('\n').sort(),['app.js','ui-clarity.css','index.html','tests/p2-visual-audit/tutorial-live-browser.cjs'].sort());
 let expectedIndex=cp.execFileSync('git',['show',base+':index.html'],{cwd:root,encoding:'utf8'});
 for(const p of ['app.js','ui-clarity.css'])expectedIndex=expectedIndex.replace(p+'?v=git-'+git('rev-parse',base+':'+p),p+'?v=git-'+git('hash-object',p));
 assert.equal(fs.readFileSync(path.join(root,'index.html'),'utf8'),expectedIndex);
@@ -60,11 +60,38 @@ async function main(){
      assert(+s.guideZ>+s.maskStyle.z&&+s.targetZ>+s.maskStyle.z);
      assert(s.docWidth<=s.viewport.w+1,'horizontal overflow');
     };
+    const checkText=async(step)=>{
+     const info=await page.evaluate(()=>{
+      const guide=document.querySelector('.tutorial-guide'),vv=visualViewport,v={x:vv?.offsetLeft||0,y:vv?.offsetTop||0,w:vv?.width||innerWidth,h:vv?.height||innerHeight};
+      const inspect=e=>{if(!e)return null;const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;return {text:e.textContent,x,y,visible:r.width>0&&r.height>0&&r.left>=v.x-1&&r.right<=v.x+v.w+1&&r.top>=v.y-1&&r.bottom<=v.y+v.h+1,hit:e.contains(document.elementFromPoint(x,y)),checked:e.checked,disabled:e.disabled}};
+      return {step:guide?.dataset.tutorialStep,kicker:inspect(guide?.querySelector('.tutorial-kicker')),title:inspect(guide?.querySelector('h2')),body:inspect(guide?.querySelector('p')),next:inspect(guide?.querySelector('[data-action="tutorial-continue"]')),skip:inspect(guide?.querySelector('[data-action="tutorial-skip-step"]')),check:inspect(document.getElementById('double')),power:inspect(document.querySelector('.powerup')),submit:inspect(document.querySelector('[data-action="submit"]')),timer:document.querySelector('#timer')?.getAttribute('aria-label')};
+     });
+     const expected=step==='double'?['雙倍王牌（選用）','每場只能用一次。猜中熱門或冷門時加倍，猜錯也會消耗；不加倍連勝分。你可以勾選，也可以保留。','4 / 8']:['確認送出才算完成','選好兩個答案後，按確認送出。畫面顯示答案已成功送達，才代表完成本題。','5 / 8'];
+     assert.equal(info.step,step);assert(info.kicker.text.includes(expected[2]));
+     assert.equal(info.title.text,expected[0]);assert.equal(info.body.text,expected[1]);
+     for(const k of ['kicker','title','body'])assert(info[k].visible&&info[k].hit,'guide not fully visible '+step+' '+k+' '+JSON.stringify(info));
+     assert.equal(info.timer,'教學暫停');
+     if(step==='double'){assert(info.check.visible&&info.check.hit&&!info.check.disabled);assert(info.power.visible);assert(info.submit.disabled,'early submit must be disabled');assert(info.next.visible&&info.next.hit);}
+     else assert(info.submit.visible&&info.submit.hit&&!info.submit.disabled);
+     entry.observations.push({tag:'text-'+step,...info});
+     console.log('TUT_LIVE_TEXT '+JSON.stringify({label,step,info}));
+     return info;
+    };
+    const pointPress=async p=>mobile?page.touchscreen.tap(p.x,p.y):page.mouse.click(p.x,p.y);
+    const doubleCheck=async(tag,leaveChecked=false,skip=false)=>{
+     await settled();await page.waitForTimeout(200);
+     const s=await state();checkMask(s);assert.equal(s.step,'double');assert(s.targetVisible&&s.hit);
+     const info=await checkText('double');assert.equal(info.check.checked,false);
+     await page.screenshot({path:path.join(out,label+'-'+tag+'-double.png'),animations:'disabled',scale:'css'});
+     await pointPress(info.check);const checked=await checkText('double');assert.equal(checked.check.checked,true);
+     if(!leaveChecked){await pointPress(checked.check);assert.equal((await checkText('double')).check.checked,false);}
+     const final=await checkText('double');await pointPress(skip?final.skip:final.next);
+    };
     const observe=async(tag,mustSee=true)=>{
      await settled();await page.waitForTimeout(200);
      const s=await state();entry.observations.push({tag,...s});checkMask(s);
      assert.equal(s.step,'submit');assert.equal(s.targetAction,'submit');
-     if(mustSee)assert(s.targetVisible&&s.hit,'submit not visible/hittable without scrolling '+JSON.stringify(s));
+     if(mustSee){assert(s.targetVisible&&s.hit,'submit not visible/hittable without scrolling '+JSON.stringify(s));await checkText('submit');}
      return s;
     };
     // Screenshot the actual mask on/off/repeat, with identical geometry.
@@ -104,8 +131,7 @@ async function main(){
     if(theme!=='party'){await tap('open-host');await tap('choose-host-custom');await press(page.locator('[data-action="choose-theme"][data-theme-id="'+theme+'"]'));await tap('brand-home');}
     await page.waitForFunction(t=>document.documentElement.dataset.theme===t,theme);
     await tap('demo');await tap('tutorial-continue');await press(page.locator('[data-choice="0"]'));await press(page.locator('[data-guess="1"]'));
-    assert.equal(await page.locator('.tutorial-guide').getAttribute('data-tutorial-step'),'double');
-    await tap('tutorial-continue');
+    await doubleCheck('first',theme==='panel');
     // No locator scroll, click, or scripted scroll before this assertion.
     await observe('auto-submit');await capture('auto-submit');
     await page.setViewportSize({width,height:viewport.height-120});await observe('short');await capture('short');
@@ -113,9 +139,9 @@ async function main(){
     await page.setViewportSize(viewport);const current=await observe('restored');
     const x=current.target.x+current.target.w/2,y=current.target.y+current.target.h/2;
     if(mobile)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);
-    await page.locator('[data-tutorial-step="wait"]').waitFor();assert.equal(await page.locator('.tutorial-focus').count(),1);
+    await page.locator('[data-tutorial-step="wait"]').waitFor();assert.equal(await page.locator('.tutorial-focus').count(),1);assert.equal(await page.locator('#timer').getAttribute('aria-label'),'教學暫停');await tap('tutorial-continue');assert.notEqual(await page.locator('#timer').getAttribute('aria-label'),'教學暫停');
     await tap('tutorial-exit');await page.locator('.simple-home-hero').waitFor();assert.equal((await state()).maskCount,0);
-    await tap('demo');await tap('tutorial-continue');await press(page.locator('[data-choice="0"]'));await press(page.locator('[data-guess="1"]'));await tap('tutorial-continue');await observe('second-auto');
+    await tap('demo');await tap('tutorial-continue');await press(page.locator('[data-choice="0"]'));await press(page.locator('[data-guess="1"]'));await doubleCheck('second',false,true);await observe('second-auto');
     // User interaction cancels following. Scroll manually to inspect the
     // guide and all edges; this is AFTER the actual auto-scroll assertions.
     if(engine==='webkit'&&mobile){
@@ -150,6 +176,8 @@ async function main(){
     await page.setViewportSize({width,height:viewport.height-40});await settled();await page.waitForTimeout(200);assert((await state()).scrollY<5,'resize stole user scroll');
     await tap('tutorial-skip-all');assert.equal((await state()).maskCount,0);assert.equal(await page.locator('.tutorial-focus').count(),0);
     await tap('tutorial-help');await observe('help-submit');await tap('tutorial-exit');await page.locator('.simple-home-hero').waitFor();assert.equal((await state()).maskCount,0);
+    await tap('demo');await tap('tutorial-continue');await press(page.locator('[data-choice="0"]'));await press(page.locator('[data-guess="1"]'));await settled();await page.waitForTimeout(200);await checkText('double');
+    await tap('tutorial-skip-all');assert.equal((await state()).maskCount,0);assert.equal(await page.locator('[data-action="submit"]').isEnabled(),true);await tap('submit');assert.equal(await page.locator('.submitted').count(),1);await tap('tutorial-exit');await page.locator('.simple-home-hero').waitFor();
     for(const k of ['top','bottom','left','right','outside','guide','target']){
      const sum=entry.samples.reduce((a,r)=>({pass:a.pass+r.counts[k].pass,total:a.total+r.counts[k].total}),{pass:0,total:0});
      assert(sum.total>=20&&sum.pass/sum.total>=.95,label+' missing/failed '+k+' '+JSON.stringify(sum));

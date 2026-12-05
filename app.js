@@ -900,7 +900,7 @@
       task=`<section class="vote-area one-step vote-step-choice"><div class="answer-stepper" role="group" aria-label="第一步：選自己的答案"><span class="current" aria-current="step">① 選自己</span><span>② 猜大家</span></div><h2 class="vote-label">如果是你，你會選哪一個？</h2><p class="vote-tip">選自己不直接得分，放心選你真正喜歡的答案。點一下進入下一步。</p>${choiceButtons('choice',state.choice,q)}</section>`;
     }else if(!locked){
       task=`<section class="vote-area one-step vote-step-guess"><div class="answer-stepper" role="group" aria-label="第二步：猜大家的答案"><span class="done">✓ 已選自己</span><span class="current" aria-current="step">② 猜大家</span></div><div class="self-selection"><span><small>你選的是</small><strong>${esc(q.a[state.choice])}</strong></span><button class="btn dark small-btn" data-action="edit-choice">修改</button></div><h2 class="vote-label">你猜哪個選項會最多票或最少票？</h2><p class="vote-tip">只能猜一個：最多票 +100，非零最少票 +40，其餘 +0。</p>${choiceButtons('guess',state.guess,q)}<label class="powerup compact-powerup"><input type="checkbox" id="double" ${state.double?'checked':''} ${!hasDouble()||state.voteSubmitState==='sending'?'disabled':''}><span><b>🃏 ${hasDouble()?'使用雙倍王牌':'雙倍王牌已用完'}</b><small>${hasDouble()?'猜中熱門 +200／冷門 +80；猜錯也會用掉':'繼續作答就好'}</small></span></label></section><div class="submit-feedback ${state.voteSubmitState==='sending'?'is-sending':state.voteSubmitState==='error'?'is-error':'is-ready'}" role="status" aria-live="polite">${state.voteSubmitState==='sending'?'⏳ 正在送出，請保持網頁開啟…':state.voteSubmitState==='error'?'⚠️ 上次未送達，答案已保留，請再按送出。':state.guess===null?'請先選擇預測答案':'✅ 已選好答案，最後要按下「確認送出」才算完成！'}</div>
-      <div class="sticky-submit"><button class="btn full" data-action="submit" ${state.guess===null||state.voteSubmitState==='sending'?'disabled':''}>${state.voteSubmitState==='sending'?'⏳ 正在送出…':state.guess===null?'請先選一個預測答案':'✅ 確認送出答案（完成作答）'}</button></div>`;
+      <div class="sticky-submit"><button class="btn full" data-action="submit" ${state.guess===null||state.voteSubmitState==='sending'||tutorialBeforeSubmit()?'disabled':''}>${state.voteSubmitState==='sending'?'⏳ 正在送出…':state.guess===null?'請先選一個預測答案':'✅ 確認送出答案（完成作答）'}</button></div>`;
     }
     return surface(`${roundHeader()}<section class="space-top question-card voting-question"><div class="q-label">😈 靈魂拷問 • 第 ${state.room.roundIndex+1} 題</div><div class="question-text">${esc(q.q)}</div></section>
       <div class="poll-status"><span id="vote-count" aria-live="polite">${voteProgressText(count,n)}</span><span class="timer ${!unsynced&&remaining<=10?'urgent':''}" id="timer" role="timer" aria-label="${unsynced?clockStatusText():tutorialActive()&&state.tutorial.pausedAt!==null?'教學暫停':`倒數計時，剩餘 ${remaining} 秒`}"><span class="timer-caption" aria-hidden="true">倒數計時</span><strong class="timer-digits">${unsynced?clockStatusText():tutorialActive()&&state.tutorial.pausedAt!==null?'⏸ 教學暫停':`⏱ ${remaining} 秒`}</strong></span></div>
@@ -1080,6 +1080,7 @@
     final:{n:8,title:'教學完成：看最終排名',body:'排行榜顯示整場總分。正式多人遊戲由主持人推進題目，你只需作答、等待、看結果及與朋友分享。',target:'.rank-list'}
   };
   function tutorialActive(){return state.mode==='demo'&&Boolean(state.tutorial);}
+  function tutorialBeforeSubmit(){return tutorialActive()&&state.tutorial.enabled&&state.room.roundIndex===0&&state.tutorial.step!=='submit';}
   function tutorialControls(){
     if(!tutorialActive())return '';
     const t=state.tutorial,s=TUTORIAL_STEPS[t.step];
@@ -1098,7 +1099,8 @@
     tutorialSubmitFollow.stop();tutorialSubmitFollow=null;
   }
   function followTutorialSubmit(tutorial){
-    if(tutorialSubmitFollow?.tutorial===tutorial)return;
+    const step=tutorial.step;
+    if(tutorialSubmitFollow?.tutorial===tutorial&&tutorialSubmitFollow.step===step)return;
     stopTutorialSubmitFollow();
     const viewport=window.visualViewport;
     let frame=0,stopped=false,initial=true;
@@ -1111,12 +1113,12 @@
     };
     const align=()=>{
       frame=0;
-      if(stopped||!tutorialActive()||state.tutorial!==tutorial||!tutorial.open||tutorial.step!=='submit'){cancel();return;}
-      const button=$app.querySelector('.tutorial-focus[data-action="submit"]');
-      if(!button)return;
-      const rect=button.getBoundingClientRect(),top=viewport?.offsetTop||0,height=viewport?.height||window.innerHeight;
-      // On first entry center the button; later only correct a viewport
-      // resize which actually hides it. Any user input ends auto-follow.
+      if(stopped||!tutorialActive()||state.tutorial!==tutorial||!tutorial.open||tutorial.step!==step){cancel();return;}
+      const pair=$app.querySelector('.tutorial-guided-pair');
+      if(!pair)return;
+      const rect=pair.getBoundingClientRect(),top=viewport?.offsetTop||0,height=viewport?.height||window.innerHeight;
+      // Center the explanation AND its real target together. Later only
+      // correct a viewport resize that hides the pair; user input cancels.
       if(initial||rect.top<top+8||rect.bottom>top+height-8){
         initial=false;
         window.scrollTo({top:Math.max(0,window.scrollY+rect.top-top-Math.max(0,(height-rect.height)/2)),behavior:'auto'});
@@ -1127,7 +1129,7 @@
       cancelAnimationFrame(frame);
       frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(align);});
     }
-    tutorialSubmitFollow={tutorial,stop:cancel};
+    tutorialSubmitFollow={tutorial,step,stop:cancel};
     window.addEventListener('resize',queue);
     viewport?.addEventListener('resize',queue);
     for(const type of ['pointerdown','touchstart','wheel','keydown'])window.addEventListener(type,cancel,{capture:true,passive:true});
@@ -1145,10 +1147,19 @@
       tutorialBackdrop.setAttribute('aria-hidden','true');
       document.body.append(tutorialBackdrop);
     }
-    const target=$app.querySelector(TUTORIAL_STEPS[state.tutorial.step]?.target||'.tutorial-welcome');
+    const step=state.tutorial.step,target=$app.querySelector(TUTORIAL_STEPS[step]?.target||'.tutorial-welcome');
     if(target)target.classList.add('tutorial-focus');
-    if(state.tutorial.step==='submit'&&target)followTutorialSubmit(state.tutorial);
-    else stopTutorialSubmitFollow();
+    if((step==='double'||step==='submit')&&target){
+      // Keep one original guide and one original control. Move them together
+      // within this local tutorial render, never clone inputs or handlers.
+      const guide=$app.querySelector('.tutorial-guide');
+      const control=step==='double'?target:target.closest('.sticky-submit');
+      const anchor=step==='double'?target.closest('.vote-area'):control;
+      const pair=document.createElement('div');pair.className='tutorial-guided-pair';
+      if(step==='double')anchor.after(pair);else anchor.before(pair);
+      pair.append(guide,control);
+      followTutorialSubmit(state.tutorial);
+    }else stopTutorialSubmitFollow();
   }
   function tutorialPause(){const t=state.tutorial;if(t.pausedAt===null)t.pausedAt=Date.now();}
   function tutorialResume(){
@@ -1198,7 +1209,7 @@
     if(!tutorialActive())return;
     const t=state.tutorial,r=state.room;
     const step=r.phase==='lobby'?'welcome':r.phase==='finished'?'final':r.phase==='reveal'?'result':myVote()?'wait':state.choice===null||state.voteStep==='choice'?'choice':state.guess===null?'guess':t.step==='double'?'double':'submit';
-    tutorialShow(step);render();if(step!=='submit')window.scrollTo(0,0);
+    tutorialShow(step);render();if(step!=='submit'&&step!=='double')window.scrollTo(0,0);
   }
   function tutorialTick(){
     if(!tutorialActive())return;
@@ -2026,7 +2037,7 @@
     else await L.updateDoc(roomRef(state.roomCode),patch);
   }
   async function submitVote(){
-    if(state.room.phase!=='voting'||voteInputLocked())return;
+    if(state.room.phase!=='voting'||voteInputLocked()||tutorialBeforeSubmit())return;
     if(!onlineReady(true))throw new Error('目前正在同步，請等待連線恢復後再作答。');
     if(state.choice===null||state.guess===null)throw new Error('請完成自己的答案，以及猜全場最多人選的答案。');
     if(state.mode==='online'&&state.room.votePrivacy!==1&&Date.now()>state.room.deadline+3000)throw new Error('作答時間已到，等主持人公布答案吧！');
@@ -2245,7 +2256,7 @@
   document.addEventListener('click',async e=>{
     const c=e.target.closest('[data-choice]'),g=e.target.closest('[data-guess]');
     if(c && !state.busy && !voteInputLocked()){state.choice=Number(c.dataset.choice);state.voteStep='guess';if(tutorialActive())tutorialGuideForAction('guess');render();window.scrollTo(0,0);return;}
-    if(g && !state.busy && !voteInputLocked()){const firstGuess=state.guess===null;state.guess=Number(g.dataset.guess);if(tutorialActive()&&firstGuess)tutorialGuideForAction('double');render();if(tutorialActive()&&state.tutorial.open)window.scrollTo(0,0);return;}
+    if(g && !state.busy && !voteInputLocked()){const firstGuess=state.guess===null;state.guess=Number(g.dataset.guess);if(tutorialActive()&&(firstGuess||state.tutorial.step==='guess'))tutorialGuideForAction('double');render();if(tutorialActive()&&state.tutorial.open&&state.tutorial.step!=='double')window.scrollTo(0,0);return;}
     const b=e.target.closest('[data-action]');if(!b||state.busy)return;
     const action=b.dataset.action;
     if(tutorialActive()){
