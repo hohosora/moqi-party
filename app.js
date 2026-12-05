@@ -999,7 +999,7 @@
     document.documentElement.style.setProperty('--m-hue',String(activeMinimalHue()));
     const metaThemeColor=document.querySelector('meta[name="theme-color"]');
     if(metaThemeColor)metaThemeColor.setAttribute('content',activeTheme()==='panel'?'#f76a12':'#121028');
-    if(!state.mode || !state.room) {$app.innerHTML=state.page==='manager'?renderManager():state.page==='host'?renderHost():state.page==='quick-host'?renderQuickHost():state.page==='host-choice'?renderHostChoice():state.page==='join'?renderJoin():renderHome();decorateVisibleEmoji($app);if(state.createProgress)updateCreateProgress();return;}
+    if(!state.mode || !state.room) {$app.innerHTML=state.page==='manager'?renderManager():state.page==='host'?renderHost():state.page==='quick-host'?renderQuickHost():state.page==='host-choice'?renderHostChoice():state.page==='join'?renderJoin():renderHome();decorateVisibleEmoji($app);applyTutorialFocus();if(state.createProgress)updateCreateProgress();return;}
     // 每次新題啟動時，先顯示題目，不沿用上一題或等候室留在頁面底部的位置。
     // 以「房間＋題號」辨識，只捲動一次；同一題收到其他玩家的票數時不干擾目前閱讀位置。
     const questionKey=state.room.phase==='voting'? `${state.mode}:${state.roomCode}:${state.room.roundIndex}` :null;
@@ -1090,10 +1090,65 @@
   function renderTutorialLobby(){
     return surface('<section class="card tutorial-welcome section-gap"><h1 class="page-title">歡迎來到新手教學！</h1><p class="subhead">你是一位普通玩家，虛擬主持人負責開局、開獎及切題。</p><div class="avatars space-top">'+playerPills()+'</div><p class="fineprint">3 題練習 · 每題 20 秒 · 首次操作引導時不計時 · 不連線、不需要房號。</p></section>','<span class="status-tag">教學練習</span>');
   }
+  // The local tutorial has its own root-level paint layer, independent of
+  // the theme chassis and of the mobile browser's changing viewport height.
+  let tutorialBackdrop=null,tutorialSubmitFollow=null;
+  function stopTutorialSubmitFollow(){
+    if(!tutorialSubmitFollow)return;
+    tutorialSubmitFollow.stop();tutorialSubmitFollow=null;
+  }
+  function followTutorialSubmit(tutorial){
+    if(tutorialSubmitFollow?.tutorial===tutorial)return;
+    stopTutorialSubmitFollow();
+    const viewport=window.visualViewport;
+    let frame=0,stopped=false,initial=true;
+    const cancel=()=>{
+      if(stopped)return;
+      stopped=true;cancelAnimationFrame(frame);
+      window.removeEventListener('resize',queue);
+      viewport?.removeEventListener('resize',queue);
+      for(const type of ['pointerdown','touchstart','wheel','keydown'])window.removeEventListener(type,cancel,true);
+    };
+    const align=()=>{
+      frame=0;
+      if(stopped||!tutorialActive()||state.tutorial!==tutorial||!tutorial.open||tutorial.step!=='submit'){cancel();return;}
+      const button=$app.querySelector('.tutorial-focus[data-action="submit"]');
+      if(!button)return;
+      const rect=button.getBoundingClientRect(),top=viewport?.offsetTop||0,height=viewport?.height||window.innerHeight;
+      // On first entry center the button; later only correct a viewport
+      // resize which actually hides it. Any user input ends auto-follow.
+      if(initial||rect.top<top+8||rect.bottom>top+height-8){
+        initial=false;
+        window.scrollTo({top:Math.max(0,window.scrollY+rect.top-top-Math.max(0,(height-rect.height)/2)),behavior:'auto'});
+      }
+    };
+    function queue(){
+      if(stopped)return;
+      cancelAnimationFrame(frame);
+      frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(align);});
+    }
+    tutorialSubmitFollow={tutorial,stop:cancel};
+    window.addEventListener('resize',queue);
+    viewport?.addEventListener('resize',queue);
+    for(const type of ['pointerdown','touchstart','wheel','keydown'])window.addEventListener(type,cancel,{capture:true,passive:true});
+    queue();
+  }
   function applyTutorialFocus(){
-    if(!tutorialActive()||!state.tutorial.open)return;
+    const open=tutorialActive()&&state.tutorial.open&&Boolean($app.querySelector('.tutorial-guide'));
+    if(!open){
+      stopTutorialSubmitFollow();
+      tutorialBackdrop?.remove();tutorialBackdrop=null;return;
+    }
+    if(!tutorialBackdrop){
+      tutorialBackdrop=document.createElement('div');
+      tutorialBackdrop.className='tutorial-viewport-backdrop';
+      tutorialBackdrop.setAttribute('aria-hidden','true');
+      document.body.append(tutorialBackdrop);
+    }
     const target=$app.querySelector(TUTORIAL_STEPS[state.tutorial.step]?.target||'.tutorial-welcome');
     if(target)target.classList.add('tutorial-focus');
+    if(state.tutorial.step==='submit'&&target)followTutorialSubmit(state.tutorial);
+    else stopTutorialSubmitFollow();
   }
   function tutorialPause(){const t=state.tutorial;if(t.pausedAt===null)t.pausedAt=Date.now();}
   function tutorialResume(){
@@ -1143,7 +1198,7 @@
     if(!tutorialActive())return;
     const t=state.tutorial,r=state.room;
     const step=r.phase==='lobby'?'welcome':r.phase==='finished'?'final':r.phase==='reveal'?'result':myVote()?'wait':state.choice===null||state.voteStep==='choice'?'choice':state.guess===null?'guess':t.step==='double'?'double':'submit';
-    tutorialShow(step);render();window.scrollTo(0,0);
+    tutorialShow(step);render();if(step!=='submit')window.scrollTo(0,0);
   }
   function tutorialTick(){
     if(!tutorialActive())return;

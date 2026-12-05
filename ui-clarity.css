@@ -1415,11 +1415,14 @@ html[data-theme] [data-large-list="named"] .named-vote-entry{min-width:0;max-wid
 
 /* P2-01 stage 1: UI-G-01/G-02 — local tutorial, never a modal or a new input gate.
    Keep the same in-flow guide and exact focus target above a viewport backdrop.
-   A body-level pseudo-element avoids the mechanical chassis' clipping and
-   stacking context, and is removed automatically when the guide is removed. */
-html[data-theme] body:has(#app main.container > .tutorial-guide)::after{
-  content:"";display:block;position:fixed;inset:0;z-index:20;
-  width:auto;height:100vh;height:100dvh;min-height:100%;
+   A real root-level fixed layer, with overscan and the large viewport
+   minimum, avoids pseudo-element clipping during mobile browser resizing.
+   It never receives input and is removed when the guide closes. */
+html[data-theme]:has(#app main.container > .tutorial-guide){scroll-behavior:auto}
+html[data-theme] body > .tutorial-viewport-backdrop{
+  position:fixed;inset:-32px;z-index:20;
+  min-width:calc(100vw + 64px);min-height:calc(100vh + 64px);
+  min-height:calc(100lvh + 64px);
   background:#000;opacity:.6;will-change:opacity;pointer-events:none;
 }
 html[data-theme] main.container:has(> .tutorial-guide){
