@@ -13,12 +13,15 @@ const source=fs.readFileSync(path.join(root,'tests/host-create-browser.cjs'),'ut
 assert.equal(source.split(marker).length,2);
 async function main(){
  const {webkit}=require('playwright'),results=[],failures=[],errors=[],out=process.env.MOQI_OVERLAY_OUT;
+ const webkitMobileOnly=process.env.MOQI_TUT_LIVE_WEBKIT_MOBILE_ONLY==='1';
  const allowed=new Set(['index.html','app.js','styles.css','retro-mechanical.css','ui-clarity.css','emoji-compat.js','assets/white-dog-hd.svg','assets/white-dog-pixel-hd.svg','assets/white-dog.webp']);
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
  try{
  for(const [engine,kind] of [['webkit',webkit],['chromium',chromium]]){
+  if(webkitMobileOnly&&engine!=='webkit')continue;
   const browser=await kind.launch(engine==='chromium'?{headless:true,args:['--no-sandbox']}:{headless:true});
   try{for(const theme of ['party','panel','minimal'])for(const width of [320,390,1280]){
+   if(webkitMobileOnly&&width>=1000)continue;
    const mobile=width<1000,viewport={width,height:width===320?568:width===390?844:800};
    const context=await browser.newContext({viewport,screen:viewport,isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce'});
    const page=await context.newPage(),label=engine+'-'+theme+'-'+width,entry={label,observations:[],samples:[]};
@@ -115,7 +118,34 @@ async function main(){
     await tap('demo');await tap('tutorial-continue');await press(page.locator('[data-choice="0"]'));await press(page.locator('[data-guess="1"]'));await tap('tutorial-continue');await observe('second-auto');
     // User interaction cancels following. Scroll manually to inspect the
     // guide and all edges; this is AFTER the actual auto-scroll assertions.
-    await page.mouse.wheel(0,-3000);await page.evaluate(()=>window.scrollTo({top:0,behavior:'auto'}));await settled();
+    if(engine==='webkit'&&mobile){
+     // Mobile WebKit has no mouse wheel support. Use a real trusted touch
+     // at a noninteractive point, not a synthetic DOM event or a control.
+     // The existing manual-view scroll below is intentionally AFTER both
+     // independent auto-submit checks; it cannot satisfy either of them.
+     const point=await page.evaluate(()=>{
+      const blocked='button,a,input,select,textarea,label,summary,[role="button"],[data-action],[data-choice],[data-guess],[contenteditable]';
+      for(const x of [8,innerWidth-8,Math.floor(innerWidth/2)]){
+       for(const y of [8,Math.floor(innerHeight/4),Math.floor(innerHeight/2),Math.floor(innerHeight*3/4),innerHeight-8]){
+        const e=document.elementFromPoint(x,y);
+        if(e&&!e.closest(blocked)){
+         window.__tutLiveTrustedTouch=false;
+         window.addEventListener('touchstart',event=>{window.__tutLiveTrustedTouch=event.isTrusted;},{capture:true,once:true,passive:true});
+         return {x,y,tag:e.tagName};
+        }
+       }
+      }
+      return null;
+     });
+     assert(point,'no inert visible point for trusted touch');
+     await page.touchscreen.tap(point.x,point.y);
+     const trusted=await page.evaluate(()=>window.__tutLiveTrustedTouch===true);
+     assert(trusted,'mobile WebKit touchstart must be trusted');
+     const afterTouch=await state();assert.equal(afterTouch.step,'submit');assert.equal(afterTouch.targetAction,'submit');
+     entry.touchCancellation={point,trusted,step:afterTouch.step};
+     console.log('TUT_LIVE_TRUSTED_TOUCH '+JSON.stringify({label,...entry.touchCancellation}));
+    }else await page.mouse.wheel(0,-3000);
+    await page.evaluate(()=>window.scrollTo({top:0,behavior:'auto'}));await settled();
     await capture('user-top');const top=await state();assert(top.scrollY<5);
     await page.setViewportSize({width,height:viewport.height-40});await settled();await page.waitForTimeout(200);assert((await state()).scrollY<5,'resize stole user scroll');
     await tap('tutorial-skip-all');assert.equal((await state()).maskCount,0);assert.equal(await page.locator('.tutorial-focus').count(),0);
@@ -129,7 +159,7 @@ async function main(){
    }catch(e){failures.push({label,error:String(e)});console.error('TUT_LIVE_FAIL '+JSON.stringify(failures.at(-1)));}finally{await context.close();}
   }}finally{await browser.close();}
  }
- assert.deepEqual(errors,[]);assert.deepEqual(failures,[]);assert.equal(results.filter(r=>r.pass).length,18);console.log('TUT_LIVE_DIRECTED_PASS 18/18; local Chromium/WebKit only');
+ assert.deepEqual(errors,[]);assert.deepEqual(failures,[]);const expected=webkitMobileOnly?6:18;assert.equal(results.length,expected);assert.equal(results.filter(r=>r.pass).length,expected);console.log('TUT_LIVE_DIRECTED_PASS '+expected+'/'+expected+'; local '+(webkitMobileOnly?'mobile WebKit':'Chromium/WebKit')+' only');
  }finally{fs.writeFileSync(path.join(out,'tutorial-live-evidence.json'),JSON.stringify({head:process.env.GITHUB_SHA,scope:'offline SDK mock; browser emulation not physical device',results,failures,errors},null,2));await new Promise(r=>server.close(r));}
 }
 try{fs.writeFileSync(temp,source.split(marker)[0]+'\n('+main.toString()+')().catch(e=>{console.error(e);server.close();process.exitCode=1});\n',{flag:'wx'});cp.execFileSync(process.execPath,[temp],{cwd:root,stdio:'inherit',timeout:14*60*1000});}finally{fs.rmSync(temp,{force:true});}
