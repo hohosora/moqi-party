@@ -45,7 +45,9 @@ async function main(){
   for(const reloadStage of ['before-submit','pending-absent','committed-no-ack','after-ack'])privateCases.push({width:390,host:false,privateRoom:true,theme:'party',reloadStage});
   for(const theme of ['party','panel','minimal'])for(const capacity of [30,50])for(const host of [true,false])privateCases.push({width:320,host,privateRoom:true,theme,capacity,largeRoom:true});
   for(const capacity of [30,50])privateCases.push({width:390,host:false,privateRoom:true,capacity,slaCase:true});
-  for(const {width,host,privateRoom=false,theme='party',lateClock=false,exhaustedClock=false,joinDenied=false,reloadStage=null,capacity=20,largeRoom=false,slaCase=false} of [{width:390,host:false},{width:1280,host:false},{width:390,host:true},...privateCases]){
+  const cases=process.env.MOQI_R30_DIRECTED==='1'?privateCases.filter(c=>c.capacity===30&&(c.largeRoom||c.slaCase)):[{width:390,host:false},{width:1280,host:false},{width:390,host:true},...privateCases];
+  if(process.env.MOQI_R30_DIRECTED==='1')assert.equal(cases.length,7);
+  for(const {width,host,privateRoom=false,theme='party',lateClock=false,exhaustedClock=false,joinDenied=false,reloadStage=null,capacity=20,largeRoom=false,slaCase=false} of cases){
    const ctx=await browser.newContext({viewport:{width,height:844}}),page=await ctx.newPage(),errors=[];
    page.on('pageerror',e=>errors.push(String(e)));
    await ctx.addInitScript(({host,privateRoom,theme,lateClock,exhaustedClock,joinDenied,capacity,largeRoom,slaCase})=>{

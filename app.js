@@ -1363,7 +1363,7 @@
   const P3_ADMISSION_READS_ENABLED=true;
   const P3_ADMISSION_CREATE_ENABLED=true;
   // Public build remains 20. The administrator's Rules are authoritative.
-  const P3_PUBLIC_CAPACITY=20;
+  const P3_PUBLIC_CAPACITY=30;
   function p3Capacity(data){
     const cap=data&&Object.hasOwn(data,'maxPlayers')?data.maxPlayers:20;
     if(![20,30,50].includes(cap))throw new Error('房間容量設定異常，請使用最新版重試。');
