@@ -1402,3 +1402,386 @@ html[data-theme="minimal"] .result-bar .bar-track .bar-text{color:#101416}
 .named-vote-answer{display:grid;gap:3px}.named-vote-answer b{font-size:.85em}.named-vote-panel button{white-space:normal;overflow-wrap:anywhere;min-height:44px}
 .vote-privacy-notice{margin:12px 0;overflow-wrap:anywhere}
 @media(max-width:560px){.named-vote-entry{grid-template-columns:minmax(0,1fr);gap:5px}}
+
+/* P1 large rooms: retain every participant; isolate vertical list scrolling. */
+html[data-theme] [data-large-list]{box-sizing:border-box;max-width:100%;min-width:0;max-height:clamp(220px,46vh,440px);overflow-y:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable;}
+html[data-theme] [data-large-list]:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+html[data-theme] [data-large-list="roster"]{align-content:flex-start;align-items:flex-start;}
+html[data-theme] [data-large-list="roster"] .avatar-pill{max-width:100%;min-width:0;flex-wrap:wrap;}
+html[data-theme] [data-large-list="roster"] .avatar-name{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal;}
+html[data-theme] [data-large-list="ranking"] .rank-name{min-width:0;overflow-wrap:anywhere;white-space:normal;}
+html[data-theme] [data-large-list="ranking"] .rank-points{flex-shrink:0;max-width:45%;overflow-wrap:anywhere;white-space:normal;}
+html[data-theme] [data-large-list="named"] .named-vote-entry{min-width:0;max-width:100%;}
+
+/* P2-01 stage 1: UI-G-01/G-02 — local tutorial, never a modal or a new input gate.
+   Keep the same in-flow guide and exact focus target above a viewport backdrop.
+   A real root-level fixed layer, with overscan and the large viewport
+   minimum, avoids pseudo-element clipping during mobile browser resizing.
+   It never receives input and is removed when the guide closes. */
+html[data-theme]:has(#app main.container > .tutorial-guide){scroll-behavior:auto}
+html[data-theme] body > .tutorial-viewport-backdrop{
+  position:fixed;inset:-32px;z-index:20;
+  min-width:calc(100vw + 64px);min-height:calc(100vh + 64px);
+  min-height:calc(100lvh + 64px);
+  background:#000;opacity:.6;will-change:opacity;pointer-events:none;
+}
+html[data-theme] main.container:has(.tutorial-guide){
+  z-index:auto;isolation:auto;
+}
+html[data-theme] main.container:has(.tutorial-guide)::after{content:none}
+html[data-theme] main.container:has(.tutorial-guide) .tutorial-guide{
+  position:relative;z-index:40;
+}
+html[data-theme] main.container:has(.tutorial-guide) > .sticky-submit{
+  position:relative;bottom:auto;z-index:10;
+}
+/* Do not promote a whole parent section when its child is the target.
+   Release only the ancestor stacking contexts on the focus path. */
+html[data-theme] main.container:has(.tutorial-guide) :has(.tutorial-focus){
+  z-index:auto;isolation:auto;
+}
+html[data-theme] main.container:has(.tutorial-guide) .tutorial-focus{
+  position:relative;z-index:30;
+}
+
+/* UI-G-08 — intrinsic sizing, never hide overflowing functional content.
+   390px is included because the frozen audit found overflow there too. */
+@media(max-width:390px){
+  html[data-theme] main.container{
+    box-sizing:border-box;min-width:0;max-width:100%;
+  }
+  html[data-theme] main.container > :is(.card,.vote-area,.voting-question,.host-vote-tools,.score-lookup,.sticky-submit,.submit-feedback,.poll-status,.vote-sync-indicator,.round-header){
+    box-sizing:border-box;min-width:0;max-width:100%;
+  }
+  html[data-theme] .one-step .option-grid{
+    grid-template-columns:minmax(0,1fr);min-width:0;max-width:100%;
+  }
+  html[data-theme] .one-step .option{
+    box-sizing:border-box;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;
+  }
+  html[data-theme] .one-step .option > span:last-child,
+  html[data-theme] .voting-question .question-text,
+  html[data-theme] .self-selection > span,
+  html[data-theme] .self-selection strong,
+  html[data-theme] .powerup > span,
+  html[data-theme] .host-vote-tools > summary,
+  html[data-theme] .host-vote-tools .fineprint,
+  html[data-theme] .submitted p,
+  html[data-theme] .rank-name,
+  html[data-theme] .avatar-name,
+  html[data-theme] .named-vote-player,
+  html[data-theme] .named-vote-answer{
+    min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal;
+  }
+  html[data-theme] .one-step .option-letter{flex-shrink:0}
+  html[data-theme] .self-selection,
+  html[data-theme] .round-header,
+  html[data-theme] .poll-status{flex-wrap:wrap;min-width:0}
+  html[data-theme] .round-header > *,
+  html[data-theme] .poll-status > *{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+  html[data-theme] .host-vote-tools .btn,
+  html[data-theme] .sticky-submit .btn{
+    box-sizing:border-box;max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;
+  }
+  /* Only the question card's inert question-mark decoration is clipped. */
+  html[data-theme] .voting-question{overflow:hidden}
+  html[data-theme] .theme-grid{min-width:0;max-width:100%}
+  html[data-theme] .theme-choice,
+  html[data-theme] .theme-choice > :is(strong,small,.theme-check),
+  html[data-theme] .theme-selected-name,
+  html[data-theme] .lobby-code > div,
+  html[data-theme] .share-link{
+    min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal;
+  }
+  html[data-theme] .theme-setting-heading,
+  html[data-theme] .lobby-code{flex-wrap:wrap;min-width:0;max-width:100%}
+}
+@media(max-width:340px){
+  html[data-theme] .theme-grid{grid-template-columns:minmax(0,1fr)}
+  html[data-theme="minimal"] .theme-choice{grid-template-columns:82px minmax(0,1fr)}
+}
+/* UI-T-04 — reserve actual space for the existing pixel 4px offset shadow. */
+@media(max-width:320px){
+  html[data-theme="party"] main.container > .host-vote-tools{
+    box-sizing:border-box;width:calc(100% - 6px);max-width:calc(100% - 6px);
+    min-width:0;margin-inline:0 6px;
+  }
+}
+
+/* P2-01 stage 1 correction: measured overflow from a0c96e7f.
+   The first patch fixed the narrow page but the unbounded desktop grid
+   still widened its first track, even when the document itself fit.
+   Keep the existing mobile single-column / wide two-column layout,
+   while making intrinsic sizing safe at every viewport. */
+html[data-theme] .vote-area.one-step,
+html[data-theme] .one-step .option-grid,
+html[data-theme] .one-step .option{
+  box-sizing:border-box;min-width:0;max-width:100%;
+}
+html[data-theme] .one-step .option > span:last-child,
+html[data-theme] .voting-question .question-text,
+html[data-theme] .self-selection > span,
+html[data-theme] .self-selection strong,
+html[data-theme] .powerup > span{
+  min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal;
+}
+html[data-theme] .one-step .option{white-space:normal;overflow-wrap:anywhere}
+@media(min-width:391px){
+  html[data-theme] .one-step .option-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* The 17 residual mobile element failures all measured the inherited
+   question-card watermark, 28px wider than its own inner box.
+   Keep the motif within the card instead of relying on overflow clipping.
+   Mechanical theme has its own circuit decoration and is unchanged. */
+html:is([data-theme="party"],[data-theme="minimal"]) .voting-question::after{
+  right:8px;bottom:4px;transform:none;
+  font-size:clamp(48px,16vw,96px);line-height:1;
+  max-width:calc(100% - 16px);
+}
+
+/* P2-01 stage 2 — G-03: distinguish actual current, completed and future
+   steps without making readable labels translucent. */
+html[data-theme] .vote-area .answer-stepper span{opacity:1;min-width:0;overflow-wrap:anywhere;white-space:normal}
+html[data-theme] .vote-area .answer-stepper span:not(.current){box-shadow:none;text-shadow:none;transform:none;font-weight:750}
+html[data-theme] .vote-area .answer-stepper span.current{font-weight:1000;outline:2px solid currentColor;outline-offset:-4px}
+html[data-theme="party"] .vote-area .answer-stepper span:not(.current){color:#241b31;background:#f8f5ff;border-color:#241b31}
+html[data-theme="minimal"] .vote-area .answer-stepper span:not(.current){color:#30393c;background:var(--m-surface);border-color:#697478}
+html[data-theme="panel"] .vote-area .answer-stepper span:not(.current){color:#fff0dd;background:#37323b;border-color:#ad9382}
+html[data-theme="party"] .vote-area .answer-stepper span.current{color:#101015;background:var(--pixel-lime)}
+html[data-theme="minimal"] .vote-area .answer-stepper span.current{color:#20282b;background:var(--m-accent-soft)}
+html[data-theme="panel"] .vote-area.vote-step-choice .answer-stepper span.current{color:#062f37;background:#a3edf4}
+html[data-theme="panel"] .vote-area.vote-step-guess .answer-stepper span.current{color:#322014;background:#ffd39a}
+/* G-04 actual edit control; G-05 reuse existing bank tabs. */
+html[data-theme] .self-selection [data-action="edit-choice"]{box-sizing:border-box;flex:0 0 auto;min-width:44px;min-height:44px;white-space:normal}
+@media(max-width:320px){
+ html[data-theme][data-game-screen="manager"] .bank-tabs{grid-template-columns:minmax(0,1fr)}
+ html[data-theme][data-game-screen="manager"] .bank-tab{min-height:44px;min-width:0;white-space:nowrap;flex-wrap:nowrap}
+}
+/* G-06 helper instructions: themed ink, no transparency. */
+html[data-theme="party"] .vote-area .vote-tip{color:#fff;text-shadow:none}
+html[data-theme="minimal"] .vote-area .vote-tip{color:#263034;text-shadow:none}
+html[data-theme="panel"] .vote-area.vote-step-choice .vote-tip{color:#12373f;text-shadow:none}
+html[data-theme="panel"] .vote-area.vote-step-guess .vote-tip{color:#3d2416;text-shadow:none}
+/* G-07 whole theme preview buttons remain touchable; no new carousel. */
+@media(max-width:390px){
+ html[data-theme][data-game-screen="lobby"] .theme-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+ html[data-theme][data-game-screen="lobby"] .theme-choice{box-sizing:border-box;min-width:44px;min-height:44px;max-width:100%}
+}
+/* G-09 full name remains in DOM; keyboard/click focus or press expands.
+   Do not truncate rank points or answers. */
+html[data-theme] .rank-list .rank-name,html[data-theme] .named-vote-list .named-vote-player{
+ min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default;
+}
+html[data-theme] .rank-list .rank-name:is(:focus,:active),html[data-theme] .named-vote-list .named-vote-player:is(:focus,:active){
+ white-space:normal;overflow-wrap:anywhere;text-overflow:clip;
+}
+html[data-theme] :is(.rank-name,.named-vote-player):focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+
+/* Stage 2 correction: the older panel-specific completed-step selector
+   has higher specificity than the global non-current reset. Keep its
+   completion checkmark but flatten the surface, without dimming text. */
+html[data-theme="panel"] .vote-area.vote-step-guess .answer-stepper span.done:not(.current){
+  color:#08323b;background:#c4f7ef;border-color:#377a81;
+  box-shadow:none;text-shadow:none;transform:none;font-weight:750;
+}
+
+/* P2-01 stage 3 — T-01: on the narrowest screen reclaim decorative
+   height, not game state. Normal-width mechanical chrome is unchanged. */
+@media(max-width:320px){
+ html[data-theme="panel"] main.container > .retro-circuit-deck{display:none;margin:0}
+ html[data-theme="panel"][data-game-screen="voting"] main.container:not(:has(.tutorial-guide)){
+   padding-top:8px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:5px;align-items:start;
+ }
+ html[data-theme="panel"][data-game-screen="voting"] main.container:not(:has(.tutorial-guide)) > *{grid-column:1/-1;min-width:0}
+ html[data-theme="panel"][data-game-screen="voting"] main.container:not(:has(.tutorial-guide)) > .topbar{
+   grid-column:1;grid-row:1;min-height:48px;margin:0 0 6px;padding:0 3px;
+ }
+ html[data-theme="panel"][data-game-screen="voting"] main.container:not(:has(.tutorial-guide)) > .topbar::after{display:none}
+ html[data-theme="panel"][data-game-screen="voting"] .topbar > .brand-home{min-height:44px;padding:0;gap:5px}
+ html[data-theme="panel"][data-game-screen="voting"] .topbar .brand-mark{width:30px;height:30px;min-width:30px}
+ html[data-theme="panel"][data-game-screen="voting"] .topbar .brand-title{font-size:15px}
+ html[data-theme="panel"][data-game-screen="voting"] main.container:not(:has(.tutorial-guide)) > .header-room-status{grid-column:2;grid-row:1;align-self:center;margin:0 0 6px}
+ html[data-theme="panel"][data-game-screen="voting"] .header-room-status > .status-tag{font-size:12px;padding:5px 6px;min-height:0}
+ html[data-theme="panel"][data-game-screen="voting"] #room-connection-status{padding:4px 8px;font-size:13px;line-height:1.4;margin:0 0 5px}
+ html[data-theme="panel"][data-game-screen="voting"] .round-header{padding:4px;gap:4px;margin:0 0 5px;flex-wrap:wrap}
+ html[data-theme="panel"][data-game-screen="voting"] .round-header :is(.chip,.rank-pill){min-height:26px;font-size:12px;padding:3px 5px}
+ html[data-theme="panel"][data-game-screen="voting"] .round-header + .progress{height:11px;margin:0 0 6px}
+ html[data-theme="panel"][data-game-screen="voting"] .voting-question{margin:0;padding:7px 10px}
+ html[data-theme="panel"][data-game-screen="voting"] .voting-question .q-label{font-size:12px;line-height:1.3}
+ html[data-theme="panel"][data-game-screen="voting"] .voting-question .question-text{font-size:20px;line-height:1.35;margin:4px 0 0}
+ html[data-theme="panel"][data-game-screen="voting"] .poll-status{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:stretch;gap:5px;margin:5px 0 3px}
+ html[data-theme="panel"][data-game-screen="voting"] #timer{grid-column:1;grid-row:1;min-height:74px;padding:4px 3px;gap:1px;white-space:normal}
+ html[data-theme="panel"][data-game-screen="voting"] #timer .timer-digits{font-size:37px;overflow-wrap:anywhere}
+ html[data-theme="panel"][data-game-screen="voting"] #vote-count{grid-column:2;grid-row:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;padding:4px;font-size:13px;line-height:1.4;overflow-wrap:anywhere;white-space:normal}
+ html[data-theme="panel"][data-game-screen="voting"] .vote-sync-indicator{font-size:12px;line-height:1.4;margin:4px 0}
+ html[data-theme="panel"][data-game-screen="voting"] .vote-area:is(.vote-step-choice,.vote-step-guess){margin:4px 0 0;padding:7px 8px;border-left-width:5px;border-top-width:4px}
+ html[data-theme="panel"][data-game-screen="voting"] .vote-area .answer-stepper{margin-bottom:6px;gap:5px}
+ html[data-theme="panel"][data-game-screen="voting"] .vote-area .answer-stepper span{min-height:44px;font-size:14px;padding:4px}
+ html[data-theme="panel"][data-game-screen="voting"] .vote-area .vote-label{font-size:16px;line-height:1.4;margin:0 0 4px}
+ html[data-theme="panel"][data-game-screen="voting"] .vote-area .vote-tip{font-size:13px;line-height:1.4;margin:0 0 6px}
+ html[data-theme="panel"][data-game-screen="voting"] .vote-area.one-step .option-grid{margin:0;gap:8px}
+ html[data-theme="panel"][data-game-screen="voting"] .vote-area.one-step .option{min-height:52px;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;padding:6px 12px 6px 7px;font-size:16px;line-height:1.4}
+ html[data-theme="panel"][data-game-screen="voting"] .vote-area.one-step .option-letter{flex:0 0 32px;width:32px;height:32px;min-width:32px;min-height:32px}
+ /* T-02: preserve every score and keep actual score ink inside safe edge. */
+ html[data-theme="minimal"] .rank-list{box-sizing:border-box;padding-inline:12px;max-width:100%}
+ html[data-theme="minimal"] .rank-list .rank-item{box-sizing:border-box;min-width:0;max-width:100%}
+ html[data-theme="minimal"] .rank-list .rank-points{flex-shrink:0;max-width:45%;white-space:normal;overflow-wrap:anywhere}
+}
+/* T-03: no outer glow on the functional round gauge. Preserve the
+   segmented orange fill, inline percentage, aria label and track. */
+html[data-theme="panel"] .round-header + .progress{
+ box-shadow:inset 0 1px 2px #0b0b0f;
+}
+html[data-theme="panel"] .round-header + .progress > div{
+ box-shadow:none;filter:none;opacity:1;
+}
+
+/* P2-01 stage 4 — desktop workspaces, scoped to actual game screens.
+   Keep DOM/tab order and existing event targets. No desktop rules below 1024. */
+@media(min-width:1024px){
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)){
+   box-sizing:border-box;width:calc(100% - 40px);max-width:1320px;
+   display:grid;grid-template-columns:minmax(0, .85fr) minmax(0,1.15fr);
+   grid-template-rows:repeat(19,auto);column-gap:24px;align-items:start;align-content:start;
+ }
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > *{grid-column:1/-1;min-width:0;box-sizing:border-box}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .topbar{grid-row:1}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .header-room-status{grid-row:2}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .retro-circuit-deck{grid-row:3}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .room-look{grid-row:4}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .notice{grid-row:5}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .chip.mint{grid-row:6}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > #room-connection-status{grid-row:7}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > :is(.round-header,.progress,.voting-question,.poll-status,.vote-sync-indicator,#clock-sync-note){
+   grid-column:1;min-width:0;max-width:100%;
+ }
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .round-header{grid-row:8;margin-top:0}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .progress{grid-row:9}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .voting-question{grid-row:10}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .poll-status{grid-row:11}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .vote-sync-indicator{grid-row:12}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > #clock-sync-note{grid-row:13}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > :is(.vote-area,.submitted){grid-column:2;grid-row:8/14;margin:0;min-width:0;max-width:100%}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .submit-feedback{grid-column:2;grid-row:14;min-width:0}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .sticky-submit{grid-column:2;grid-row:15;position:relative;bottom:auto;margin:8px 0 0;min-width:0;max-width:100%}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .score-lookup{grid-row:16}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > :is(.host-vote-tools,.look-up-note){grid-row:17}
+ html[data-theme][data-game-screen="voting"] main.container:not(:has(.tutorial-guide,> .tutorial-tools)) > .footer{grid-row:18}
+ /* D-02: finished screen uses a compact summary rail plus full rank workspace.
+    The list remains row-major, all rows retained, no fixed-height clipping. */
+ html[data-theme][data-game-screen="finished"] main.container{
+   box-sizing:border-box;width:calc(100% - 40px);max-width:1360px;
+   display:grid;grid-template-columns:minmax(0, .27fr) minmax(0,.73fr);
+   column-gap:20px;align-items:start;align-content:start;padding-top:16px;
+ }
+ html[data-theme][data-game-screen="finished"] main.container > *{grid-column:1/-1;min-width:0;box-sizing:border-box}
+ html[data-theme][data-game-screen="finished"] main.container > .topbar{grid-row:1;grid-column:1;margin:0 0 8px;min-height:48px;padding:3px 6px}
+ html[data-theme][data-game-screen="finished"] main.container > .header-room-status{grid-row:1;grid-column:2;align-self:center;margin:0 0 8px}
+ html[data-theme][data-game-screen="finished"] main.container > .retro-circuit-deck{grid-row:2;height:32px;margin-bottom:10px}
+ html[data-theme][data-game-screen="finished"] main.container > .room-look{grid-row:3}
+ html[data-theme][data-game-screen="finished"] main.container > .notice{grid-row:4}
+ html[data-theme][data-game-screen="finished"] main.container > .chip.mint{grid-row:5}
+ html[data-theme][data-game-screen="finished"] main.container > #room-connection-status{grid-row:6;margin:0 0 10px;padding-block:6px}
+ html[data-theme][data-game-screen="finished"] main.container > :is(.tutorial-guide,.tutorial-tools){grid-row:7}
+ html[data-theme][data-game-screen="finished"] main.container > .eyebrow{grid-column:1;grid-row:8}
+ html[data-theme][data-game-screen="finished"] main.container > .question-card{grid-column:1;grid-row:9;min-width:0;overflow-wrap:anywhere;padding:14px 10px}
+ html[data-theme][data-game-screen="finished"] main.container > .card:not(:has(> .rank-list)){grid-column:1;grid-row:10}
+ html[data-theme][data-game-screen="finished"] main.container > .card:has(> .rank-list){grid-column:2;grid-row:8/12;margin-top:0;padding:12px;min-width:0}
+ html[data-theme][data-game-screen="finished"] main.container > .info-box.section-gap{grid-row:12}
+ html[data-theme][data-game-screen="finished"] main.container > .btn-row{grid-row:13}
+ html[data-theme][data-game-screen="finished"] main.container > .footer{grid-row:14}
+ html[data-theme][data-game-screen="finished"] .leader-top{margin:8px 0 10px;gap:8px;align-items:stretch}
+ html[data-theme][data-game-screen="finished"] .leader-top :is(.podium,.podium.first){padding:6px 5px;min-width:0}
+ html[data-theme][data-game-screen="finished"] .podium :is(.medal,.person){font-size:20px;line-height:1.25;margin:0}
+ html[data-theme][data-game-screen="finished"] .leader-top .podium .points{font-size:16px;line-height:1.25;margin:4px 0;padding:4px 2px}
+ html[data-theme][data-game-screen="finished"] .rank-list{
+   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px;
+   align-content:start;box-sizing:border-box;min-width:0;max-width:100%;padding:8px;
+ }
+ html[data-theme][data-game-screen="finished"] .rank-list .rank-item{
+   box-sizing:border-box;min-width:0;max-width:100%;min-height:44px;
+   margin:0;padding:5px 6px;gap:5px;line-height:1.4;
+ }
+ html[data-theme][data-game-screen="finished"] .rank-list .rank-index{flex:0 0 26px;min-width:26px;width:26px}
+ html[data-theme][data-game-screen="finished"] .rank-list .rank-points{flex-shrink:0;min-width:0;max-width:45%;font-size:14px;padding:3px 4px;white-space:normal;overflow-wrap:anywhere}
+ /* D-03: only the manager grows; home/host setup/lobby stay untouched. */
+ html[data-theme][data-game-screen="manager"] main.container{box-sizing:border-box;width:calc(100% - 48px);max-width:920px}
+ html[data-theme][data-game-screen="manager"] .bank-answer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ html[data-theme][data-game-screen="manager"] :is(.bank-answer-grid,.bank-answer-grid .field,.bank-answer-grid input){min-width:0;max-width:100%;box-sizing:border-box}
+}
+@media(min-width:1280px){
+ html[data-theme][data-game-screen="finished"] .rank-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+/* Final contrast hardening (G-03/G-06). Use opaque theme-specific ink
+   surfaces without increasing the intrinsic height of the instruction.
+   Avoid text/shadow blends on the active mechanical label. */
+html[data-theme="party"] .vote-area .vote-tip{
+ color:#fff;background:#32146a;text-shadow:none;box-shadow:none;
+}
+html[data-theme="minimal"] .vote-area .vote-tip{
+ color:#20282b;background:#f4f5f3;text-shadow:none;box-shadow:none;
+}
+html[data-theme="panel"] .vote-area.vote-step-choice .answer-stepper span.current{
+ color:#062f37;background:#a3edf4;box-shadow:0 3px 0 #104956;
+ text-shadow:none;
+}
+/* A disabled submit affordance need not float over the instruction while
+   the player is choosing. Enabled submit stays sticky as before. */
+@media(max-width:1023px){
+ html[data-theme] main.container > .sticky-submit:has(> button:disabled){
+  position:relative;bottom:auto;
+ }
+}
+
+/* Final accessibility triage: observed lobby contrast failures, independent
+   of the player's adjustable theme hue. Do not change the room code or URL. */
+html[data-theme="minimal"][data-game-screen="lobby"] .lobby-code .eyebrow{
+ color:#3b2925;text-shadow:none;
+}
+html[data-theme="minimal"][data-game-screen="lobby"] .lobby-code .code-digits{
+ color:#32201b;text-shadow:none;
+}
+html[data-theme="party"][data-game-screen="lobby"] .card .share-link,
+html[data-theme="party"][data-game-screen="lobby"] .card .room-theme-label{
+ color:#291934;text-shadow:none;
+}
+/* Keyboard-visible scroll entry for the existing bank list. */
+html[data-theme] .bank-list:focus-visible{
+ outline:2px solid currentColor;outline-offset:-3px;
+}
+
+/* F11: keep selected self-answer ink on a continuous light cyan surface.
+   Separate the text from the chassis gradient, inset shadow and indicator. */
+html[data-theme="panel"] .vote-area.vote-step-choice .option.selected > span:last-child{
+  position:relative;z-index:1;color:#103339;background:#b9f5f5;text-shadow:none;
+}
+
+/* TUT: the minimal theme's external soft-raised shadow paints beyond the
+   focused element above the viewport backdrop. Keep the gold focus outline
+   and surface; suppress only that external shadow during active guidance. */
+html[data-theme="minimal"] main.container:has(.tutorial-guide) .tutorial-focus{
+  box-shadow:none;
+}
+
+/* TUT-LIVE-03/04: show the original explanation next to the actual control.
+   Only the two active local teaching steps use this in-flow pair. */
+html[data-theme] main.container .tutorial-guided-pair{
+  position:relative;z-index:auto;isolation:auto;display:grid;gap:8px;min-width:0;
+  margin:12px 0 16px;scroll-margin:8px;
+}
+html[data-theme] main.container .tutorial-guided-pair > .tutorial-guide{
+  margin:0;padding:10px;border-width:2px;min-width:0;
+}
+html[data-theme] .tutorial-guided-pair .tutorial-guide .tutorial-kicker{font-size:14px;line-height:1.25}
+html[data-theme] .tutorial-guided-pair .tutorial-guide .tutorial-progress{margin:5px 0;height:5px}
+html[data-theme] .tutorial-guided-pair .tutorial-guide h2{font-size:18px;line-height:1.3;margin:5px 0}
+html[data-theme] .tutorial-guided-pair .tutorial-guide p{font-size:15px;line-height:1.4;margin:0 0 5px}
+html[data-theme] .tutorial-guided-pair .tutorial-guide small{font-size:13px;line-height:1.3}
+html[data-theme] .tutorial-guided-pair .tutorial-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:7px}
+html[data-theme] .tutorial-guided-pair .tutorial-actions button{min-width:0;min-height:44px;padding:4px 5px;font-size:14px;line-height:1.25}
+html[data-theme] main.container .tutorial-guided-pair > .powerup{margin:0;min-width:0}
+html[data-theme] main.container .tutorial-guided-pair > .sticky-submit{position:relative;bottom:auto;z-index:auto;margin:0;min-width:0}
+@media(min-width:500px) and (max-height:480px){
+  html[data-theme] main.container .tutorial-guided-pair{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);align-items:center}
+}
