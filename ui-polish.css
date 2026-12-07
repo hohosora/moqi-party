@@ -1,0 +1,167 @@
+/* UI-CC-01｜介面精修層（最後載入，只改外觀）。
+   範圍：版面溢出修正、排字、焦點與觸控熱區、極簡風玻璃質感、復古機械風金屬質感。
+   不改遊戲流程、資料、容量或任何 Firebase 行為；移除本檔與 index.html 對應一行即可完整還原。 */
+
+/* ---------- 共通：排字與可用性 ---------- */
+.hero-title,.page-title,.question-text,.mini-heading{text-wrap:balance}
+.subhead,.fineprint,.info-box,.score-detail,.role-choice small,.theme-help{text-wrap:pretty}
+.timer-digits,.code-digits,.score-big,.rank-points,.podium .points,.bar-votes{font-variant-numeric:tabular-nums}
+html{-webkit-tap-highlight-color:transparent}
+:where(.btn,.option,.role-choice,.theme-choice,.brand-home,summary):focus-visible{
+  outline:3px solid currentColor;outline-offset:3px
+}
+.small-btn{min-height:44px}
+
+/* 首頁吉祥物：表情字寬大於外框時在窄螢幕產生橫向捲動（基線 390px 寬 392、320px 寬 326）。 */
+/* Windows 的 Segoe UI Emoji 字寬約 1.38em，按螢幕寬縮小吉祥物，避免橫向捲動且不裁切。 */
+@media (max-width:580px){
+  html:is([data-theme="party"],[data-theme="minimal"]) .simple-home-hero .hero-face{font-size:clamp(56px,21vw,93.6px)}
+}
+
+/* ---------- 極簡設計風：半透明玻璃與立體層次 ---------- */
+html[data-theme="minimal"]{
+  --g-tint:hsl(var(--m-hue) 82% 78%);
+  --g-tint-2:hsl(calc(var(--m-hue) + 40) 75% 82%);
+  --g-tint-3:hsl(calc(var(--m-hue) - 36) 70% 80%);
+  --g-face:linear-gradient(158deg,rgba(255,255,255,.66) 0%,rgba(255,255,255,.34) 50%,rgba(255,255,255,.22) 100%);
+  --g-face-strong:linear-gradient(158deg,rgba(255,255,255,.84) 0%,rgba(255,255,255,.5) 100%);
+  --g-edge:rgba(255,255,255,.78);
+  --g-depth:
+    inset 0 1px 0 rgba(255,255,255,.95),
+    inset 0 -1px 0 hsl(var(--m-hue) 30% 60% / .12),
+    0 1px 2px hsl(var(--m-hue) 30% 25% / .08),
+    0 10px 24px -10px hsl(var(--m-hue) 40% 30% / .28),
+    0 28px 48px -28px hsl(var(--m-hue) 45% 28% / .32);
+  --g-depth-hover:
+    inset 0 1px 0 rgba(255,255,255,1),
+    inset 0 -1px 0 hsl(var(--m-hue) 30% 60% / .14),
+    0 2px 4px hsl(var(--m-hue) 30% 25% / .1),
+    0 16px 32px -12px hsl(var(--m-hue) 45% 30% / .34),
+    0 36px 60px -30px hsl(var(--m-hue) 45% 28% / .36);
+}
+html[data-theme="minimal"] body{
+  background:
+    radial-gradient(60vmax 60vmax at 8% 4%,var(--g-tint) 0%,transparent 62%),
+    radial-gradient(55vmax 55vmax at 96% 30%,var(--g-tint-2) 0%,transparent 60%),
+    radial-gradient(70vmax 60vmax at 30% 100%,var(--g-tint-3) 0%,transparent 64%),
+    linear-gradient(160deg,hsl(var(--m-hue) 45% 95%),hsl(var(--m-hue) 35% 88%));
+  min-height:100vh;
+}
+html[data-theme="minimal"] .container{background:none}
+
+/* 玻璃面板：卡片、角色入口、題目、選項、說明折疊 */
+html[data-theme="minimal"] :is(.card,.role-choice,.question-card,.option,.how-to-play,.powerup,.theme-choice,.score-highlight,.podium,.info-box,.talk-first,.self-selection){
+  background:var(--g-face);
+  -webkit-backdrop-filter:blur(18px) saturate(165%);
+  backdrop-filter:blur(18px) saturate(165%);
+  border:1px solid var(--g-edge);
+  box-shadow:var(--g-depth);
+}
+html[data-theme="minimal"] :is(.role-choice,.option,.theme-choice):hover:not(:disabled){
+  background:var(--g-face-strong);box-shadow:var(--g-depth-hover)
+}
+html[data-theme="minimal"] .question-card{border-radius:28px}
+html[data-theme="minimal"] .question-card::after{opacity:.07}
+html[data-theme="minimal"] .info-box{border-style:solid}
+
+/* 頂部品牌列：浮起的玻璃膠囊 */
+html[data-theme="minimal"] .topbar{border-bottom:0}
+html[data-theme="minimal"] .brand-home{
+  background:var(--g-face);border:1px solid var(--g-edge);box-shadow:var(--g-depth);
+  -webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%);
+}
+html[data-theme="minimal"] .brand-mark{
+  background:linear-gradient(150deg,hsl(var(--m-hue) 80% 80%),hsl(var(--m-hue) 70% 66%));
+  color:#fff;border:1px solid rgba(255,255,255,.7);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 6px 14px -6px hsl(var(--m-hue) 60% 40% / .55)
+}
+
+/* 選項：字母與答案同列，減少空白，選取時以主色光暈表示 */
+html[data-theme="minimal"] .one-step .option,html[data-theme="minimal"] .option{
+  flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;
+  min-height:76px;padding:16px 18px;border-radius:22px;color:var(--m-ink)
+}
+html[data-theme="minimal"] .option-letter{
+  flex:none;width:36px;height:36px;border-radius:12px;font-size:15px;color:var(--m-ink);
+  background:linear-gradient(160deg,rgba(255,255,255,.95),hsl(var(--m-hue) 35% 90%));
+  border:1px solid rgba(255,255,255,.9);
+  box-shadow:inset 0 -1px 0 hsl(var(--m-hue) 30% 60% / .18),0 3px 8px -3px hsl(var(--m-hue) 40% 30% / .3)
+}
+html[data-theme="minimal"] .option.selected,html[data-theme="minimal"] .option.guess-selected{
+  background:linear-gradient(158deg,hsl(var(--m-hue) 85% 93% / .92),hsl(var(--m-hue) 70% 84% / .7));
+  border-color:hsl(var(--m-hue) 70% 62%);
+  box-shadow:0 0 0 3px hsl(var(--m-hue) 75% 70% / .35),var(--g-depth-hover)
+}
+html[data-theme="minimal"] .option.selected .option-letter,html[data-theme="minimal"] .option.guess-selected .option-letter{
+  background:linear-gradient(150deg,hsl(var(--m-hue) 75% 62%),hsl(var(--m-hue) 70% 50%));color:#fff;border-color:rgba(255,255,255,.6)
+}
+html[data-theme="minimal"] body .vote-area .vote-tip{background:none;box-shadow:none;border:0;padding-left:0;padding-right:0}
+
+/* 主要按鈕：晶亮主色與上緣反光 */
+html[data-theme="minimal"] .btn:not(.secondary):not(.tertiary):not(.dark){
+  background:linear-gradient(180deg,hsl(var(--m-hue) 85% 76%) 0%,hsl(var(--m-hue) 72% 63%) 100%);
+  color:#1f1a18;border:1px solid rgba(255,255,255,.6);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 -2px 0 hsl(var(--m-hue) 60% 45% / .35),0 12px 24px -12px hsl(var(--m-hue) 70% 35% / .6)
+}
+html[data-theme="minimal"] .btn.tertiary,html[data-theme="minimal"] .btn.secondary{
+  background:var(--g-face);border:1px solid var(--g-edge);box-shadow:var(--g-depth);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)
+}
+
+@media (prefers-reduced-transparency:reduce){
+  html[data-theme="minimal"] :is(.card,.role-choice,.question-card,.option,.how-to-play,.powerup,.theme-choice,.score-highlight,.podium,.info-box,.talk-first,.self-selection,.brand-home,.btn){
+    -webkit-backdrop-filter:none;backdrop-filter:none;background:hsl(var(--m-hue) 30% 97%)
+  }
+}
+
+/* ---------- 復古機械風：拉絲金屬、鉚釘、琺瑯按鍵、真空螢光數字 ---------- */
+html[data-theme="panel"]{
+  --p-brushed:repeating-linear-gradient(90deg,rgba(255,255,255,.07) 0 1px,rgba(0,0,0,.035) 1px 2px,rgba(255,255,255,0) 2px 3px);
+  --p-plate:linear-gradient(180deg,#f2eadf 0%,#e1d5c6 42%,#cfc0ad 100%);
+  --p-bevel:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -2px 0 rgba(60,40,20,.22),inset 1px 0 0 rgba(255,255,255,.35),inset -1px 0 0 rgba(60,40,20,.12);
+  --p-drop:0 2px 0 #1d1814,0 12px 20px -10px rgba(0,0,0,.65);
+  --p-screw:#fbf6ef 0 .8px,#b7ab9d 1.4px 2.6px,#5d5248 3.2px,rgba(0,0,0,0) 3.9px;
+}
+/* 拉絲金屬面板：在原有米色金屬底上加細拉絲紋與斜向反光 */
+html[data-theme="panel"] body :is(.role-choice,.how-to-play,.theme-choice){
+  background-image:
+    linear-gradient(115deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.28) 46%,rgba(255,255,255,0) 60%),
+    var(--p-brushed),var(--p-plate);
+}
+html[data-theme="panel"] body :is(.one-step .option,.option){
+  flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;
+  min-height:82px;padding:14px 30px 14px 14px;
+  background-image:
+    linear-gradient(115deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.3) 46%,rgba(255,255,255,0) 60%),
+    var(--p-brushed),
+    linear-gradient(#f0e3ce,#dec9b5 62%,#c5ae9d);
+}
+html[data-theme="panel"] body :is(.one-step .option,.option):is(.selected,.guess-selected){
+  background-image:
+    linear-gradient(115deg,rgba(255,255,255,0) 30%,rgba(255,240,210,.35) 46%,rgba(255,255,255,0) 60%),
+    var(--p-brushed),
+    linear-gradient(#ffc778,#f69d3d 55%,#db6819);
+}
+html[data-theme="panel"] body :is(.one-step .option,.option) .option-letter{flex:none}
+/* 琺瑯橘色主按鍵：按下時有行程感 */
+html[data-theme="panel"] .btn:not(.secondary):not(.tertiary):not(.dark){
+  background:linear-gradient(180deg,#ffc27a 0%,#f8952c 46%,#e0700f 54%,#c95f08 100%);
+  color:#2a1404;border:1px solid #7a3604;
+  box-shadow:inset 0 1px 0 rgba(255,236,205,.9),inset 0 -3px 0 rgba(120,50,0,.35),0 4px 0 #6f3105,0 10px 16px -8px rgba(0,0,0,.7);
+  text-shadow:0 1px 0 rgba(255,225,180,.55);
+}
+html[data-theme="panel"] .btn:not(.secondary):not(.tertiary):not(.dark):active:not(:disabled){
+  transform:translateY(3px);
+  box-shadow:inset 0 2px 4px rgba(90,35,0,.45),0 1px 0 #6f3105
+}
+/* 倒數：真空螢光管數字 */
+html[data-theme="panel"] .timer-digits{
+  color:#ffb85c;
+  text-shadow:0 0 6px rgba(255,150,40,.75),0 0 18px rgba(255,120,20,.35);
+}
+html[data-theme="panel"] .timer.urgent .timer-digits{
+  color:#ff8a6a;text-shadow:0 0 6px rgba(255,90,60,.85),0 0 20px rgba(255,60,30,.4)
+}
+@media (prefers-reduced-motion:reduce){
+  html[data-theme="panel"] .btn:active{transform:none}
+}
