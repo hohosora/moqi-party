@@ -1261,7 +1261,17 @@
     state.tutorial={enabled:true,step:'welcome',open:true,pausedAt:null,bots:[],botStart:null,nextAt:null,allAnsweredAt:null};
     state.votes=[];state.choice=null;state.guess=null;state.double=false;state.voteStep='choice';state.voteSubmitState='idle';history.replaceState(null,'',location.pathname);render();
   }
-  function validateName(){const s=state.nickname.trim().slice(0,14);if(!s){state.error='先填入暱稱，這樣排行榜才知道誰是誰。';render();return null;}state.nickname=s;localStorage.setItem('mqs_name',s);state.error='';return s;}
+  function validateName(){const s=state.nickname.trim().slice(0,14);if(!s){state.error='先填入暱稱，這樣排行榜才知道誰是誰。';render();focusMissingField('nickname');return null;}state.nickname=s;localStorage.setItem('mqs_name',s);state.error='';return s;}
+  // Empty-submit feedback: the error notice renders at the top of the page,
+  // which can be off-screen when the submit button was tapped below the
+  // fold. Focus the first missing field (scrolls it into view, marks it)
+  // and bring the notice into view too.
+  function focusMissingField(name){
+    const input=$app.querySelector('input[name="'+name+'"]');
+    if(input){input.setAttribute('aria-invalid','true');input.focus();}
+    const notice=$app.querySelector('.notice');
+    if(notice)notice.scrollIntoView({block:'nearest'});
+  }
   function clearListeners(){state.sessionGeneration++;state.voteReceipts=[];state.namedVotes=null;state.namedVisible=false;state.serverClock=null;state.clockProbeAt=-Infinity;state.clockProbeCount=0;state.clockProbePending=false;state.clockEpoch++;state.clockLastTick=null;state.deadlineVerified=false;state.deadlineProbeAt=-Infinity;state.deadlineProbeCount=0;state.deadlineProbePending=false;state.nextAutoRevealAt=0;state.autoRevealAttempts=0;state.allAnsweredAt=0;state.autoRevealing=false;state.settlementRecovery=null;state.settlementRecoveryAttempts=0;disposePendingVote();state.recovery?.dispose();state.recovery=null;state.hostVoteSync=null;for(const f of state.unsubs){try{f();}catch{}}state.unsubs=[];if(state.voteUnsub){state.voteUnsub();state.voteUnsub=null;}state.watchedRound=null;}
   function goHomeFromBrand(){
     // 標誌只負責導覽，絕不直接刪除 Firebase 房間、重置其他玩家或清空既有分數。
@@ -1673,7 +1683,7 @@
   async function joinOnline(){
     const name=validateName();if(!name)return;
     const code=state.codeInput.trim().toUpperCase();
-    if(!/^[A-Z2-9]{6}$/.test(code))throw new Error('請輸入正確的 6 碼房間代碼。');
+    if(!/^[A-Z2-9]{6}$/.test(code)){state.error='請輸入正確的 6 碼房間代碼。';render();focusMissingField('codeInput');return;}
     const attempt={key:null,mayHaveWritten:false};
     let result;
     try{result=await p3BoundJoin(current=>readJoinCandidate(name,code,current,attempt));}
@@ -2253,8 +2263,8 @@
       document.documentElement.style.setProperty('--m-hue',String(hue));
       return;
     }
-    if(e.target.name==='nickname'){state.nickname=e.target.value;localStorage.setItem('mqs_name',state.nickname);}
-    if(e.target.name==='codeInput'){state.codeInput=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);e.target.value=state.codeInput;}
+    if(e.target.name==='nickname'){state.nickname=e.target.value;localStorage.setItem('mqs_name',state.nickname);e.target.removeAttribute('aria-invalid');}
+    if(e.target.name==='codeInput'){state.codeInput=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);e.target.value=state.codeInput;e.target.removeAttribute('aria-invalid');}
     if(e.target.name==='aiJson'){state.aiText=e.target.value;state.aiPreview=[];}
     if(e.target.name==='geminiContext'){
       state.geminiContext=e.target.value.slice(0,400);
@@ -2372,7 +2382,7 @@
       if(action==='confirm-ai')confirmAi();
       if(action==='export-bank')exportBank();
     }catch(err){if(state.page==='manager'){state.managerError=err.message||friendlyError(err);state.managerNotice='';}else state.error=friendlyError(err,action);}
-    finally{state.createProgress=null;state.busy=false;render();}
+    finally{state.createProgress=null;state.busy=false;render();if(state.error&&(action==='join'||action==='host')){const notice=$app.querySelector('.notice');if(notice)notice.scrollIntoView({block:'nearest'});}}
   });
   window.addEventListener('online',()=>{resumeOnline();if(state.room?.votePrivacy===1){invalidateRoundClock();void sampleServerClock();}});
   window.addEventListener('offline',()=>{state.recovery?.offline();updateConnectionStatus();});
