@@ -4219,5 +4219,15 @@ html[data-theme="minimal"][data-game-screen="voting"] #timer .timer-digits{color
   html[data-game-screen="voting"] .poll-status{position:sticky;top:0;z-index:15;padding:8px 10px;border-radius:12px;background:rgba(20,18,43,.96);}
   html[data-theme="panel"][data-game-screen="voting"] .poll-status{background:rgba(181,179,174,.97);}
   html[data-theme="minimal"][data-game-screen="voting"] .poll-status{background:rgba(41,51,59,.97);}
+  /* The sticky bar adds its own background, so #vote-count must not keep
+     inheriting each theme's page text color: minimal's dark ink (#454c4e)
+     on the dark bar was 1.09:1 and failed the axe color-contrast audit
+     (minimal/tutorial-double, minimal/tutorial-submit), and panel's light
+     ink on its light bar is the same defect. Pin each theme's count ink
+     to its bar: party keeps white, minimal uses its timer ink #fffaf3,
+     panel uses its dark ink #202326. */
+  html[data-game-screen="voting"] .poll-status #vote-count{color:#fff;}
+  html[data-theme="panel"][data-game-screen="voting"] .poll-status #vote-count{color:#202326;}
+  html[data-theme="minimal"][data-game-screen="voting"] .poll-status #vote-count{color:#fffaf3;}
 }
 .field input[aria-invalid="true"]{border-color:#ff6b81;box-shadow:0 0 0 3px rgba(255,107,129,.18);}
