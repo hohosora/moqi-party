@@ -1796,4 +1796,7 @@ html[data-theme] main.container .tutorial-guided-pair > .sticky-submit{position:
   html[data-theme] main.container:has(.tutorial-guide) > .tutorial-guide{position:sticky;top:8px;}
   html[data-theme] main.container .tutorial-guided-pair{position:sticky;top:8px;z-index:40;}
   html[data-theme] main.container:has(.tutorial-guide) > .sticky-submit{position:sticky;bottom:0;}
+  /* Error-scroll offset: the sticky timer bar is taller on phones
+     (~140px at <=580px), so a 'start'-aligned scroll must clear it. */
+  .notice,input[aria-invalid="true"]{scroll-margin-top:160px;}
 }

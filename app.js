@@ -999,7 +999,7 @@
     document.documentElement.style.setProperty('--m-hue',String(activeMinimalHue()));
     const metaThemeColor=document.querySelector('meta[name="theme-color"]');
     if(metaThemeColor)metaThemeColor.setAttribute('content',activeTheme()==='panel'?'#f76a12':'#121028');
-    if(!state.mode || !state.room) {$app.innerHTML=state.page==='manager'?renderManager():state.page==='host'?renderHost():state.page==='quick-host'?renderQuickHost():state.page==='host-choice'?renderHostChoice():state.page==='join'?renderJoin():renderHome();decorateVisibleEmoji($app);applyTutorialFocus();if(state.createProgress)updateCreateProgress();return;}
+    if(!state.mode || !state.room) {$app.innerHTML=state.page==='manager'?renderManager():state.page==='host'?renderHost():state.page==='quick-host'?renderQuickHost():state.page==='host-choice'?renderHostChoice():state.page==='join'?renderJoin():renderHome();decorateVisibleEmoji($app);applyTutorialFocus();if(state.createProgress)updateCreateProgress();maybeScrollToError();return;}
     // 每次新題啟動時，先顯示題目，不沿用上一題或等候室留在頁面底部的位置。
     // 以「房間＋題號」辨識，只捲動一次；同一題收到其他玩家的票數時不干擾目前閱讀位置。
     const questionKey=state.room.phase==='voting'? `${state.mode}:${state.roomCode}:${state.room.roundIndex}` :null;
@@ -1031,6 +1031,9 @@
       if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(resetToQuestion);
       else resetToQuestion();
     }
+    // Registered after the question-top reset above, so if both fire on the
+    // same frame the error scroll wins and the notice stays visible.
+    maybeScrollToError();
   }
   // ------ 公平計分：主持人根據各回合票數統一結算 ------
   function evaluateRound(room, players, votes){
@@ -1261,17 +1264,41 @@
     state.tutorial={enabled:true,step:'welcome',open:true,pausedAt:null,bots:[],botStart:null,nextAt:null,allAnsweredAt:null};
     state.votes=[];state.choice=null;state.guess=null;state.double=false;state.voteStep='choice';state.voteSubmitState='idle';history.replaceState(null,'',location.pathname);render();
   }
+  // Error-scroll helper (single place for every player-visible state.error):
+  // render() has just put the .notice in the DOM, so wait one frame for
+  // layout to settle, scroll the notice to the centre of the viewport
+  // (block:'nearest' could leave it half-hidden under a sticky bar, and
+  // block:'start' can still sit under the sticky timer/tutorial card),
+  // then focus the first missing field with preventScroll so focusing
+  // cannot drag the page away again. Scroll first, focus second.
+  let lastScrolledError='';
+  function scrollToError(fieldName){
+    const doScroll=()=>{
+      const notice=$app.querySelector('.notice');
+      if(notice)notice.scrollIntoView({block:'center'});
+      if(fieldName){
+        const input=$app.querySelector('input[name="'+fieldName+'"]');
+        if(input){input.setAttribute('aria-invalid','true');input.focus({preventScroll:true});}
+      }
+    };
+    if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(doScroll);else doScroll();
+  }
+  // Only scroll once per distinct error text, so repeated renders (vote
+  // updates, timers) never yank the page while an error is already shown.
+  // Clearing the error resets it, so the same message scrolls again if it
+  // comes back later.
+  function maybeScrollToError(){
+    if(!state.error){lastScrolledError='';return;}
+    if(state.error===lastScrolledError)return;
+    lastScrolledError=state.error;
+    scrollToError();
+  }
   function validateName(){const s=state.nickname.trim().slice(0,14);if(!s){state.error='先填入暱稱，這樣排行榜才知道誰是誰。';render();focusMissingField('nickname');return null;}state.nickname=s;localStorage.setItem('mqs_name',s);state.error='';return s;}
   // Empty-submit feedback: the error notice renders at the top of the page,
   // which can be off-screen when the submit button was tapped below the
-  // fold. Focus the first missing field (scrolls it into view, marks it)
-  // and bring the notice into view too.
-  function focusMissingField(name){
-    const input=$app.querySelector('input[name="'+name+'"]');
-    if(input){input.setAttribute('aria-invalid','true');input.focus();}
-    const notice=$app.querySelector('.notice');
-    if(notice)notice.scrollIntoView({block:'nearest'});
-  }
+  // fold. Scroll the notice into view first, then focus the first missing
+  // field (marks it, does not move the page again).
+  function focusMissingField(name){scrollToError(name);}
   function clearListeners(){state.sessionGeneration++;state.voteReceipts=[];state.namedVotes=null;state.namedVisible=false;state.serverClock=null;state.clockProbeAt=-Infinity;state.clockProbeCount=0;state.clockProbePending=false;state.clockEpoch++;state.clockLastTick=null;state.deadlineVerified=false;state.deadlineProbeAt=-Infinity;state.deadlineProbeCount=0;state.deadlineProbePending=false;state.nextAutoRevealAt=0;state.autoRevealAttempts=0;state.allAnsweredAt=0;state.autoRevealing=false;state.settlementRecovery=null;state.settlementRecoveryAttempts=0;disposePendingVote();state.recovery?.dispose();state.recovery=null;state.hostVoteSync=null;for(const f of state.unsubs){try{f();}catch{}}state.unsubs=[];if(state.voteUnsub){state.voteUnsub();state.voteUnsub=null;}state.watchedRound=null;}
   function goHomeFromBrand(){
     // 標誌只負責導覽，絕不直接刪除 Firebase 房間、重置其他玩家或清空既有分數。
@@ -2382,7 +2409,7 @@
       if(action==='confirm-ai')confirmAi();
       if(action==='export-bank')exportBank();
     }catch(err){if(state.page==='manager'){state.managerError=err.message||friendlyError(err);state.managerNotice='';}else state.error=friendlyError(err,action);}
-    finally{state.createProgress=null;state.busy=false;render();if(state.error&&(action==='join'||action==='host')){const notice=$app.querySelector('.notice');if(notice)notice.scrollIntoView({block:'nearest'});}}
+    finally{state.createProgress=null;state.busy=false;render();}
   });
   window.addEventListener('online',()=>{resumeOnline();if(state.room?.votePrivacy===1){invalidateRoundClock();void sampleServerClock();}});
   window.addEventListener('offline',()=>{state.recovery?.offline();updateConnectionStatus();});
