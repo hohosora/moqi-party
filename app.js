@@ -155,7 +155,7 @@
   const EMOJIS = ['🦊','🐸','🐼','🐱','🐥','🦁','🐨','🐰','🐯','🦄','🐻','🐵','🐧','🦦','🐙','🦖'];
   const $app = document.getElementById('app');
   const state = {
-    mode:null, room:null, roomCode:'', player:null, players:[], votes:[], voteReceipts:[], namedVotes:null, namedVisible:false, serverClock:null, clockProbeAt:-Infinity, clockProbeCount:0, clockProbePending:false, clockEpoch:0, clockLastTick:null, deadlineVerified:false, deadlineProbeAt:-Infinity, deadlineProbeCount:0, deadlineProbePending:false, nextAutoRevealAt:0, autoRevealAttempts:0, uid:null,
+    mode:null, room:null, roomCode:'', player:null, players:[], votes:[], voteReceipts:[], namedVotes:null, namedVisible:false, serverClock:null, clockProbeAt:-Infinity, clockProbeCount:0, clockProbePending:false, clockEpoch:0, clockLastTick:null, deadlineVerified:false, deadlineProbeAt:-Infinity, deadlineProbeCount:0, deadlineProbePending:false, nextAutoRevealAt:0, autoRevealAttempts:0, allAnsweredAt:0, uid:null,
     choice:null, guess:null, double:false, nickname:localStorage.getItem('mqs_name') || '',
     codeInput:new URLSearchParams(location.search).get('room')?.toUpperCase() || '',
     rounds:8, seconds:45, busy:false, error:'', toast:'', createProgress:null,
@@ -1080,7 +1080,17 @@
     final:{n:8,title:'教學完成：看最終排名',body:'排行榜顯示整場總分。正式多人遊戲由主持人推進題目，你只需作答、等待、看結果及與朋友分享。',target:'.rank-list'}
   };
   function tutorialActive(){return state.mode==='demo'&&Boolean(state.tutorial);}
-  function tutorialBeforeSubmit(){return tutorialActive()&&state.tutorial.enabled&&state.room.roundIndex===0&&state.tutorial.step!=='submit';}
+  function tutorialBeforeSubmit(){
+    if(!tutorialActive()||!state.tutorial.enabled||state.room.roundIndex!==0)return false;
+    if(state.tutorial.step==='submit')return false;
+    // At the 'double' step the player has already seen the double-powerup
+    // explanation, and both answers are chosen (the feedback above the
+    // button already says so). Locking the button until they dismiss the
+    // guide to reach the 'submit' step contradicts that feedback, so let
+    // them submit here; submitVote() advances the tutorial to 'wait'.
+    if(state.tutorial.step==='double'&&state.choice!==null&&state.guess!==null)return false;
+    return true;
+  }
   function tutorialControls(){
     if(!tutorialActive())return '';
     const t=state.tutorial,s=TUTORIAL_STEPS[t.step];
@@ -1174,7 +1184,7 @@
   function tutorialStartRound(){
     if(!tutorialActive())return;
     const t=state.tutorial,r=state.room,ri=r.roundIndex+1,now=Date.now();
-    t.open=false;t.pausedAt=null;t.nextAt=null;t.botStart=null;t.bots=[];
+    t.open=false;t.pausedAt=null;t.nextAt=null;t.botStart=null;t.bots=[];t.allAnsweredAt=null;
     if(ri>=r.totalRounds){r.phase='finished';r.deadline=null;t.step='final';t.open=t.enabled;render();window.scrollTo(0,0);return;}
     if(ri===0){r.scores=Object.fromEntries(state.players.map(p=>[p.uid,0]));r.streaks={};r.usedDoubles={};}
     Object.assign(r,{phase:'voting',roundIndex:ri,deadline:now+r.seconds*1000,lastResult:null});
@@ -1214,16 +1224,27 @@
   function tutorialTick(){
     if(!tutorialActive())return;
     const t=state.tutorial,r=state.room,now=Date.now();
-    if(t.pausedAt!==null||r.phase==='lobby'||r.phase==='finished')return;
+    // While a guide is open the round is paused — except after submitting,
+    // when the 'wait' guide is open: bots must keep answering and the
+    // all-answered reveal must still run, otherwise the player waits out
+    // the full countdown for no reason.
+    if((t.pausedAt!==null&&t.step!=='wait')||r.phase==='lobby'||r.phase==='finished')return;
     if(r.phase==='reveal'){if(t.nextAt!==null&&now>=t.nextAt)tutorialStartRound();return;}
     if(r.phase!=='voting')return;
     const remaining=tutorialRemaining(),timer=document.getElementById('timer');
     if(timer){const d=timer.querySelector('.timer-digits');if(d){d.textContent='⏱ '+remaining+' 秒';decorateVisibleEmoji(d);}timer.classList.toggle('urgent',remaining<=10);timer.setAttribute('aria-label','倒數計時，剩餘 '+remaining+' 秒');}
     const due=t.bots.filter(b=>now-t.botStart>=b.delay);
     if(due.length){t.bots=t.bots.filter(b=>now-t.botStart<b.delay);state.votes.push(...due.map(b=>b.vote));updateVoteStatusUI();}
-    if(remaining===0||currentVoteCount()===state.players.length){
+    const allAnswered=currentVoteCount()===state.players.length;
+    if(allAnswered){
+      if(t.allAnsweredAt===null||t.allAnsweredAt===undefined)t.allAnsweredAt=now;
+    }else t.allAnsweredAt=null;
+    // Reveal promptly once everyone has answered, after a short 2s grace
+    // so the player can see the full count, instead of waiting out the
+    // whole countdown. Deadline expiry still reveals as before.
+    if(remaining===0||(allAnswered&&now-t.allAnsweredAt>=2000)){
       Object.assign(r,evaluateRound(r,state.players,state.votes));
-      t.bots=[];t.botStart=null;t.step='result';t.nextAt=now+12000;
+      t.bots=[];t.botStart=null;t.allAnsweredAt=null;t.step='result';t.nextAt=now+12000;
       if(t.enabled&&r.roundIndex===0)tutorialShow('result');
       render();window.scrollTo(0,0);
     }
@@ -1237,11 +1258,11 @@
     clearListeners();state.mode='demo';state.uid='demo-me';state.roomCode='DEMO88';
     state.players=[{uid:state.uid,name,emoji:'😎',joinedAt:0},...BOT_NAMES.map((name,i)=>({uid:'bot'+i,name,emoji:EMOJIS[i],joinedAt:i+1}))];
     state.room={hostUid:'demo-system',phase:'lobby',roundIndex:-1,totalRounds:preparedQuestions.length,seconds:20,questions:preparedQuestions,scores:{},streaks:{},usedDoubles:{},lastResult:null,deadline:null,heroImage:'',theme:state.themeChoice,minimalHue:state.minimalHue,quickMode:false,quickScene:null};
-    state.tutorial={enabled:true,step:'welcome',open:true,pausedAt:null,bots:[],botStart:null,nextAt:null};
+    state.tutorial={enabled:true,step:'welcome',open:true,pausedAt:null,bots:[],botStart:null,nextAt:null,allAnsweredAt:null};
     state.votes=[];state.choice=null;state.guess=null;state.double=false;state.voteStep='choice';state.voteSubmitState='idle';history.replaceState(null,'',location.pathname);render();
   }
   function validateName(){const s=state.nickname.trim().slice(0,14);if(!s){state.error='先填入暱稱，這樣排行榜才知道誰是誰。';render();return null;}state.nickname=s;localStorage.setItem('mqs_name',s);state.error='';return s;}
-  function clearListeners(){state.sessionGeneration++;state.voteReceipts=[];state.namedVotes=null;state.namedVisible=false;state.serverClock=null;state.clockProbeAt=-Infinity;state.clockProbeCount=0;state.clockProbePending=false;state.clockEpoch++;state.clockLastTick=null;state.deadlineVerified=false;state.deadlineProbeAt=-Infinity;state.deadlineProbeCount=0;state.deadlineProbePending=false;state.nextAutoRevealAt=0;state.autoRevealAttempts=0;state.autoRevealing=false;state.settlementRecovery=null;state.settlementRecoveryAttempts=0;disposePendingVote();state.recovery?.dispose();state.recovery=null;state.hostVoteSync=null;for(const f of state.unsubs){try{f();}catch{}}state.unsubs=[];if(state.voteUnsub){state.voteUnsub();state.voteUnsub=null;}state.watchedRound=null;}
+  function clearListeners(){state.sessionGeneration++;state.voteReceipts=[];state.namedVotes=null;state.namedVisible=false;state.serverClock=null;state.clockProbeAt=-Infinity;state.clockProbeCount=0;state.clockProbePending=false;state.clockEpoch++;state.clockLastTick=null;state.deadlineVerified=false;state.deadlineProbeAt=-Infinity;state.deadlineProbeCount=0;state.deadlineProbePending=false;state.nextAutoRevealAt=0;state.autoRevealAttempts=0;state.allAnsweredAt=0;state.autoRevealing=false;state.settlementRecovery=null;state.settlementRecoveryAttempts=0;disposePendingVote();state.recovery?.dispose();state.recovery=null;state.hostVoteSync=null;for(const f of state.unsubs){try{f();}catch{}}state.unsubs=[];if(state.voteUnsub){state.voteUnsub();state.voteUnsub=null;}state.watchedRound=null;}
   function goHomeFromBrand(){
     // 標誌只負責導覽，絕不直接刪除 Firebase 房間、重置其他玩家或清空既有分數。
     if(state.room && state.mode){
@@ -1844,7 +1865,7 @@
       if(!['voting','settling'].includes(state.room.phase))state.settlementRecovery=null;
       if(state.room.roundIndex!==prevRound){state.clockEpoch++;state.clockProbeCount=0;state.clockProbeAt=-Infinity;state.clockProbePending=false;state.deadlineVerified=false;state.deadlineProbeAt=-Infinity;state.deadlineProbeCount=0;state.deadlineProbePending=false;}
       if(state.room.protocol===3&&state.room.votePrivacy===1&&(state.room.roundIndex!==prevRound||state.room.phase!=='voting'))privateVoteMarker(code,state.uid,prevRound).retire();
-      if(state.room.roundIndex!==prevRound){disposePendingVote();state.choice=null;state.guess=null;state.double=false;state.voteStep='choice';state.votes=[];state.voteReceipts=[];state.namedVotes=null;state.namedVisible=false;state.nextAutoRevealAt=0;state.autoRevealAttempts=0;state.autoRevealing=false;state.settlementRecovery=null;state.settlementRecoveryAttempts=0;state.voteSubmitState='idle';state.voteSyncFromCache=false;}
+      if(state.room.roundIndex!==prevRound){disposePendingVote();state.choice=null;state.guess=null;state.double=false;state.voteStep='choice';state.votes=[];state.voteReceipts=[];state.namedVotes=null;state.namedVisible=false;state.nextAutoRevealAt=0;state.autoRevealAttempts=0;state.allAnsweredAt=0;state.autoRevealing=false;state.settlementRecovery=null;state.settlementRecoveryAttempts=0;state.voteSubmitState='idle';state.voteSyncFromCache=false;}
       syncRosterWatch();
       if(state.room.votePrivacy===1&&state.room.phase!=='voting')recovery.remove('votes');
       if(state.room.votePrivacy===1&&state.room.phase==='finished')recovery.remove('own-vote');
@@ -2206,6 +2227,18 @@
     const reveal=document.querySelector('[data-action="reveal"]');
     if(reveal)reveal.disabled=settlementButtonDisabled();
     if(deadline!==null&&now!==null&&remaining===0&&now>=deadline+3500)maybeAutoReveal();
+    // All answered (host only): reveal promptly after a short 2s grace
+    // instead of waiting out the full countdown. Non-host players get no
+    // reveal control — settlement is host-only in Firestore — but the host
+    // client auto-reveals for everyone. maybeAutoReveal() is already
+    // bounded (max 3 attempts, 10s throttle) and fail-closed.
+    if(isHost()&&state.room?.phase==='voting'){
+      const total=state.players.length;
+      if(total>0&&displayVoteCount()>=total){
+        if(!state.allAnsweredAt)state.allAnsweredAt=performance.now();
+        else if(performance.now()-state.allAnsweredAt>=2000){state.allAnsweredAt=0;maybeAutoReveal();}
+      }else state.allAnsweredAt=0;
+    }
   }
   async function copyInvite(){
     const link=inviteUrl();
