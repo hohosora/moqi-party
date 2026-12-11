@@ -1785,3 +1785,18 @@ html[data-theme] main.container .tutorial-guided-pair > .sticky-submit{position:
 @media(min-width:500px) and (max-height:480px){
   html[data-theme] main.container .tutorial-guided-pair{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);align-items:center}
 }
+
+/* Muse UX fix (mobile issues 3-4): keep the tutorial card and the submit
+   button visible on phones. After picking an answer the page scrolls to the
+   options and the guide used to leave the viewport; on small screens the
+   in-flow guide and the guide+control pair now stick to the top, and the
+   submit button keeps its sticky bottom position even while a guide is open
+   (desktop behaviour unchanged). */
+@media(max-width:640px){
+  html[data-theme] main.container:has(.tutorial-guide) > .tutorial-guide{position:sticky;top:8px;}
+  html[data-theme] main.container .tutorial-guided-pair{position:sticky;top:8px;z-index:40;}
+  html[data-theme] main.container:has(.tutorial-guide) > .sticky-submit{position:sticky;bottom:0;}
+  /* Error-scroll offset: the sticky timer bar is taller on phones
+     (~140px at <=580px), so a 'start'-aligned scroll must clear it. */
+  .notice,input[aria-invalid="true"]{scroll-margin-top:160px;}
+}
