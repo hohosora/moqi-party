@@ -1978,3 +1978,111 @@ html[data-theme="panel"] body .container .tutorial-guide .tutorial-actions butto
 html[data-theme="panel"] body .container .panel-knob-fallback-note{
   top:calc(100% + 36px);width:132px;padding:4px 6px;border-radius:7px;z-index:3;
   background:#fdf8ea;border:1.5px solid #a52a10;box-shadow:0 4px 10px rgba(62,36,16,.3)}
+
+/* ================================================================
+   Panel visibility + realism pass (2026-12-12, Ho iPhone feedback:
+   "some font colours are invisible, not as realistic as expected").
+   Legacy panel rules (dark chassis era) set cream/amber text that
+   section 16's cream modules made invisible: page titles, rank
+   names, vote-sync, look-up note, accent text. This final pass
+   pins every text surface to ink-on-light or amber-on-LCD with
+   WCAG AA contrast, and deepens material realism (grain, bevels,
+   seams, screws, speaker holes) without touching other themes.
+   ================================================================ */
+/* --- invisible-text fixes --- */
+html[data-theme="panel"] body .container .page-title,
+html[data-theme="panel"] body .container .entry-heading .page-title,
+html[data-theme="panel"] body .container .manager-heading .page-title,
+html[data-theme="panel"] body .container .hero-title,
+html[data-theme="panel"] body .container .mini-heading{color:#26221c;text-shadow:0 1px 0 rgba(255,255,255,.7)}
+html[data-theme="panel"] body .container .accent-text{color:#8f3a06;text-shadow:0 1px 0 rgba(255,255,255,.6)}
+html[data-theme="panel"] body .container .look-up-note,
+html[data-theme="panel"] body .container .vote-sync-indicator,
+html[data-theme="panel"] body .container .room-theme-label,
+html[data-theme="panel"] body .container .host-bank-help{color:#3d362a;text-shadow:0 1px 0 rgba(255,255,255,.6)}
+html[data-theme="panel"] body .container .quick-rank-line{color:#26221c}
+html[data-theme="panel"] body .container .quick-rank-line span{color:#26221c;text-shadow:none}
+html[data-theme="panel"] body .container .quick-rank-line b,
+html[data-theme="panel"] body .container .rank-points,
+html[data-theme="panel"] body .container .podium .points{color:#5f2d03;background:none;text-shadow:none}
+html[data-theme="panel"] body .container .rank-list{background:linear-gradient(180deg,#fdf8ea,#eadfc6);
+  border:2px solid #6f6350;border-radius:12px;padding:6px 12px;
+  box-shadow:inset 0 1px 0 #fff,inset 0 -8px 14px rgba(96,78,48,.16),0 4px 0 #8d7f68}
+html[data-theme="panel"] body .container .rank-name,
+html[data-theme="panel"] body .container .rank-item,
+html[data-theme="panel"] body .container .podium .name{color:#26221c}
+html[data-theme="panel"] body .container .bar-letter{color:#f7efdb;
+  background:linear-gradient(180deg,#565b60,#26292d);border:2px solid #17191c;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 3px 0 #17191c;text-shadow:none}
+html[data-theme="panel"] body .container .talk-first::before{color:#8f1d12}
+html[data-theme="panel"] body .container .star{color:#b93406}
+html[data-theme="panel"] body .container .btn:not(.secondary):not(.tertiary):not(.dark){
+  color:#fff8ec;background:linear-gradient(180deg,#c23e08,#a83205 58%,#8f2703);border-color:#6d1f03;
+  text-shadow:0 1px 2px rgba(60,18,2,.55);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 12px rgba(80,24,2,.45),
+    inset 1px 0 0 rgba(255,255,255,.25),inset -1px 0 0 rgba(80,24,2,.35),
+    0 6px 0 #6d1f03,0 12px 18px rgba(62,36,16,.4)}
+html[data-theme="panel"] body .container .btn:disabled{opacity:.78;filter:saturate(.7)}
+html[data-theme="panel"] body .container .panel-deck-labels span,
+html[data-theme="panel"] body .container .panel-knob-label{
+  background:rgba(253,248,234,.88);border:1px solid rgba(96,72,32,.45);border-radius:4px;
+  padding:2px 6px;color:#33270e;text-shadow:none;
+  box-shadow:inset 0 1px 0 #fff,0 1px 2px rgba(62,42,8,.35)}
+html[data-theme="panel"] body .container .panel-led{background:radial-gradient(circle at 34% 30%,#8a4a3a,#4c241a 70%)}
+html[data-theme="panel"] body .container .field input::placeholder,
+html[data-theme="panel"] body .container .field textarea::placeholder{color:#5d5240;opacity:1}
+html[data-theme="panel"] body .container a{color:#8f3a06}
+html[data-theme="panel"] body .container .share-link{color:#5a3a10}
+/* --- realism: grain, bevels, seams, hardware details --- */
+html[data-theme="panel"] body .container{
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0.24 0 0 0 0 0.19 0 0 0 0 0.10 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(90deg,#b9ac90 0 10px,#e7dcc0 10px 14px,transparent 14px calc(100% - 14px),#c9bb9c calc(100% - 14px) calc(100% - 10px),#9c8d6e calc(100% - 10px)),
+    linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 90px),
+    repeating-linear-gradient(90deg,rgba(70,60,42,.035) 0 1px,transparent 1px 4px),
+    linear-gradient(165deg,#f6efdd 0%,#eee3cb 45%,#e0d0ae 100%);
+  box-shadow:
+    inset 0 1px 0 #fffdf4,inset 0 -18px 28px rgba(96,78,48,.28),
+    inset 12px 0 18px rgba(96,78,48,.20),inset -12px 0 18px rgba(96,78,48,.24),
+    0 7px 0 #8d7f68,0 12px 0 #5d5342,0 30px 50px rgba(62,50,32,.45)}
+html[data-theme="panel"] body .container .card,
+html[data-theme="panel"] body .container .theme-setting,
+html[data-theme="panel"] body .container .how-to-play,
+html[data-theme="panel"] body .container .score-lookup{
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.65),rgba(255,255,255,0) 54px),
+    repeating-linear-gradient(90deg,rgba(70,60,42,.03) 0 1px,transparent 1px 4px),
+    linear-gradient(165deg,#f8f1de,#e7d8b8);
+  box-shadow:inset 0 1px 0 #fffdf4,inset 0 -12px 20px rgba(96,78,48,.22),
+    inset 1px 0 0 rgba(255,255,255,.65),inset -1px 0 0 rgba(96,78,48,.3),
+    0 5px 0 #8d7f68,0 16px 28px rgba(62,50,32,.32)}
+html[data-theme="panel"] body .container .panel-machine-deck{
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.45),rgba(255,255,255,0) 30%),
+    repeating-linear-gradient(90deg,rgba(90,55,5,.05) 0 1px,transparent 1px 4px),
+    linear-gradient(180deg,#f6c945 0 44%,#8a4a08 44% 46.5%,#e8490f 46.5% 60%,#7c2a06 60% 62%,#f3ecdb 62% 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -14px 22px rgba(96,52,10,.35),
+    inset 1px 0 0 rgba(255,255,255,.5),inset -1px 0 0 rgba(96,52,10,.35),
+    0 5px 0 #6f6350,0 16px 28px rgba(62,50,32,.4)}
+html[data-theme="panel"] body .container .panel-knob-slot{
+  background:radial-gradient(circle at 42% 34%,#fbf5e2,#e2d3ae 62%,#a8936e);
+  box-shadow:inset 0 10px 20px rgba(80,62,34,.65),inset 0 -4px 8px rgba(255,255,255,.85),
+    inset 4px 0 10px rgba(80,62,34,.35),0 1px 0 rgba(255,255,255,.8),0 4px 10px rgba(62,50,32,.25)}
+html[data-theme="panel"] body .container .option,
+html[data-theme="panel"] body .container .role-choice,
+html[data-theme="panel"] body .container .theme-choice{
+  box-shadow:inset 0 1px 0 #fff,inset 0 -12px 18px rgba(96,78,48,.24),
+    inset 1px 0 0 rgba(255,255,255,.7),inset -1px 0 0 rgba(96,78,48,.3),
+    0 7px 0 #8d7f68,0 16px 26px rgba(62,50,32,.34)}
+html[data-theme="panel"] body .container .question-card,
+html[data-theme="panel"] body .container .poll-status{
+  background:
+    linear-gradient(115deg,rgba(255,255,255,.16) 0 16%,rgba(255,255,255,0) 34%),
+    repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 3px),
+    radial-gradient(120% 90% at 50% 0%,#232d38,#0b1016 72%);
+  box-shadow:inset 0 6px 18px rgba(0,0,0,.9),inset 0 -2px 0 rgba(255,255,255,.16),
+    inset 1px 0 0 rgba(255,255,255,.08),0 5px 0 #4c4438,0 18px 32px rgba(30,32,34,.45)}
+html[data-theme="panel"] body .container .footer{
+  background:
+    radial-gradient(circle,rgba(70,60,42,.4) 1.4px,transparent 2px) center 8px/10px 10px repeat-x,
+    linear-gradient(180deg,#f3ecdb,#e2d4b8)}

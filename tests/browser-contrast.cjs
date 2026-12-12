@@ -1,5 +1,7 @@
 'use strict';
-// Browser-level contrast audit for the two light-card themes.
+// Browser-level contrast audit for party/minimal/panel themes.
+// Panel joined 2026-12-12 after invisible cream-on-cream text shipped:
+// axe alone missed gradient surfaces, so keep panel in this loop.
 // This starts a local static server and uses demo mode: no production Firebase writes.
 const http=require('node:http');
 const fs=require('node:fs');
@@ -26,7 +28,7 @@ async function main(){
   const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
   const results=[],browserErrors=[];
   try{
-    for(const theme of ['party','minimal']){
+    for(const theme of ['party','minimal','panel']){
       const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1});
       const page=await context.newPage();
       page.on('pageerror',e=>browserErrors.push(theme+': '+String(e)));
@@ -60,10 +62,10 @@ async function main(){
         }
       }
       async function home(){await page.locator('[data-action="brand-home"]').first().click()}
-      if(theme==='minimal'){
+      if(theme!=='party'){
         await page.locator('[data-action="open-host"]').click();
         await page.locator('[data-action="choose-host-custom"]').click();
-        await page.locator('[data-action="choose-theme"][data-theme-id="minimal"]').click();
+        await page.locator('[data-action="choose-theme"][data-theme-id="'+theme+'"]').click();
         await home();
       }
       await audit('home');
@@ -137,6 +139,6 @@ async function main(){
   for(const error of browserErrors)console.error('FAIL browser: '+error);
   const violations=results.reduce((n,r)=>n+r.violations.length,0);
   if(violations||browserErrors.length)throw new Error(violations+' contrast failures, '+browserErrors.length+' browser issues on '+count+' screens');
-  console.log('PASS: '+count+' rendered mobile screens for pixel/minimal with automated WCAG AA text-contrast audit.');
+  console.log('PASS: '+count+' rendered mobile screens for pixel/minimal/panel with automated WCAG AA text-contrast audit.');
 }
 main().catch(e=>{console.error(e);server.close();process.exitCode=1});
