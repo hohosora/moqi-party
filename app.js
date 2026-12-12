@@ -192,7 +192,7 @@
     const selected=inRoom?normalizeTheme(state.room?.theme):state.themeChoice;
     const themes=[
       {id:'party',name:'經典像素風',detail:'電玩紫黃・像素街機'},
-      {id:'panel',name:'復古機械風',detail:'橘黑電路・控制模組・復古按鍵'},
+      {id:'panel',name:'復古機械風',detail:'寫實機械・複合材質・金屬旋鈕'},
       {id:'minimal',name:'極簡設計風',detail:'全版主色・柔霧浮雕'}
     ];
     return `<section class="theme-setting space-top" aria-label="選擇遊戲介面風格">
@@ -232,6 +232,220 @@
     if(state.room)state.room={...state.room,theme:raw};
     render();
   }
+
+  // ---- 寫實機械風：WebGL 鋁合金旋鈕（panel 主題專用）----
+  // 正對面板的軸向視角 + 正方形 canvas，旋鈕是正圓；拖動時滾花與指示線
+  // 跟著轉、拉絲亮區留在光源方向。canvas 節點跨 render 重用（innerHTML
+  // 重繪時搬移節點），避免反覆建立 WebGL context。WebGL 不可用或
+  // context lost 時退回 CSS 旋鈕並顯示提示，不留空白。
+  const panelKnob={wrap:null,canvas:null,gl:null,program:null,uniforms:null,angle:-0.6,light:[-0.55,0.75],ready:false,failed:false,dragging:false,lastPointerAngle:0};
+  function panelDeckMarkup(){
+    if(activeTheme()!=='panel')return '';
+    return `<div class="panel-machine-deck">
+      <div class="panel-deck-disc" aria-hidden="true"><span class="panel-disc-weave"></span><span class="panel-disc-hub"></span><span class="panel-disc-pointer"></span></div>
+      <div class="panel-deck-mid" aria-hidden="true">
+        <div class="panel-deck-labels"><span>SOUND</span><span class="panel-led on"></span><span>LEVEL</span><span class="panel-led"></span><span>TEMPO</span></div>
+        <div class="panel-deck-scale"></div>
+        <div class="panel-deck-fader"><span class="panel-fader-track"></span><span class="panel-fader-cap"></span><span class="panel-deck-print">GAIN</span></div>
+      </div>
+      <div class="panel-knob-cell">
+        <div class="panel-knob-slot"></div>
+        <span class="panel-knob-label" aria-hidden="true">ALLOY KNOB</span>
+      </div>
+      <span class="panel-screw tl" aria-hidden="true"></span><span class="panel-screw tr" aria-hidden="true"></span>
+      <span class="panel-screw bl" aria-hidden="true"></span><span class="panel-screw br" aria-hidden="true"></span>
+    </div>`;
+  }
+  function panelKnobFallbackMarkup(){
+    return `<div class="panel-knob-css" aria-hidden="true"><span class="panel-knob-css-face"></span><span class="panel-knob-css-line"></span></div><span class="panel-knob-fallback-note">WebGL 不可用，已切換 CSS 旋鈕</span>`;
+  }
+  function createPanelKnob(){
+    const wrap=document.createElement('div');
+    wrap.className='panel-knob-wrap';
+    wrap.innerHTML=panelKnobFallbackMarkup();
+    const canvas=document.createElement('canvas');
+    canvas.className='panel-knob-canvas';
+    canvas.tabIndex=0;
+    canvas.setAttribute('role','slider');
+    canvas.setAttribute('aria-label','鋁合金旋鈕，可拖動或用方向鍵旋轉');
+    canvas.setAttribute('aria-valuemin','0');
+    canvas.setAttribute('aria-valuemax','359');
+    wrap.appendChild(canvas);
+    panelKnob.wrap=wrap;panelKnob.canvas=canvas;
+    const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const pointerAngle=e=>{
+      const rect=canvas.getBoundingClientRect();
+      return Math.atan2(e.clientY-(rect.top+rect.height/2),e.clientX-(rect.left+rect.width/2));
+    };
+    canvas.addEventListener('pointerdown',e=>{
+      panelKnob.dragging=true;panelKnob.lastPointerAngle=pointerAngle(e);
+      try{canvas.setPointerCapture(e.pointerId);}catch{}
+      e.preventDefault();
+    });
+    canvas.addEventListener('pointermove',e=>{
+      const rect=canvas.getBoundingClientRect();
+      if(!reduced&&rect.width){
+        panelKnob.light=[
+          Math.max(-1,Math.min(1,((e.clientX-rect.left)/rect.width-0.5)*1.6-0.35)),
+          Math.max(-1,Math.min(1,(0.5-(e.clientY-rect.top)/rect.height)*1.6+0.45))
+        ];
+      }
+      if(panelKnob.dragging){
+        const a=pointerAngle(e);
+        let delta=a-panelKnob.lastPointerAngle;
+        if(delta>Math.PI)delta-=Math.PI*2;
+        if(delta<-Math.PI)delta+=Math.PI*2;
+        panelKnob.angle+=delta;panelKnob.lastPointerAngle=a;
+      }
+      drawPanelKnob();
+    });
+    const endDrag=()=>{panelKnob.dragging=false;};
+    canvas.addEventListener('pointerup',endDrag);
+    canvas.addEventListener('pointercancel',endDrag);
+    canvas.addEventListener('keydown',e=>{
+      if(e.key==='ArrowRight'||e.key==='ArrowUp'){panelKnob.angle+=Math.PI/18;e.preventDefault();drawPanelKnob();}
+      else if(e.key==='ArrowLeft'||e.key==='ArrowDown'){panelKnob.angle-=Math.PI/18;e.preventDefault();drawPanelKnob();}
+    });
+    canvas.addEventListener('webglcontextlost',e=>{
+      e.preventDefault();panelKnob.ready=false;panelKnob.failed=true;
+      wrap.classList.add('is-fallback');
+    });
+    canvas.addEventListener('webglcontextrestored',()=>{
+      panelKnob.failed=false;initPanelKnobGL();drawPanelKnob();
+    });
+    initPanelKnobGL();
+  }
+  function initPanelKnobGL(){
+    const {canvas,wrap}=panelKnob;
+    try{
+      const gl=canvas.getContext('webgl',{alpha:true,antialias:true,depth:false,stencil:false})
+        ||canvas.getContext('experimental-webgl',{alpha:true,antialias:true});
+      if(!gl)throw new Error('no webgl');
+      const vs=`attribute vec2 aPos;varying vec2 vP;void main(){vP=aPos;gl_Position=vec4(aPos,0.0,1.0);}`;
+      const fs=`
+        precision highp float;
+        varying vec2 vP;
+        uniform float uAngle;
+        uniform vec2 uLight;
+        float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+        void main(){
+          vec2 p=vP*1.18;
+          float r=length(p);
+          float theta=atan(p.y,p.x);
+          vec2 lightDir=normalize(uLight+vec2(0.0001));
+          float lightAng=atan(lightDir.y,lightDir.x);
+          // 凹槽裡的柔和接觸陰影（右下）
+          float shadow=smoothstep(0.98,0.72,length(p-vec2(0.07,-0.08)))*0.34;
+          vec3 col=vec3(0.0);
+          float alpha=shadow;
+          if(r<0.94){
+            float body=smoothstep(0.94,0.925,r);
+            vec3 metal;
+            if(r>0.775){
+              // 菱形滾花環帶：每格依光源方向明暗，隨旋鈕角度轉動
+              float around=(theta-uAngle)*22.0/6.2831853;
+              float radial=(r-0.775)*46.0;
+              vec2 cell=vec2(around+radial,around-radial);
+              vec2 f=fract(cell)-0.5;
+              float facet=(f.x+f.y)*0.9;
+              float cellShade=hash(floor(cell))*0.10;
+              float facing=0.5+0.5*cos(theta-lightAng);
+              float v=0.42+0.34*facing+facet*0.30+cellShade;
+              // 滾花格線凹痕
+              float groove=smoothstep(0.46,0.5,max(abs(f.x),abs(f.y)));
+              v*=1.0-groove*0.35;
+              metal=vec3(v*0.98,v*1.0,v*1.04);
+            }else if(r>0.715){
+              // 倒角亮線
+              float facing=0.5+0.5*cos(theta-lightAng);
+              float v=0.55+0.45*facing;
+              metal=vec3(v);
+            }else{
+              // 正面放射拉絲：楔形亮區留在光源方向，不隨指示線轉
+              float wedge=pow(0.5+0.5*cos(theta-lightAng),2.6);
+              float wedge2=pow(0.5+0.5*cos(theta-lightAng+3.14159),6.0)*0.35;
+              float brush=sin(theta*420.0+sin(r*90.0)*1.5)*0.018
+                        +sin(r*260.0)*0.010
+                        +(hash(vec2(floor(theta*220.0),floor(r*160.0)))-0.5)*0.03;
+              float v=0.46+0.42*wedge+0.18*wedge2+brush;
+              v*=0.92+0.08*smoothstep(0.72,0.1,r);
+              metal=vec3(v*0.99,v*1.0,v*1.03);
+              // 中心點
+              metal*=1.0-smoothstep(0.035,0.012,r)*0.45;
+              // 刻出的指示線（跟著角度轉，帶一側高光）
+              float da=abs(mod(theta-uAngle+3.14159,6.2831853)-3.14159);
+              float lineBand=smoothstep(0.34,0.40,r)*smoothstep(0.68,0.62,r);
+              float line=smoothstep(0.045,0.020,da)*lineBand;
+              float lineHi=smoothstep(0.075,0.045,abs(da-0.055))*lineBand;
+              metal*=1.0-line*0.62;
+              metal+=lineHi*0.16;
+            }
+            // 外緣暗邊
+            metal*=0.72+0.28*smoothstep(0.94,0.90,r);
+            col=mix(col,metal,body);
+            alpha=max(alpha,body);
+          }
+          gl_FragColor=vec4(col,alpha);
+        }`;
+      const compile=(type,src)=>{
+        const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);
+        if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error('shader');
+        return sh;
+      };
+      const program=gl.createProgram();
+      gl.attachShader(program,compile(gl.VERTEX_SHADER,vs));
+      gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fs));
+      gl.linkProgram(program);
+      if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error('link');
+      gl.useProgram(program);
+      const buffer=gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+      gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+      const loc=gl.getAttribLocation(program,'aPos');
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+      panelKnob.gl=gl;panelKnob.program=program;
+      panelKnob.uniforms={
+        angle:gl.getUniformLocation(program,'uAngle'),
+        light:gl.getUniformLocation(program,'uLight')
+      };
+      panelKnob.ready=true;panelKnob.failed=false;
+      wrap.classList.remove('is-fallback');
+    }catch{
+      panelKnob.ready=false;panelKnob.failed=true;
+      wrap.classList.add('is-fallback');
+    }
+  }
+  function drawPanelKnob(){
+    const {canvas,gl,wrap}=panelKnob;
+    if(!canvas)return;
+    const deg=Math.round(((panelKnob.angle*180/Math.PI)%360+360)%360);
+    canvas.setAttribute('aria-valuenow',String(deg));
+    canvas.setAttribute('aria-valuetext',deg+' 度');
+    if(wrap)wrap.style.setProperty('--panel-knob-angle',deg+'deg');
+    if(!panelKnob.ready||!gl)return;
+    const size=Math.max(2,Math.round((canvas.clientWidth||96)*Math.min(2,window.devicePixelRatio||1)));
+    if(canvas.width!==size||canvas.height!==size){canvas.width=size;canvas.height=size;}
+    gl.viewport(0,0,size,size);
+    gl.clearColor(0,0,0,0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform1f(panelKnob.uniforms.angle,panelKnob.angle);
+    gl.uniform2f(panelKnob.uniforms.light,panelKnob.light[0],panelKnob.light[1]);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  }
+  function mountPanelKnob(){
+    const slot=$app.querySelector('.panel-knob-slot');
+    if(!slot)return;
+    if(!panelKnob.wrap)createPanelKnob();
+    slot.appendChild(panelKnob.wrap);
+    drawPanelKnob();
+    // 版面穩定後再量一次，確保緩衝與顯示尺寸一致（正圓）。
+    if(typeof window.requestAnimationFrame==='function')
+      window.requestAnimationFrame(()=>{if(panelKnob.canvas&&panelKnob.canvas.isConnected)drawPanelKnob();});
+  }
+
   // 右上角主視覺：照片只在主持人裝置留有原圖的壓縮版本。
   // 線上開房時把小圖快照儲存在該房間文件，玩家加入後才會看到。
   const HERO_KEY='mqs_event_hero_v1';
@@ -634,7 +848,7 @@
   function myRank(){const sorted=scoresSorted();return sorted.findIndex(p=>p.uid===state.uid)+1;}
   function myScore(){return safeScore(state.room?.scores?.[state.uid]);}
   function hasDouble(){return !state.room?.usedDoubles?.[state.uid];}
-  function surface(content, right=''){return `<main class="container"><div class="topbar"><button type="button" class="brand brand-home" data-action="brand-home" aria-label="默契失控局，點擊回首頁" title="回首頁"><span class="brand-mark" aria-hidden="true"><span>✦</span></span><span class="brand-title">默契失控局</span></button></div>${right ? `<div class="header-room-status">${right}</div>` : ''}<div class="retro-pcb-backplane" aria-hidden="true"><i class="retro-pcb-channel left"></i><i class="retro-pcb-channel right"></i><i class="retro-pcb-chip upper"></i><i class="retro-pcb-chip lower"></i></div><div class="retro-circuit-deck" aria-hidden="true"><span class="retro-deck-switches"><i></i><i></i><i></i></span><span class="retro-deck-pipes"><i></i><i></i><i></i><i></i></span><span class="retro-deck-chip"><b></b><i></i><i></i><i></i></span><span class="retro-deck-leds"><i></i><i></i><i></i></span></div>${state.room && safeHero(state.room.heroImage)?`<div class="room-look ${state.room.phase==='lobby'?'lobby-look':''}"><img class="room-look-image" src="${esc(state.room.heroImage)}" alt="本場活動主視覺"><span>🎉 本場活動主視覺</span></div>`:''}${state.error?`<div class="notice" role="alert">${esc(state.error)}</div>`:''}${state.toast?`<div class="chip mint" style="margin-bottom:12px">✓ ${esc(state.toast)}</div>`:''}${state.mode==='online'?`<div id="room-connection-status" class="info-box" role="status">${esc(connectionMessage())}</div>`:''}${tutorialControls()}${content}<div class="footer">適合 10–20 人 ✦ 有笑點的社交，不是尷尬的面試<br>先笑出來，再慢慢認識彼此 ✨</div></main>`;}
+  function surface(content, right=''){return `<main class="container"><div class="topbar"><button type="button" class="brand brand-home" data-action="brand-home" aria-label="默契失控局，點擊回首頁" title="回首頁"><span class="brand-mark" aria-hidden="true"><span>✦</span></span><span class="brand-title">默契失控局</span></button></div>${right ? `<div class="header-room-status">${right}</div>` : ''}${panelDeckMarkup()}<div class="retro-pcb-backplane" aria-hidden="true"><i class="retro-pcb-channel left"></i><i class="retro-pcb-channel right"></i><i class="retro-pcb-chip upper"></i><i class="retro-pcb-chip lower"></i></div><div class="retro-circuit-deck" aria-hidden="true"><span class="retro-deck-switches"><i></i><i></i><i></i></span><span class="retro-deck-pipes"><i></i><i></i><i></i><i></i></span><span class="retro-deck-chip"><b></b><i></i><i></i><i></i></span><span class="retro-deck-leds"><i></i><i></i><i></i></span></div>${state.room && safeHero(state.room.heroImage)?`<div class="room-look ${state.room.phase==='lobby'?'lobby-look':''}"><img class="room-look-image" src="${esc(state.room.heroImage)}" alt="本場活動主視覺"><span>🎉 本場活動主視覺</span></div>`:''}${state.error?`<div class="notice" role="alert">${esc(state.error)}</div>`:''}${state.toast?`<div class="chip mint" style="margin-bottom:12px">✓ ${esc(state.toast)}</div>`:''}${state.mode==='online'?`<div id="room-connection-status" class="info-box" role="status">${esc(connectionMessage())}</div>`:''}${tutorialControls()}${content}<div class="footer">適合 10–20 人 ✦ 有笑點的社交，不是尷尬的面試<br>先笑出來，再慢慢認識彼此 ✨</div></main>`;}
   // 首頁只做角色分流；進階設定全部放進主持人頁面。
   // 玩家只從「猜大家」得分：最熱門 +100、非零最冷門 +40；選自己不計分。
   function scoringRules(){
@@ -998,8 +1212,8 @@
     document.documentElement.setAttribute('data-game-screen',state.room?.phase||state.page||'home');
     document.documentElement.style.setProperty('--m-hue',String(activeMinimalHue()));
     const metaThemeColor=document.querySelector('meta[name="theme-color"]');
-    if(metaThemeColor)metaThemeColor.setAttribute('content',activeTheme()==='panel'?'#f76a12':'#121028');
-    if(!state.mode || !state.room) {$app.innerHTML=state.page==='manager'?renderManager():state.page==='host'?renderHost():state.page==='quick-host'?renderQuickHost():state.page==='host-choice'?renderHostChoice():state.page==='join'?renderJoin():renderHome();decorateVisibleEmoji($app);applyTutorialFocus();if(state.createProgress)updateCreateProgress();maybeScrollToError();return;}
+    if(metaThemeColor)metaThemeColor.setAttribute('content',activeTheme()==='panel'?'#e9e1cf':'#121028');
+    if(!state.mode || !state.room) {$app.innerHTML=state.page==='manager'?renderManager():state.page==='host'?renderHost():state.page==='quick-host'?renderQuickHost():state.page==='host-choice'?renderHostChoice():state.page==='join'?renderJoin():renderHome();decorateVisibleEmoji($app);mountPanelKnob();applyTutorialFocus();if(state.createProgress)updateCreateProgress();maybeScrollToError();return;}
     // 每次新題啟動時，先顯示題目，不沿用上一題或等候室留在頁面底部的位置。
     // 以「房間＋題號」辨識，只捲動一次；同一題收到其他玩家的票數時不干擾目前閱讀位置。
     const questionKey=state.room.phase==='voting'? `${state.mode}:${state.roomCode}:${state.room.roundIndex}` :null;
@@ -1021,6 +1235,7 @@
     if(wasRankOpen&&state.mode==='online'&&p3Capacity(state.room)>20){const rank=$app.querySelector('.full-rank-toggle');if(rank)rank.open=true;}
     $app.querySelectorAll('[data-large-list]').forEach(el=>{if(listScroll.has(el.dataset.largeList))el.scrollTop=listScroll.get(el.dataset.largeList);});
     decorateVisibleEmoji($app);
+    mountPanelKnob();
     applyTutorialFocus();
     if(showQuestionTop){
       const resetToQuestion=()=>{

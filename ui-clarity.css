@@ -1800,3 +1800,181 @@ html[data-theme] main.container .tutorial-guided-pair > .sticky-submit{position:
      (~140px at <=580px), so a 'start'-aligned scroll must clear it. */
   .notice,input[aria-invalid="true"]{scroll-margin-top:160px;}
 }
+
+/* Realistic composite machine — final harmonisation (2026-12-12).
+   Loads last so voting/timer/score surfaces match retro-mechanical.css
+   section 16. Step colour coding is preserved: self = teal-tinted
+   plastic, crowd guess = mustard/orange paint. */
+html[data-theme="panel"][data-game-screen="voting"] body .vote-area.vote-step-choice,
+html[data-theme="panel"][data-game-screen="voting"] body .vote-area.vote-step-guess{
+  border:2px solid #6f6350;border-radius:14px;color:#26221c;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -10px 18px rgba(96,78,48,.18),
+    0 5px 0 #8d7f68,0 14px 24px rgba(62,50,32,.28)}
+html[data-theme="panel"][data-game-screen="voting"] body .vote-area.vote-step-choice{
+  border-top:10px solid #2e8a99;
+  background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 60px),
+    linear-gradient(165deg,#eef3ec,#d7e6dd)}
+html[data-theme="panel"][data-game-screen="voting"] body .vote-area.vote-step-guess{
+  border-top:10px solid #d9480d;
+  background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,0) 60px),
+    linear-gradient(165deg,#fdf0d2,#f3ddae)}
+html[data-theme="panel"] body .vote-step-choice .vote-label{color:#0d3d47}
+html[data-theme="panel"] body .vote-step-guess .vote-label{color:#5d2a08}
+html[data-theme="panel"] body .vote-step-choice .vote-tip{color:#1d4a54}
+html[data-theme="panel"] body .vote-step-guess .vote-tip{color:#5d3a14}
+html[data-theme="panel"] body .vote-area .answer-stepper span{
+  color:#4c4438;border:1.5px solid #8d7f68;border-radius:8px;
+  background:linear-gradient(180deg,#e9dec6,#dccdaa);
+  box-shadow:inset 0 3px 7px rgba(96,78,48,.35);text-shadow:none}
+html[data-theme="panel"] body .vote-step-choice .answer-stepper span.current{
+  color:#07303a;border-color:#14586a;background:linear-gradient(180deg,#bfe6ea,#6fb7c2);
+  box-shadow:inset 0 1px 0 #f2ffff,0 3px 0 #14586a}
+html[data-theme="panel"] body .vote-step-guess .answer-stepper span.done{
+  color:#0d3d47;border-color:#2e8a99;background:linear-gradient(180deg,#d9efec,#a9d2cb)}
+html[data-theme="panel"] body .vote-step-guess .answer-stepper span.current{
+  color:#3a2c10;border-color:#7c4a06;background:linear-gradient(180deg,#ffd968,#f0ac1e);
+  box-shadow:inset 0 1px 0 #fff3cf,0 3px 0 #7c4a06}
+html[data-theme="panel"] body .vote-step-choice .option:not(.selected){
+  color:#17333a;border-color:#5d7d7a;background:linear-gradient(180deg,#fdfcf4,#e3ead9)}
+html[data-theme="panel"] body .vote-step-guess .option:not(.guess-selected){
+  color:#33241a;border-color:#8d6a4a;background:linear-gradient(180deg,#fdf8ea,#f0dfba)}
+html[data-theme="panel"] body .vote-step-choice .option.selected{
+  color:#07303a;border-color:#14586a;background:linear-gradient(180deg,#a8dde6,#4da3b5);
+  box-shadow:inset 0 1px 0 #f2ffff,inset 0 5px 12px rgba(20,88,106,.4),0 3px 0 #14586a}
+html[data-theme="panel"] body .vote-step-guess .option.guess-selected{
+  color:#331304;border-color:#7c2a06;background:linear-gradient(180deg,#ffb08a,#f26a2e);
+  box-shadow:inset 0 1px 0 #ffe3d2,inset 0 5px 12px rgba(140,46,8,.4),0 3px 0 #7c2a06}
+html[data-theme="panel"] body .vote-step-choice .option.selected .option-letter{
+  color:#f3ecdb;background:linear-gradient(180deg,#3d7d8c,#1d5563);border-color:#0d323c}
+html[data-theme="panel"] body .vote-step-guess .option.guess-selected .option-letter{
+  color:#fff3e0;background:linear-gradient(180deg,#a83c0c,#7c2a06);border-color:#571d04}
+html[data-theme="panel"] body .vote-step-choice .option.selected::after,
+html[data-theme="panel"] body .vote-step-guess .option.guess-selected::after{
+  content:"✓";display:grid;place-items:center;width:25px;height:25px;top:8px;right:8px;
+  border-radius:50%;font:1000 15px/1 system-ui,sans-serif;
+  color:#fff;background:radial-gradient(circle at 34% 30%,#ffb59d,#e8490f 58%,#a52a08);
+  border:1.5px solid #7c2a06;
+  box-shadow:0 0 9px 2px rgba(255,90,38,.5),inset 0 1px 2px rgba(255,255,255,.85)}
+html[data-theme="panel"] body .vote-step-guess .self-selection{
+  color:#0d3d47;background:linear-gradient(180deg,#e6f2ee,#c4ded6);border:2px solid #2e8a99;
+  box-shadow:inset 0 1px 0 #fff,0 3px 0 #2e8a99}
+html[data-theme="panel"] body .vote-step-guess .self-selection small{color:#14586a}
+html[data-theme="panel"] body .vote-step-guess .self-selection strong{color:#0d3d47}
+/* LCD timer strip: metal frame, amber LED digits, vote count on LCD */
+html[data-theme="panel"][data-game-screen="voting"] body #timer{
+  min-height:96px;padding:14px 16px;color:#ffc44d;
+  background:linear-gradient(115deg,rgba(255,255,255,.12) 0 16%,rgba(255,255,255,0) 32%),
+    linear-gradient(165deg,#1b222b,#0d1218);
+  border:2px solid #05080b;border-radius:11px;
+  box-shadow:inset 0 4px 14px rgba(0,0,0,.85),inset 0 -2px 0 rgba(255,255,255,.12),0 4px 0 #4c4438}
+html[data-theme="panel"][data-game-screen="voting"] body #timer .timer-caption{color:#d8c9a3}
+html[data-theme="panel"][data-game-screen="voting"] body #timer .timer-digits{
+  color:#ffc44d;text-shadow:0 0 11px rgba(255,170,40,.55)}
+html[data-theme="panel"][data-game-screen="voting"] body #timer.urgent{
+  background:linear-gradient(165deg,#7c1d0c,#4c1006);border-color:#2a0803;color:#ffe9dd}
+html[data-theme="panel"][data-game-screen="voting"] body #timer.urgent .timer-caption,
+html[data-theme="panel"][data-game-screen="voting"] body #timer.urgent .timer-digits{color:#ffe9dd}
+html[data-theme="panel"] body .poll-status #vote-count{color:#f7efdb}
+@media(max-width:580px){
+  html[data-theme="panel"][data-game-screen="voting"] body #timer{min-height:88px;padding:11px 10px}
+}
+/* Score surfaces follow the mustard module, ink stays near-black */
+html[data-theme="panel"] body .score-highlight .score-big{color:#331f04}
+html[data-theme="panel"] body .score-highlight .eyebrow{color:#6d3a06}
+html[data-theme="panel"] body .score-highlight .score-detail{color:#3d2c10}
+html[data-theme="panel"] body .quick-ranking .quick-rank-line b,
+html[data-theme="panel"] body .leader-top .podium .points,
+html[data-theme="panel"] body .rank-list .rank-points{color:#6d3a06}
+html[data-theme="panel"] body .gemini-scene-field{
+  color:#26221c;border:2px solid #8d7f68;background:linear-gradient(180deg,#fdf8ea,#eadfc6)}
+html[data-theme="panel"] body .info-box strong,
+html[data-theme="panel"] body .hero-controls b{color:#26221c}
+
+/* Realistic composite machine — specificity pass over legacy panel rules */
+html[data-theme="panel"] body .container .eyebrow{color:#8f1d12}
+html[data-theme="panel"] body .container .subhead,
+html[data-theme="panel"] body .container .simple-home-hero .subhead,
+html[data-theme="panel"] body .container .entry-heading .subhead{color:#4c4438;text-shadow:0 1px 0 rgba(255,255,255,.6)}
+html[data-theme="panel"] body .container .topbar{
+  background:linear-gradient(180deg,#e9dec6,#d9c9a6);border:2px solid #6f6350;border-radius:12px;
+  box-shadow:inset 0 1px 0 #fffdf4,inset 0 -8px 14px rgba(96,78,48,.2),0 4px 0 #8d7f68}
+html[data-theme="panel"] body .container .footer{
+  color:#4c4438;background:linear-gradient(180deg,#f3ecdb,#e2d4b8);
+  border:1.5px solid #8d7f68;border-radius:10px;padding:14px 12px;
+  box-shadow:inset 0 1px 0 #fff,0 3px 0 #8d7f68}
+html[data-theme="panel"] body .container .footer::before{display:none}
+html[data-theme="panel"] body .container .simple-home-hero + .role-choices .role-choice{
+  color:#26221c;border:2px solid #6f6350;
+  background:linear-gradient(180deg,#fdf8ea,#eadfc6);
+  box-shadow:inset 0 1px 0 #fff,inset 0 -8px 13px rgba(96,78,48,.16),0 5px 0 #8d7f68,0 12px 20px rgba(62,50,32,.26)}
+html[data-theme="panel"] body .container .simple-home-hero + .role-choices .role-choice.role-host{
+  background:linear-gradient(180deg,#ffd968,#f0ac1e);border-color:#7c4a06;
+  box-shadow:inset 0 1px 0 #fff3cf,inset 0 -8px 13px rgba(146,90,4,.25),0 5px 0 #7c4a06,0 12px 20px rgba(96,64,8,.3)}
+html[data-theme="panel"] body .container .role-choice strong{color:#26221c}
+html[data-theme="panel"] body .container .role-choice small{color:#4c4438}
+html[data-theme="panel"] body .container .role-choice .role-arrow{color:#8f1d12}
+html[data-theme="panel"] body .container .role-choice .role-icon{
+  background:radial-gradient(circle at 36% 30%,#fdf8ea,#ddd0b2);border:1.5px solid #8d7f68;
+  box-shadow:inset 0 2px 5px rgba(96,78,48,.35)}
+html[data-theme="panel"] body .container .poll-status{
+  background:linear-gradient(115deg,rgba(255,255,255,.10) 0 16%,rgba(255,255,255,0) 32%),
+    linear-gradient(165deg,#1b222b,#0d1218);
+  border:2px solid #05080b;border-radius:11px;
+  box-shadow:inset 0 4px 12px rgba(0,0,0,.85),0 4px 0 #4c4438}
+html[data-theme="panel"] body .container .poll-status #vote-count{
+  color:#f7efdb;background:transparent;border:none;box-shadow:none;font-weight:900}
+html[data-theme="panel"] body .container .submit-feedback.is-ready,
+html[data-theme="panel"] body .container .submit-feedback.is-sending{
+  color:#26221c;background:linear-gradient(180deg,#fdf6e0,#f3e5c2);border:1.5px solid #8d7f68}
+html[data-theme="panel"] body .container .submit-feedback.is-error{
+  color:#6d1308;background:linear-gradient(180deg,#ffe9dd,#ffd9c4);border:1.5px solid #a52a10}
+html[data-theme="panel"] body .container .score-lookup,
+html[data-theme="panel"] body .container .how-to-play,
+html[data-theme="panel"] body .container .host-extra{
+  color:#26221c;background:linear-gradient(180deg,#fdf8ea,#eadfc6);
+  border:2px solid #6f6350;border-radius:11px;box-shadow:inset 0 1px 0 #fff,0 4px 0 #8d7f68}
+html[data-theme="panel"] body .container .score-lookup summary,
+html[data-theme="panel"] body .container .how-to-play summary,
+html[data-theme="panel"] body .container .host-extra summary{color:#26221c}
+html[data-theme="panel"] body .container .tutorial-actions .btn.tertiary{
+  color:#26221c;background:linear-gradient(180deg,#fdf8ea,#e7dab9);border-color:#6f6350;
+  box-shadow:inset 0 1px 0 #fff,0 4px 0 #8d7f68}
+html[data-theme="panel"] body .container .question-card::before{display:none}
+html[data-theme="panel"] body .container .round-header .chip,
+html[data-theme="panel"] body .container .rank-pill{
+  background:#12171d;color:#ffc44d;border:1.5px solid #05080b;
+  box-shadow:inset 0 3px 8px rgba(0,0,0,.8)}
+html[data-theme="panel"] body .container .option{
+  box-shadow:inset 0 1px 0 #fff,inset 0 -9px 14px rgba(96,78,48,.18),0 6px 0 #8d7f68,0 13px 20px rgba(62,50,32,.28)}
+html[data-theme="panel"] body .container .card,
+html[data-theme="panel"] body .container .theme-setting{
+  background:linear-gradient(180deg,rgba(255,255,255,.6),rgba(255,255,255,0) 54px),
+    repeating-linear-gradient(90deg,rgba(70,60,42,.022) 0 1px,transparent 1px 4px),
+    linear-gradient(165deg,#f8f1de,#eadfc6)}
+html[data-theme="panel"] body .container .tutorial-guide h2,
+html[data-theme="panel"] body .container .tutorial-guide p,
+html[data-theme="panel"] body .container .tutorial-guide small{color:#33291a;text-shadow:none}
+html[data-theme="panel"] body .container .talk-first h2,
+html[data-theme="panel"] body .container .talk-first p,
+html[data-theme="panel"] body .container .talk-first small{color:#4a1e08;text-shadow:none}
+html[data-theme="panel"] body .container .quick-rank-line{
+  color:#26221c;background:linear-gradient(180deg,#fdf8ea,#eadfc6);
+  border:1.5px solid #8d7f68;border-radius:9px;box-shadow:inset 0 1px 0 #fff,0 3px 0 #8d7f68}
+html[data-theme="panel"] body .container .bar-track{
+  background:linear-gradient(180deg,#d9c9a6,#f0e4c8);border:1.5px solid #6f6350}
+html[data-theme="panel"] body .container .bar-text{color:#26221c;text-shadow:0 1px 0 rgba(255,255,255,.55)}
+html[data-theme="panel"] body .container .page-title,
+html[data-theme="panel"] body .container .hero-title{-webkit-text-stroke:0;text-shadow:0 1px 0 rgba(255,255,255,.65)}
+html[data-theme="panel"] body .container .field{
+  background:linear-gradient(180deg,#f3ecdb,#e2d4b8);border:1.5px solid #8d7f68;border-radius:10px;
+  box-shadow:inset 0 1px 0 #fff}
+html[data-theme="panel"] body .container .topbar{padding-bottom:20px}
+html[data-theme="panel"] body .container .tutorial-guide .tutorial-actions button{
+  background:linear-gradient(180deg,#ffd968,#f0ac1e)!important;color:#331f04!important;
+  border:2px solid #7c4a06!important;box-shadow:inset 0 1px 0 #fff3cf,0 4px 0 #7c4a06!important}
+html[data-theme="panel"] body .container .tutorial-guide .tutorial-actions button.tertiary{
+  background:linear-gradient(180deg,#fdf8ea,#e7dab9)!important;color:#26221c!important;
+  border:2px solid #6f6350!important;box-shadow:inset 0 1px 0 #fff,0 4px 0 #8d7f68!important}
+html[data-theme="panel"] body .container .panel-knob-fallback-note{
+  top:calc(100% + 36px);width:132px;padding:4px 6px;border-radius:7px;z-index:3;
+  background:#fdf8ea;border:1.5px solid #a52a10;box-shadow:0 4px 10px rgba(62,36,16,.3)}
