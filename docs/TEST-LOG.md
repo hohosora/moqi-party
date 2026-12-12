@@ -1,5 +1,11 @@
 # 測試紀錄
 
+## 2026-12-12 · 寫實機械風（panel）複合材質 + WebGL 鋁合金旋鈕
+
+分支 `muse/realistic-mechanical-webgl`（PR 待 Ho 審查，未合併 main）。panel 主題改為芥末黃霧面烤漆／橘紅面板／奶油米色塑膠／灰色金屬複合材質色帶，實體按鍵與打擊墊、LCD 題目窗、LED、螺絲、編織圓盤與透明壓克力指針；主旋鈕為 WebGL 鋁合金旋鈕（菱形滾花、放射拉絲楔形亮區、倒角亮線、刻出指示線），正對面板軸向視角、正方形 canvas，拖動與方向鍵可旋轉，WebGL 不可用或 context lost 時退回 CSS 旋鈕並顯示提示。theme id 維持 `panel`，party／minimal、遊戲邏輯、計分與房間同步未改；錯誤捲動、sticky 計時／教學卡、確認送出可見、提前開獎保留。
+
+本機驗證（沙箱 Chromium，file:// 載入）：theme-contrast 438、surface-text-contrast 10,905、scoring-rules 64、quick-host 3,420、client-security 76 斷言通過；host-vote-sync／connection-recovery／room-retention 共 60 項通過；browser-contrast 39 屏 0 對比失敗；emoji-compat 42 項通過。另以 axe 檢查 panel 主題 7 屏（主持設定、首頁、加入、等候室、投票兩步、開獎）0 對比失敗、橫向溢出 0px、無 pageerror。旋鈕量測：手機 canvas 60×60px（緩衝 120×120）、桌機 82×82px，皆正圓；拖動角度 326°→56°；停用 WebGL 時 fallback 提示與 CSS 旋鈕正確顯示。未驗：真 iPhone Safari 實機、正式多人房間、CI 上的 host-create／connection-recovery 瀏覽器測試（本機沙箱瀏覽器無法連 localhost，待 PR CI 驗證）。
+
 ## 2026-11-29 · G3 容量定向複驗
 
 前端修訂 `dcf99a0`。連線恢復測試 11 項通過。Chrome 與 Firestore Emulator 分別完成正常及高負載的 20 人、12 回合流程，各核對 240 張票與 240 筆回執。高負載成員監聽目標開啟數從 90 降至 28，相同版本重送從 57,669 增至 60,521。這些是模擬器傳輸指標。staging 裝置證明失敗，雲端每場計費讀取與發布容量待驗。
