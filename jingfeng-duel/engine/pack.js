@@ -5,8 +5,8 @@ const MAX=3,PITY=6,TRADE=3; // 每日卡包最多存幾包、連續幾包沒有�
 // d 上次發卡包的日期、n 每日卡包、x 額外卡包、dry 連續幾包沒有新卡、pt 技能點、ch 學會的錦囊、on 帶上場的錦囊、got 每張卡抽到幾次
 const fresh=()=>({d:'',n:0,x:0,dry:0,pt:0,ch:[],on:null,got:{}});
 const days=(a,b)=>Math.round((Date.parse(b+'T00:00Z')-Date.parse(a+'T00:00Z'))/864e5);
-// 每次打開遊戲呼叫：過一天多一包，最多存 3 包。日期倒退不發，也不扣
-function tick(S,today){const k=S.pk;if(!k.d){k.d=today;k.n=1;return k.n}const n=days(k.d,today);if(n>0){k.n=Math.max(k.n,Math.min(MAX,k.n+n));k.d=today}return k.n}
+// 每次打開遊戲呼叫：過一天多一包，最多存 3 包。日期倒退（時鐘調錯又調回來）不發也不扣，從調回來的那天重新算
+function tick(S,today){const k=S.pk;if(!k.d){k.d=today;k.n=1;return k.n}const n=days(k.d,today);if(n>0)k.n=Math.max(k.n,Math.min(MAX,k.n+n));k.d=today;return k.n}
 // 今天打完每日挑戰，就能打開存著的每日卡包；額外卡包隨時能開
 const ready=(S,today)=>S.pk.x+(S.days[today]?S.pk.n:0);
 const bonus=S=>{S.pk.x++}; // 第一次打贏某一關的高手送一包

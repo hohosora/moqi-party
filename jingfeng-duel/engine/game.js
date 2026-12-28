@@ -5,7 +5,7 @@ const at=r=>{const i=K.CARDS.findIndex(c=>c.ref===r);if(i<0)throw Error(r);retur
 // 關卡規則：一句話講完
 const MODS={
   none:{},wait:{n:'輸的人多抽一節',lose:1,say:'這一局每次輸的人，都多抽一節經文。'},up:{n:'一開始就是金色面',up:1,goal:3,say:'大家一開始就是金色面，輸一次就退場。先點亮 3 盞獲勝。'},open:{n:'看得見對手的手牌',open:1,say:'你看得見對手的手牌。'},
-  power:{n:'力的數字加 1',light:3,say:'所有「力」的數字都加 1，卡上已經加好。'},rev:{n:'數字小的贏',rev:1,say:'這一局倒過來，數字小的贏。'},few:{n:'起手只有 3 節',hand:3,say:'兩邊起手都只有 3 節經文，先出招的人多 1 節。'},
+  power:{n:'力的數字加 1',light:3,say:'所有「力」的數字都加 1，卡上已經加好。'},rev:{n:'數字小的贏',rev:1,hand:2,say:'這一局倒過來，數字小的贏。兩邊起手都只有 2 節經文，先出招的人多 1 節。'},few:{n:'起手只有 3 節',hand:3,say:'兩邊起手都只有 3 節經文，先出招的人多 1 節。'},
   lead:{foeLamp:1,ab:1,say:'對手一開始就亮著一盞燈。'},hide:{hide:1,ab:1,say:'對手出招時數字會蓋住，只告訴你是大、中或小。'},
   gift:{ab:1,say:'得了新名的人物，開始有自己的能力。'},few2:{hand:3,ab:1,say:'兩邊起手都只有 3 節經文，先出招的人多 1 節。'},story:{ab:1,sig:1,say:'人物讀到自己故事裡的經文，數字加 1。'}};
 // 新名的由來：不是每一位都是神賜新名，照實寫
@@ -26,7 +26,7 @@ const STAGES=[
   {id:'paul',name:'跑盡當跑的路',tale:'保羅晚年說：那美好的仗我已經打過了。',ref:'提摩太後書 4:7',mod:'story',foe:['paul','john','peter'],get:[]}
 ].map(s=>({...s,get:s.get.map(x=>x&&at(x))}));
 // 各關對手的 ★ 張數，依模擬調整；X 是挑戰「高手」時的張數，高手會推演整局，所以牌少一點。最後一關的電腦比前面聰明
-const STAR=[1,1,1,2,1,2,1,1,2,1],STARX=[2,2,1,2,1,2,2,1,2,2],LV=k=>k===9?1:0,CAP=2; // CAP 自己組的牌最多幾張 ★，跟印刷版規則一樣；對手也遵守
+const STAR=[1,1,1,2,1,2,1,1,2,1],STARX=[2,1,2,1,2,2,2,1,1,2],LV=k=>k===9?1:0,CAP=2; // CAP 自己組的牌最多幾張 ★，跟印刷版規則一樣；對手也遵守
 const START=D.starter(3);
 // 教學後多送四節好背的短經文，信、望、愛、力各一節：都不是 ★，讓玩家一開始就湊得出 10 張普通經文、2 張 ★ 的牌組
 const GIFT=['馬太福音 7:7','詩篇 119:105','箴言 17:17','腓立比書 4:13'].map(at);
@@ -38,7 +38,7 @@ const GOAL=['過關','對手少兩盞以上','沒有人物退場'];
 const goals=g=>g.over===0?[1,+(g.p[1].lamps<=g.goal-2),+g.p[0].heroes.every(x=>!x.out)]:[0,0,0];
 const REWARD=[[0,1],[2],[3]]; // 每盞燈對應 get 的哪幾格
 // 對手的牌：★ 張數，再跳過最適合他們的幾節普通經文（SKIP 越大越弱）
-const SKIP=[6,4,6,8,2,0,4,12,10,2],SKIPX=[10,10,6,10,4,0,8,6,10,9];
+const SKIP=[6,4,6,8,2,0,4,12,10,2],SKIPX=[5,4,5,3,10,0,9,8,1,8];
 const weak=(h,st,sk)=>{let pool=K.CARDS.map((_,i)=>i);for(let n=sk;n>0;){const t=D.build(h,0,pool).slice(0,Math.min(12,n));pool=pool.filter(i=>!t.includes(i));n-=t.length}return D.build(h,st,pool)};
 const foeDeck=(k,x)=>({heroes:STAGES[k].foe,deck:weak(STAGES[k].foe,(x?STARX:STAR)[k],(x?SKIPX:SKIP)[k])});
 // 自動配牌：先挑出看起來最好的幾副（也包括還沒拆的起始牌組），再對這一關的對手各試打幾十局，選贏最多的
@@ -48,8 +48,9 @@ function bestDeck(k,hs,own,must){
   const L=[];for(const x of hs)for(const y of hs)for(const z of hs)if(x<y&&y<z){const t=[x,y,z];if(must&&!t.includes(must))continue;const l=t.map(h=>D.H[h].l);if(new Set(l.map(q=>q[0])).size<3&&hs.length>3)continue;const d=D.build(t,CAP,own);if(d.length<12)continue;
     L.push({heroes:t,deck:d,sc:l.reduce((n,q)=>n+d.map(i=>K.CARDS[i].p[q[0]]).sort((a,b)=>b-a).slice(0,4).reduce((a,b)=>a+b)+.3*Math.max(...d.map(i=>K.CARDS[i].p[q[1]])),0)})}
   const c=L.sort((a,b)=>b.sc-a.sc).slice(0,8);
-  for(const t of [0,1,2,3]){const q=D.starter(t);if(q.heroes.every(h=>hs.includes(h))&&q.deck.every(i=>own.includes(i))&&(!must||q.heroes.includes(must)))c.push({...q})}
-  for(const d of c)d.r=odds(d,k,60);const f=c.sort((a,b)=>b.r-a.r).slice(0,3);for(const d of f)d.r=odds(d,k,300);
+  for(const d of c)d.r=odds(d,k,60);const f=c.sort((a,b)=>b.r-a.r).slice(0,3);
+  for(const t of [0,1,2,3]){const q=D.starter(t);if(q.heroes.every(h=>hs.includes(h))&&q.deck.every(i=>own.includes(i))&&(!must||q.heroes.includes(must)))f.push(q)} // 起始牌組一定進決選，自動配牌才不會配出比它差的
+  for(const d of f)d.r=odds(d,k,300);
   const b=f.sort((a,b)=>b.r-a.r)[0];return b?{heroes:b.heroes,deck:b.deck,r:b.r}:null}
 // 每日挑戰：日期決定牌局。先讓電腦試打，雙方勝率接近的才採用
 const hash=t=>{let h=2166136261;for(const c of t)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
