@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512"><defs><linearGradient id="rim" x2="1" y2="0"><stop offset="0.0" stop-color="#748097"/><stop offset="0.125" stop-color="#f1f9ff"/><stop offset="0.25" stop-color="#626e85"/><stop offset="0.375" stop-color="#a7b5d2"/><stop offset="0.5" stop-color="#eaf8ff"/><stop offset="0.625" stop-color="#8b9abb"/><stop offset="0.75" stop-color="#3a455d"/><stop offset="0.875" stop-color="#e2edff"/><stop offset="1.0" stop-color="#999fba"/></linearGradient><linearGradient id="rimside" x2="1" y2="0"><stop offset="0.0" stop-color="#050c22"/><stop offset="0.16666666666666666" stop-color="#273b61"/><stop offset="0.3333333333333333" stop-color="#4e6282"/><stop offset="0.5" stop-color="#202943"/><stop offset="0.6666666666666666" stop-color="#060c20"/><stop offset="0.8333333333333334" stop-color="#2b3a59"/><stop offset="1.0" stop-color="#0f1526"/></linearGradient><linearGradient id="deep" x2="1" y2="0"><stop offset="0.0" stop-color="#333c5b"/><stop offset="0.16666666666666666" stop-color="#0b0e1e"/><stop offset="0.3333333333333333" stop-color="#313344"/><stop offset="0.5" stop-color="#0e1021"/><stop offset="0.6666666666666666" stop-color="#080914"/><stop offset="0.8333333333333334" stop-color="#21263f"/><stop offset="1.0" stop-color="#0f1421"/></linearGradient><linearGradient id="lip" x2="1" y2="0"><stop offset="0.0" stop-color="#384c68"/><stop offset="0.25" stop-color="#8098b9"/><stop offset="0.5" stop-color="#a7c3e7"/><stop offset="0.75" stop-color="#758da7"/><stop offset="1.0" stop-color="#3c516c"/></linearGradient><linearGradient id="carbon" x2="0" y2="1"><stop offset="0.0" stop-color="#53617c"/><stop offset="0.3333333333333333" stop-color="#2b374f"/><stop offset="0.6666666666666666" stop-color="#111a31"/><stop offset="1.0" stop-color="#080d1e"/></linearGradient><linearGradient id="base" x2="1" y2="0"><stop offset="0.0" stop-color="#34496d"/><stop offset="0.16666666666666666" stop-color="#a0b6d7"/><stop offset="0.3333333333333333" stop-color="#405274"/><stop offset="0.5" stop-color="#1d2950"/><stop offset="0.6666666666666666" stop-color="#0e1729"/><stop offset="0.8333333333333334" stop-color="#637899"/><stop offset="1.0" stop-color="#324568"/></linearGradient><linearGradient id="edge" x2=".7" y2=".88"><stop offset="0.0" stop-color="#e4f4ff"/><stop offset="0.3333333333333333" stop-color="#7184a5"/><stop offset="0.6666666666666666" stop-color="#263348"/><stop offset="1.0" stop-color="#0f1a2d"/></linearGradient><linearGradient id="glass" x2=".7" y2=".88"><stop offset="0.0" stop-color="#fbf6ff"/><stop offset="0.3333333333333333" stop-color="#bbcfed"/><stop offset="0.6666666666666666" stop-color="#4c637c"/><stop offset="1.0" stop-color="#33466a"/></linearGradient><linearGradient id="shell" x2="0" y2="1"><stop offset="0.0" stop-color="#fff685"/><stop offset="0.25" stop-color="#ffff35"/><stop offset="0.5" stop-color="#ffac04"/><stop offset="0.75" stop-color="#ff6503"/><stop offset="1.0" stop-color="#fe3200"/></linearGradient><linearGradient id="core" x2="0" y2="1"><stop offset="0.0" stop-color="#fffeba"/><stop offset="0.3333333333333333" stop-color="#ffff39"/><stop offset="0.6666666666666666" stop-color="#fffffb"/><stop offset="1.0" stop-color="#fffbe3"/></linearGradient><linearGradient id="fuel" x2="0" y2="1"><stop offset="0.0" stop-color="#fffdec"/><stop offset="0.3333333333333333" stop-color="#ffc505"/><stop offset="0.6666666666666666" stop-color="#ff5917"/><stop offset="1.0" stop-color="#fff71e"/></linearGradient><radialGradient id="cup" cx=".5" cy=".45" r=".62"><stop stop-color="#1c263e"/><stop offset=".55" stop-color="#080e1d"/><stop offset=".9" stop-color="#222f47"/><stop offset="1" stop-color="#34445f"/></radialGradient><radialGradient id="light"><stop stop-color="#ffffcf"/><stop offset=".28" stop-color="#ffed04" stop-opacity=".83"/><stop offset=".67" stop-color="#ffb003" stop-opacity=".36"/><stop offset="1" stop-color="#ff7100" stop-opacity="0"/></radialGradient></defs>
+ <path fill="url(#base)" stroke="#090b18" stroke-width="2" d="M40 104l48 0 4 12-14 7H50l-14-7z"/>
+ <path fill="url(#rim)" d="M37 113l14 6h26l14-6 1 3-14 7H50l-14-7z"/>
+ <path fill="#070b15" d="M6 69l12-9 25-4h42l25 4 12 9-4 12-7 5-7 13-19 13-42 1-22-15-5-12-7-3z"/>
+ <path fill="url(#rim)" d="M7 68l20-10 23-2h28l23 2 20 10-16 12H23z"/>
+ <path fill="url(#cup)" d="M13 68l16-7 18-2h34l18 2 16 7-19 9H32z"/>
+ <path fill="url(#deep)" d="M11 73l33 7 58-3 15-4-14 25-18 13-42 1-21-14z"/>
+ <path fill="url(#rimside)" d="M17 80l28 7h38l28-7-11 18-16 13H44L28 99z"/>
+ <path fill="url(#carbon)" d="M28 84l17 5h38l17-5-9 16-11 10H48l-11-10z"/>
+ <path fill="#050711" d="M22 83l19 5 5 5h36l5-5 19-5-5 10-17 7H44l-17-7z"/>
+ <path fill="url(#lip)" d="M20 81l19 6 6 4h38l6-4 19-6-4 7-16 7-4 1H44l-4-1-16-7z"/>
+ <path fill="url(#rimside)" d="M7 68l32 9 25 1 25-1 32-9-3 13-31 9H41l-31-9z"/>
+ <path fill="url(#rim)" d="M7 68l34 7 23 .8 23-.8 34-7-1 5-32 8H40L8 73z"/>
+ <path fill="#f7ffff" d="M7 68l34 7h46l34-7-33 9H40z"/>
+ <path fill="#65758e" d="M9 76l26 7 2 3-25-6zM119 76l-26 7-2 3 25-6z"/>
+ <path fill="#0c1021" d="M40 81h48l-4 7H44z"/>
+ <path fill="url(#base)" d="M46 99h36l-4 8H50z"/>
+ <path fill="#080e1b" d="M49 101h30l-3 4H52z"/>
+ <path fill="#95a8c8" d="M54 101h20l-2 3H56z"/>
+ <path fill="url(#edge)" d="M16 83l11 4 6 10 14 11 8 5-13-1-20-13z"/>
+ <path fill="url(#edge)" d="M112 83l-11 4-6 10-14 11-8 5 13-1 20-13z"/>
+ <path fill="url(#rim)" d="M42 81h44l-3 3H45z"/>
+ <path fill="url(#rim)" d="M39 106l11 4h28l11-4-6 7-11 2H56l-11-2z"/>
+ <path fill="#f7f6ff" d="M12 70l18 4-9 1zM113 69l-14 5 8-1z"/>
+ 
+ <path fill="#07101e" fill-opacity=".8" stroke="url(#glass)" stroke-width="4.5" stroke-linejoin="bevel" d="M63 14l16 19 2 15 8-10 3 15-9 12-19 5-19-5-10-11 4-17 6 9 9-10 1-11z"/>
+ <path fill="#3b506c" d="M63 14L54 35l-9 11-6-9 5 16 16-16z"/>
+ <path fill="#212b42" d="M63 14l16 19 2 15-4 11-5-22z"/>
+ <path fill="#56657c" d="M40 56l6 7 13 4-9-6-4-12zM88 45l1 8-7 10-9 3 9-8z"/>
+ <path fill="url(#glass)" d="M63 14L52 26l2 10 5-11z"/>
+ <path fill="#b7cee9" d="M61 15l3-2 10 12-11-8-9 10z"/>
+ </svg>
