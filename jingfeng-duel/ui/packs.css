@@ -1,0 +1,235 @@
+/* 每日卡包 */
+.pack-strip {
+  position:relative;isolation:isolate;overflow:hidden;
+  display:grid;grid-template-columns:clamp(170px,21%,245px) 1fr auto;
+  align-items:center;gap:20px;min-height:156px;margin:18px 0 24px;
+  padding-right:clamp(20px,3vw,46px);text-align:left;
+  border:1px solid #6689d182;border-radius:7px;
+  background:linear-gradient(111deg,#294478 3%,#0e1931 38%,#101729 80%,#1e2e52);
+}
+.pack-strip::before {
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:repeating-linear-gradient(116deg,transparent 0 29px,#a6e6ff18 30px,transparent 31px);
+  mask-image:linear-gradient(90deg,black,transparent 36%,transparent 64%,black);
+}
+.parcel {position:relative;display:grid;place-items:center;isolation:isolate;align-self:stretch}
+.parcel .realm {
+  z-index:-2;inset:0 -35% 0 0;opacity:.69;
+  mask-image:linear-gradient(90deg,#000 40%,transparent)
+}
+.parcel::before,.parcel::after {
+  content:"";width:89px;height:125px;position:absolute;border-radius:4px;z-index:-1;
+  background:linear-gradient(45deg,#12234b,#6782b9 55%,#273b66);
+  border:1px solid #bddeffbf;transform:translateX(-22%) rotate(-11deg);
+}
+.parcel::after {transform:translateX(-11%) rotate(-1deg)}
+.parcel .foil {width:96px;transform:translateX(6%) rotate(10deg);filter:drop-shadow(-7px 7px 8px #03061bbb)}
+.empty .parcel {filter:saturate(.45)}
+.empty .parcel::before,.empty .parcel::after {display:none}
+.pack-copy {padding-block:18px}
+.pack-label {font-weight:750;letter-spacing:.16em;color:#aacfff}
+.pack-label:before {content:"";display:inline-block;width:22px;height:2px;background:currentColor;vertical-align:middle;margin-right:9px}
+.pack-copy h2 {margin:3px 0 7px;font-size:clamp(26px,2.7vw,38px);transform:skew(-7deg)}
+.ready h2,.points b,.receipt strong {color:var(--accent)}
+.pack-copy p {font-size:17px;color:#e1e9ff;margin:0;line-height:1.5}
+.pack-copy p.extra {color:var(--golden);font-weight:700}
+.pack-strip .btn {justify-self:start;white-space:nowrap}
+.end .pack-strip {grid-template-columns:135px 1fr auto;gap:12px;padding-right:16px}
+.pack-strip.ready {border-color:#b6ee825e;background:linear-gradient(110deg,#194781,#0a182d 50%,#1d3340)}
+.pack-strip.ready .parcel::after {box-shadow:0 0 55px #85d1ffaa}
+
+/* 讀卡 */
+#pack-panel {width:min(94vw,466px);padding:0;background:#0c1220;max-height:94svh}
+#pack-panel:has(.pack-reveal) {background:transparent;border:0;box-shadow:none}
+#pack-panel::backdrop {background:radial-gradient(ellipse at center,#10295899,#020617dc);backdrop-filter:blur(10px)}
+#pack-panel h2:focus {outline:0}
+.pack-reveal {position:relative;perspective:1250px}
+.pack-back {
+  display:none;position:absolute;inset:0;place-items:center;align-content:center;gap:18px;
+}
+.pack-back .foil {height:clamp(210px,51svh,415px);max-width:80%;filter:drop-shadow(0 16px 30px #5a88ef55)}
+.pack-front,.pack-form {
+  text-align:center;background:linear-gradient(155deg,#202e4d,#0c1425 36%,#0e172b 86%,#182544);
+  padding:clamp(16px,4.4vw,26px);border:1px solid #9bb5ee6e;border-radius:8px;
+}
+.opening .pack-back {display:grid}
+.opening .foil {animation:fold-card .48s .38s ease-in both}
+.opening .pack-front {animation:show-card .48s .86s ease-out both;pointer-events:none}
+@keyframes fold-card {from{transform:rotateY(0)}to{transform:rotateY(90deg);opacity:0}}
+@keyframes show-card {from{transform:rotateY(-90deg);opacity:0}to{transform:rotateY(0);opacity:1}}
+.receipt,.skill-top,.skill-cost {display:flex;justify-content:space-between;align-items:center;gap:8px}
+.receipt {margin-bottom:17px}
+.receipt strong {font-size:clamp(20px,5.7vw,27px);line-height:1.25;text-align:left;transform:skew(-7deg);font-weight:900}
+.points {display:inline-flex;gap:8px;align-items:center;font-size:16px;font-weight:700;color:#d0dcf8;white-space:nowrap}
+.points b {font:800 26px/1 Ox,var(--ming)}
+.pack-verse,.pack-hero {
+  position:relative;background:linear-gradient(165deg,#1a2a48,#0b1222 83%);
+  border:1px solid #849bc873;overflow:hidden;border-radius:5px;
+}
+.pack-verse .vimage {margin:0;height:clamp(120px,22svh,194px);border-radius:0}
+.pack-verse .vimage.original {height:auto;aspect-ratio:1.7;background-position:center 8%}
+.pack-verse .vimage.original.bottom {background-position:center 99%}
+.pack-verse .vimage::after {
+  content:"";position:absolute;inset:0;background:linear-gradient(transparent 30%,#0e172b 100%)
+}
+.pack-verse h2 {position:relative;margin:-40px 0 0;font-size:clamp(25px,7vw,32px);text-shadow:0 1px 8px #020616}
+#pack-panel .pack-verse .vt {text-align:left;text-wrap:pretty;margin:0;padding:18px;font:650 clamp(21px,5.8vw,25px)/1.6 var(--kai)}
+.pack-verse .pw {margin:0 12px 14px;gap:5px}
+.pack-hero {isolation:isolate;padding-bottom:12px}
+.pack-hero .realm {z-index:-2}
+.pack-hero::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 20%,#060c1b 81%)}
+.pack-hero .display {height:clamp(210px,39svh,370px);margin:10px auto 25px}
+.pack-hero .ws {display:flex;justify-content:center;gap:8px;margin-block:10px}
+.pack-hero p {margin:0;color:#d4def6}
+.receipt-note {margin:14px auto 0;font-size:16px;color:#dbe6ff}
+.pack-actions {display:flex;gap:12px;margin-top:16px;justify-content:center}
+.pack-actions .btn {flex:1;padding-inline:8px}
+.pack-form .points {margin-bottom:14px}
+.pack-form>p {margin:16px auto 8px}
+.pack-form small {color:var(--soft);font-size:16px}
+
+/* 圖鑑 */
+.skill-link,.skill-top button {display:flex;gap:14px;align-items:center;min-height:46px}
+.skill-link {
+  width:100%;margin:15px 0;padding:15px 20px;text-align:left;line-height:1.3;
+  border:1px solid #6689d182;border-radius:5px;
+  background:linear-gradient(106deg,#1f3870,#11203d 60%,#151e32)
+}
+.skill-link strong {font-size:21px}
+.skill-link .insignia {width:42px;color:var(--accent)}
+.skill-link .points {margin-left:auto}
+.skill-link .ui,.skill-top button,.trade-list .ui {color:var(--soft)}
+.skill-link:hover,.trade-list button:hover,.charm-choice:hover {border-color:var(--accent)}
+.skill-top {margin-bottom:13px}
+.skill-top button {font-size:18px}
+.skills.w {padding-top:18px}
+.skills h1 {margin-bottom:12px}
+.skills>p {max-width:none}
+.skill-grid {display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(12px,1.4vw,22px);margin-top:22px}
+.watch {--tone:#8cdbff}
+.renew {--tone:#6af2c5}
+.rise {--tone:#ffcf73}
+.manna {--tone:#d1a5ff}
+.skill {
+  border:1px solid #aabbeb44;display:flex;flex-direction:column;
+  overflow:hidden;border-radius:6px;background:#0f1829;position:relative;
+}
+.skill.equipped {border-color:var(--accent)}
+.skill header {
+  display:flex;gap:14px;position:relative;isolation:isolate;
+  align-items:center;justify-content:center;height:135px;overflow:hidden;
+}
+.skill header .realm {z-index:-2;opacity:.7}
+.skill header::after {
+  content:"";inset:0;position:absolute;z-index:-1;
+  background:linear-gradient(0deg,#0f1829,transparent 90%),linear-gradient(110deg,#05071955,#030a1c66)
+}
+.skill h2 {color:white;font-size:clamp(32px,3vw,41px);transform:skewX(-9deg);letter-spacing:.02em;text-shadow:0 2px 9px #000}
+.skill header div {
+  display:grid;place-items:center;position:relative;width:95px;aspect-ratio:1;
+  color:var(--tone);background:radial-gradient(closest-side,#080c20 40%,#152138 77%,transparent 80%);
+}
+.skill header div::before,.skill header div::after {
+  content:"";position:absolute;inset:15%;border:1px solid currentColor;
+  transform:rotate(45deg);background:#050b1d9c;box-shadow:inset 0 0 12px #809ad765;
+}
+.skill header div::after {inset:7%;background:none;border:1px dashed;border-radius:50%;opacity:.55;box-shadow:none}
+.insignia {display:block;flex:none;width:58px;position:relative;filter:drop-shadow(0 0 7px currentColor)}
+.skill-copy {padding:0 18px;flex:1;display:flex;flex-direction:column}
+.skill-copy>b {color:var(--tone);font-size:16px}
+.skill-copy p {margin:5px 0 10px;flex:1}
+.skill-copy small {font-size:16px;color:var(--soft)}
+.skill-cost {margin:17px 18px 10px;padding-top:10px;border-top:1px solid var(--line);font-size:16px}
+.equipped .skill-cost b {color:var(--accent)}
+.skill .btn {margin:0 16px 16px;min-height:46px}
+.trade {margin-top:36px}
+.trade p {color:#cfd9f1;margin:8px 0 14px}
+.trade-list {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:8px}
+.trade-list button,.charm-choice {
+  border-radius:4px;border:1px solid var(--line);background:#121d31;
+  display:flex;align-items:center;justify-content:space-between;padding:12px;text-align:left;
+}
+.skill-confirm .insignia {margin:7px auto 15px;color:var(--tone)}
+.skill-confirm p {margin:10px auto 6px}
+
+/* 錦囊不佔手牌空間 */
+.round:has(.use-charm)>span {position:static;transform:none}
+.use-charm {
+  display:flex;align-items:center;gap:9px;justify-content:center;min-height:40px;padding:0 15px;
+  color:var(--accent);background:#14271f;border:1px solid #cffe3199;border-radius:4px;
+  font-size:16px;white-space:nowrap;
+}
+.use-charm .insignia {width:30px;color:var(--tone)}
+.use-charm:disabled {background:#0f1629dd;border-color:#9fb8eb70;color:#d0d8ec}
+.use-charm b {font-size:17px}
+.use-charm span {font-size:15px}
+.cancel-choice {
+  display:grid;place-items:center;width:44px;height:44px;
+  position:absolute;right:8px;top:8px;border-radius:50%;background:#172134;border:1px solid var(--line)
+}
+.charm-options {display:grid;gap:12px;margin:18px 0}
+.charm-choice {flex-direction:column;align-items:start;gap:7px}
+.charm-choice .pw {width:100%;margin:0}
+.charm-choice .pw>span {display:flex;align-items:center;justify-content:center;gap:6px}
+.charm-choice .pw b {font-size:20px}
+#pack-panel .charm-choice .vt {font:600 19px/1.5 var(--kai);margin:0}
+.charm-choice:has(.bust) {flex-direction:row;align-items:center}
+.charm-choice .bust {width:60px;flex:none}
+@media(max-width:990px){
+  .skill-grid {grid-template-columns:1fr 1fr}
+  .round:has(.use-charm)>span {display:none}
+}
+@media(max-width:740px){
+  .pack-strip,.end .pack-strip {
+    grid-template-columns:105px 1fr;gap:10px 12px;padding:17px 14px 17px 0;margin:18px 0;min-height:0;
+  }
+  .parcel {grid-row:1/3;min-height:112px}
+  .parcel .realm {inset:-18px -35% -18px 0}
+  .parcel .foil {width:69px;margin-left:8px}
+  .parcel::before,.parcel::after {width:65px;height:93px}
+  .pack-copy {padding:0}
+  .pack-copy h2 {margin-top:2px}
+  .pack-label,.pack-copy p {font-size:16px}
+  .pack-strip .btn {grid-column:2;padding-inline:13px;min-height:44px}
+  .skill-link {display:grid;grid-template-columns:auto 1fr auto auto;gap:4px 10px;padding:12px}
+  .skill-link .insignia {width:33px}
+  .skill-link strong {font-size:18px}
+  .skill-link .points {grid-row:1;grid-column:3}
+  .skill-link span:not(.points) {grid-row:2;grid-column:2/-1;color:var(--soft);font-size:15px}
+  .skill-link .ui {width:18px}
+  .use-charm {font-size:15px;padding:0 8px;gap:5px;min-height:38px}
+  .use-charm b {font-size:15px}
+  .use-charm span {font-size:14px}
+  .use-charm .insignia {width:24px}
+}
+@media(max-width:550px){
+  .skill-grid {grid-template-columns:1fr}
+  .skill {display:grid;grid-template-columns:30% 1fr 1fr;grid-template-rows:1fr auto;gap:10px 0}
+  .skill header {grid-row:1/-1;height:auto;flex-direction:column;justify-content:center;gap:9px}
+  .skill header .realm {height:100%;width:170%}
+  .skill header::after {background:linear-gradient(270deg,#0f1829,transparent),linear-gradient(0deg,#0f1829cc,transparent)}
+  .skill header div {width:min(23vw,90px)}
+  .skill header .insignia {width:54%}
+  .skill h2 {font-size:27px}
+  .skill-copy {grid-column:2/-1;padding:14px 12px 0 7px;line-height:1.42}
+  .skill-copy p {margin:5px 0}
+  .skill-cost {margin:0 0 12px 7px;line-height:1.35;flex-direction:column;gap:2px;align-items:start;border:0;padding:0;justify-content:center}
+  .skill .btn {margin:0 12px 12px 0;padding:6px;font-size:16px;letter-spacing:0}
+  .trade-list {grid-template-columns:repeat(2,1fr)}
+  .trade-list button {padding:10px;font-size:16px;min-height:48px}
+  .trade-list .ui {width:16px}
+}
+@media(max-width:375px){
+  .pack-copy h2 {width:fit-content}
+  .pack-strip,.end .pack-strip {grid-template-columns:91px 1fr;gap:9px;padding-right:10px}
+  .skill-link .insignia,.round:has(.use-charm) .slits {display:none}
+  .skill-link {grid-template-columns:0 1fr auto auto;gap:4px}
+  .skill-link strong {grid-column:2}
+  .use-charm {display:grid;grid-template-columns:auto auto;justify-items:center;gap:0 4px}
+  .use-charm .insignia {width:18px}
+  .use-charm span {grid-column:1/-1;line-height:1}
+  .skill .btn {margin-right:7px;padding:4px}
+  .skill-cost {font-size:15px}
+  .receipt strong {font-size:19px}
+  .receipt .points {font-size:15px}
+}
