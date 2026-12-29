@@ -3,11 +3,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const {chromium} = require('playwright');
 
-async function verify(page) {
-  const click = selector => page.locator(selector).first().click();
-  const text = selector => page.locator(selector).innerText();
-  const count = selector => page.locator(selector).count();
-  const errors = [];
+async function openLocal(page,errors) {
   page.on('pageerror', error => errors.push(error.message));
   // 用本機檔案回應所有請求，不啟動網站，也不連公開網址。
   const base = 'http://localhost/jingfeng-duel/';
@@ -18,6 +14,14 @@ async function verify(page) {
     return route.fulfill({path:path.join(__dirname, '..', file)});
   });
   await page.goto(base);
+}
+
+async function verify(page) {
+  const click = selector => page.locator(selector).first().click();
+  const text = selector => page.locator(selector).innerText();
+  const count = selector => page.locator(selector).count();
+  const errors = [];
+  await openLocal(page,errors);
   await click('[data-do=tut]');
   await page.evaluate(() => document.fonts.ready);
 
@@ -29,7 +33,7 @@ async function verify(page) {
     await page.evaluate(async family => {
       const el=document.createElement('span');
       el.id='font-check';
-      el.textContent='招冠皇頂檔核《》嗎哪錦囊';
+      el.textContent='招冠皇頂檔核《》嗎哪錦囊備份進度還原確認蓋裝置複製預覽段復儲存敗錯整錄';
       el.style.font='700 24px '+family;
       document.body.append(el);
       await document.fonts.ready;
@@ -39,7 +43,7 @@ async function verify(page) {
     const {fonts}=await cdp.send('CSS.getPlatformFontsForNode',{nodeId});
     assert.equal(fonts.length,1);
     assert.ok(fonts[0].isCustomFont && fonts[0].familyName.includes(family));
-    assert.equal(fonts[0].glyphCount,12);
+    assert.equal(fonts[0].glyphCount,35);
     await page.locator('#font-check').evaluate(el=>el.remove());
   }
   await cdp.detach();
@@ -246,7 +250,8 @@ async function verifyPacks(page) {
   await seed({unseen:true,pk:{ch:['watch'],on:'watch'}});
   assert.equal(await count('.pack-strip'),0);
   await click('#bar [data-go=daily]');
-  assert.equal(await count('.pack-strip'),0);
+  assert.equal(await count('.pack-strip.stored'),1);
+  assert.equal(await count('[data-do=openPack]'),0);
   await click('#bar [data-go=home]');
   await click('[data-do=tut]');
   assert.equal(await count('.use-charm'),0);
@@ -516,7 +521,12 @@ async function verifyPacks(page) {
   assert.ok(await disabled('.use-charm'));
   assert.match(await read('.use-charm'),/落後 2 盞才能用/);
   await check('unavailable');
-  const chooseBounds=()=>page.evaluate(()=>['.hand','[data-do=fight]'].map(q=>document.querySelector(q).getBoundingClientRect().top));
+  const chooseBounds=()=>page.evaluate(async()=>{
+    await document.fonts.ready;
+    // 截圖會結束進行中的轉場。兩次都等導覽列從首頁縮到對戰高度再量。
+    await Promise.allSettled(document.getAnimations().filter(a=>a instanceof CSSTransition).map(a=>a.finished));
+    return ['.hand','[data-do=fight]'].map(q=>document.querySelector(q).getBoundingClientRect().top);
+  });
   const withCharm=await chooseBounds();
   await click('[data-do=quit]');
   await skills();
@@ -540,15 +550,291 @@ async function verifyPacks(page) {
 }
 
 
+// 使用兩個隔離的瀏覽器環境搬移合成進度，不讀寫系統剪貼簿。
+async function verifyProgress(browser,width) {
+  const errors=[];
+  const viewport={width,height:width===390?844:900};
+  const newDevice=async()=>{
+    const page=await browser.newPage({viewport,timezoneId:'Asia/Taipei',reducedMotion:'reduce'});
+    page.setDefaultTimeout(10000);
+    await page.clock.setFixedTime(new Date('2026-12-26T03:00:00Z'));
+    await openLocal(page,errors);
+    return page;
+  };
+  const page=await newDevice();
+  const click=q=>page.locator(q).first().click();
+  const count=q=>page.locator(q).count();
+  const get=(p=page)=>p.evaluate(()=>JSON.parse(localStorage.getItem(Save.KEY)));
+  const rules=()=>click('#bar [data-go=rules]');
+  const cancel=()=>click('#progress [data-do=cancelProgress]');
+  const confirm='[data-do=confirmRestore]';
+  const preview=async(code,p=page)=>{
+    await p.locator('#restore-code').fill(code);
+    await p.locator('[data-do=previewCode]').click();
+  };
+  async function check(name,p=page){
+    await p.evaluate(()=>document.fonts.ready);
+    assert.deepEqual(await p.evaluate(()=>[document.documentElement,...document.querySelectorAll(
+      '.progress-tools,.progress-table,.progress-actions,dialog[open],.skiplinks,.pack-strip,.round'
+    )].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className||e.tagName)),[],name);
+    if(name&&process.env.JF_SHOTS){
+      const dir=process.env.JF_SHOTS;
+      require('node:fs').mkdirSync(dir,{recursive:true});
+      await p.screenshot({path:path.join(dir,`${p.viewportSize().width}-${name}.jpg`),
+        quality:91,animations:'disabled'});
+    }
+  }
+  const fillDevice=async variant=>{
+    await page.evaluate(variant=>{
+      const s=Save.fresh(),today=Game.ymd(new Date());
+      s.seen=1;s.plays=9;s.wins=5;s.snd=0;
+      s.goals={0:[1,1,1],1:[1,1,0]};s.crown={0:1};
+      s.heroes.push(variant?'abraham':'sarah');
+      s.own.push(...(variant?[0,1,2,4,5,6,7,8,14]:[39,46,3,31,44,26,12,32,37]));
+      s.silver=[s.own[0],s.own[1]];s.gold=[s.own[0]];
+      s.days[today]={a:4,b:2,w:true,r:'4 比 2',m:'none',l:[0,0,1,0,1,0],v:Save.rf(s.own[0])};
+      Object.assign(s.pk,{d:today,n:2,x:1,pt:7,ch:['watch','renew'],on:'renew',dry:2,got:{peter:1}});
+      localStorage.setItem(Save.KEY,JSON.stringify(Save.pack(s)));
+    },variant);
+    await page.reload();
+  };
+  const codeOf=async()=>{
+    await click('[data-do=backup]');
+    const value=await page.inputValue('#backup-code');
+    await cancel();
+    return value;
+  };
+  const home='#bar [data-go=home]';
+  assert.match(await page.innerText('.cover'),/打完第一局，就能領每日卡包。/);
+  await check('cover');
+  if(width===390){
+    await page.setViewportSize({width:320,height:568});
+    await check('cover');
+    assert.ok(await page.locator('.cover [data-do=restore]').evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth;
+    }));
+    await page.setViewportSize(viewport);
+  }
+  await click('#bar [data-go=daily]');
+  assert.match(await page.innerText('.pack-strip'),/打完今天的每日挑戰就能開/);
+  assert.equal(await count('[data-do=openPack]'),0);
+  await check('first-daily');
+  await click(home);
+  assert.equal(await count('.cover'),1);
+  await fillDevice(false);
+  const before=await get();
+  await rules();
+  await click('[data-do=backup]');
+  const code=await page.inputValue('#backup-code');
+  assert.ok(code.startsWith('JF2.'));
+  assert.deepEqual(await page.evaluate(code=>Save.pack(Save.fromCode(code)),code),before);
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,
+    value:{writeText:async value=>{window.copied=value}}}));
+  await click('[data-do=copyCode]');
+  assert.ok(await page.evaluate(()=>window.copied===document.querySelector('#backup-code').value));
+  assert.equal(await page.innerText('.copy-note'),'已複製');
+  await check('backup');
+  await page.evaluate(()=>{navigator.clipboard.writeText=async()=>{throw Error('denied')}});
+  await click('[data-do=copyCode]');
+  assert.match(await page.innerText('.copy-note'),/長按/);
+  assert.ok(await page.locator('#backup-code').evaluate(t=>t.selectionStart===0&&t.selectionEnd===t.value.length));
+  await cancel();
+
+  await click('[data-do=restore]');
+  for(const bad of [code.slice(0,-8),code.slice(0,9)+(code[9]==='A'?'B':'A')+code.slice(10),'  \n','']){
+    await preview(bad);
+    assert.equal(await page.innerText('#restore-error'),'這段備份碼不完整，請整段重新複製。');
+    assert.equal(await count(confirm),0);
+    assert.deepEqual(await get(),before);
+  }
+  await check('error');
+  await cancel();
+  assert.ok(await codeOf()===code);
+
+  // 清除舊進度，在開場頁重新匯入。對照所有存檔欄位。
+  await click('[data-do=wipe]');
+  await click('[data-do=wipe]');
+  assert.equal(await count('.cover'),1);
+  assert.equal((await get()).plays,0);
+  await click('.cover [data-do=restore]');
+  await preview('  '+code.slice(0,25)+'\n'+code.slice(25)+'  ');
+  assert.equal(await count('.progress-table thead th'),2);
+  await click(confirm);
+  assert.deepEqual(await get(),before);
+  await page.reload();
+  assert.deepEqual(await get(),before);
+  assert.equal(await count('.pack-strip'),1);
+
+  const second=await newDevice();
+  await second.locator('.cover [data-do=restore]').click();
+  await preview(code,second);
+  await check('transfer',second);
+  await second.locator(confirm).click();
+  assert.equal(await second.locator('.cover').count(),0);
+  assert.equal(await second.locator('.pack-strip').count(),1);
+  assert.deepEqual(await get(second),before);
+  await second.close();
+  console.log(width,'新玩家引導、複製與手動備用、錯誤碼、清除及跨裝置還原通過');
+
+  // 模擬一份較舊的備份。預覽與失敗都不能改寫目前會話或中途的對戰。
+  const older=await page.evaluate(()=>{
+    const s=Save.fresh();
+    s.seen=1;s.snd=0;s.goals={0:[1,1,0]};s.plays=1;
+    Pack.tick(s,'2026-12-25');
+    return Save.toCode(s);
+  });
+  await click('[data-do=launch]');
+  await click('.hand .sv');
+  await rules();
+  await click('[data-do=restore]');
+  await preview(older);
+  assert.deepEqual(await page.locator('.progress-table td').allTextContents(),['4','3','25','16','5','2','1','0']);
+  assert.match(await page.innerText('#progress'),/會蓋掉這台裝置現在的進度，不能復原/);
+  await check('confirm');
+  await cancel();
+  assert.deepEqual(await get(),before);
+  assert.ok(await codeOf()===code);
+  await click('[data-do=restore]');
+  await preview(older);
+  await page.evaluate(()=>{
+    const set=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(){Storage.prototype.setItem=set;throw Error('quota')};
+  });
+  await click(confirm);
+  assert.match(await page.innerText('#restore-error'),/儲存失敗/);
+  assert.deepEqual(await get(),before);
+  await cancel();
+  assert.ok(await codeOf()===code);
+  await click('.back button');
+  assert.equal(await count('.hand [aria-pressed=true]'),1);
+  await rules();
+  await click('[data-do=restore]');
+  await preview(older);
+  await click(confirm);
+  assert.equal(await count('.back'),0);
+  assert.equal(await count('.pack-strip'),1);
+  assert.deepEqual([(await get()).plays,(await get()).pk.n],[1,2]);
+
+  // 同數量但不同卡的兩份進度。先讓舊推薦留在快取，再復原，不能重用。
+  await fillDevice(true);
+  const other=await get();
+  await rules();
+  const otherCode=await codeOf();
+  await fillDevice(false);
+  const auto=async()=>{
+    await click('#bar [data-go=journey]');
+    await click('[data-st="0"]');
+    await click('[data-do=auto]');
+    await click('#dlg [data-do=close]');
+    return (await get()).deck;
+  };
+  const first=await auto();
+  assert.equal(other.heroes.length,before.heroes.length);
+  assert.equal(other.own.length,before.own.length);
+  assert.ok(first.heroes.some(h=>!other.heroes.includes(h))||first.deck.some(v=>!other.own.includes(v)));
+  await rules();
+  await click('[data-do=restore]');
+  await preview(otherCode);
+  await click(confirm);
+  const newDeck=await auto();
+  assert.ok(newDeck.heroes.every(h=>other.heroes.includes(h)));
+  assert.ok(newDeck.deck.every(v=>other.own.includes(v)));
+  console.log(width,'取消、儲存失敗、中途牌局、跨日及自動配牌快取通過');
+
+  // 裝備更新時的可點區域，連同左右按鈕及下方燈列一起檢查。
+  await fillDevice(false);
+  await page.evaluate(()=>{
+    const create=Duel.create;
+    Duel.create=(me,foe,adv)=>{
+      const g=create(me,foe,adv,0,{fix:1});
+      g.p[1].lamps=2;
+      return g;
+    };
+  });
+  await click('[data-do=launch]');
+  for(const w of width===390?[320,360,390]:[width]){
+    await page.setViewportSize({width:w,height:viewport.height});
+    await check('charm');
+    const fit=await page.evaluate(()=>{
+      const rect=q=>document.querySelector(q).getBoundingClientRect();
+      const b=rect('.use-charm');
+      return {height:b.height,clear:b.left>=rect('.round h1').right&&
+        b.right<=rect('.quit').left&&b.bottom<=rect('.counts').top&&
+        b.top>=rect('#bar').bottom,enabled:!document.querySelector('.use-charm').disabled};
+    });
+    assert.ok(fit.height>=44&&fit.clear&&fit.enabled,JSON.stringify({w,...fit}));
+  }
+
+  // 從第一回合走到真實結算。指定決勝一手，讓所有模式都能按「再打一次」。
+  // 主動方由傳入的 first 和 Duel.create 決定，包含初局沒指定先手的情形。
+  async function replay(kind){
+    await page.evaluate(kind=>{
+      const s=Save.fresh();
+      s.snd=0;
+      if(kind!=='free'){s.seen=1;s.goals={0:[1,1,1],1:[1,1,1]}}
+      localStorage.setItem(Save.KEY,JSON.stringify(Save.pack(s)));
+    },kind);
+    await page.reload();
+    if(kind==='day')await click('#bar [data-go=daily]');
+    if(kind==='stage'||kind==='expert'){
+      await click('#bar [data-go=journey]');
+      await click('[data-st="1"]');
+    }
+    await page.evaluate(()=>{
+      const create=Duel.create;
+      window.openers=[];
+      Duel.create=(me,foe,adv,first)=>{
+        const g=create(Game.T0.me,Game.T0.foe,0,first,{fix:1});
+        window.openers.push({specified:first??null,actual:g.at});
+        g.p[0].hand=[20];g.p[0].heroes[1].up=1;
+        g.p[1].hand=[3];g.p[1].lamps=g.goal-1;
+        g.p[1].heroes.slice(1).forEach(x=>x.out=1);
+        return g;
+      };
+    });
+    await click(({free:'[data-do=launch]',day:'[data-do=day]',stage:'[data-play="1"]',expert:'[data-x="1"]'})[kind]);
+    for(let game=0;game<3;game++){
+      const opener=await page.evaluate(()=>window.openers.at(-1).actual);
+      assert.equal(await page.innerText('.phase'),opener===0?'出招':'接招');
+      await click('[data-h="1"]');
+      await click('.hand .sv');
+      await click('[data-do=fight]');
+      await click('#ok');
+      assert.equal(await count('.end'),1);
+      if(game<2)await click('[data-do=again]');
+    }
+    const rounds=await page.evaluate(()=>window.openers);
+    const first=rounds[0].actual;
+    if(kind==='free'||kind==='stage'){
+      assert.equal(rounds[0].specified,null);
+      assert.deepEqual(rounds.map(x=>x.actual),[first,1-first,first]);
+    }else{
+      const fixed=kind==='expert'?0:first;
+      assert.deepEqual(rounds.map(x=>x.specified),[fixed,fixed,fixed]);
+      assert.deepEqual(rounds.map(x=>x.actual),[fixed,fixed,fixed]);
+    }
+    await click(home);
+    assert.equal(await count('.pack-strip'),1);
+    await check();
+  }
+  for(const mode of ['free','day','stage','expert'])await replay(mode);
+  await page.close();
+  assert.deepEqual(errors,[]);
+  console.log(width,'錦囊點擊範圍、自由與旅程輪流、每日練習及第 2 關高手固定先手通過');
+}
+
+
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
   try {
     for(const width of [390,1200]){
+      await verifyProgress(browser,width);
       const page=await browser.newPage({viewport:{width,height:width===390?844:900},timezoneId:'Asia/Taipei'});
       page.setDefaultTimeout(10000);
       await verify(page);
       await page.close();
-      console.log(width,'第一批畫面、人物圖鑑與第二批全數通過。');
+      console.log(width,'第一、二、三批介面全數通過。');
     }
   } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

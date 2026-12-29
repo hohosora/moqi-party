@@ -18,7 +18,10 @@ function packInterface({state, battle, save, paint, refreshChoice, realm, suit, 
   function banner() {
     const s=state(), today=date();
     tick(today);
-    if(!s.seen)return '';
+    if(!s.seen)return `<section class="pack-strip stored" aria-label="每日卡包">
+      <div class="parcel">${realm({id:'joseph',up:0})}${foil}</div>
+      <div class="pack-copy"><h2>每日卡包</h2><p>打完今天的每日挑戰就能開，輸贏都可以。</p></div>
+    </section>`;
     const {n,x}=s.pk, ready=Pack.ready(s,today), locked=n&&!s.days[today];
     const status=ready?'ready':locked?'stored':'empty';
     const headline=ready?`可以開 ${ready} 包`:locked?`已存 ${n} 包`:'今天已開完';

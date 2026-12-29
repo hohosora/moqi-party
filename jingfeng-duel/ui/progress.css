@@ -1,0 +1,91 @@
+/* 規則頁的進度工具 */
+.progress-tools {
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  margin-top:20px;padding-top:18px;border-top:1px solid var(--line);
+}
+.progress-tools .wipe {margin-left:auto;color:#ffb4a4;box-shadow:inset 0 0 0 1px #ff977e66}
+#progress {
+  --pad:clamp(17px,4vw,29px);
+  width:min(94vw,490px);padding:0 var(--pad) var(--pad);
+  background:linear-gradient(145deg,#172239,#0e1525 68%);
+  border:1px solid #88a3dc72;border-radius:9px;
+}
+#progress header {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:24px 13px 24px var(--pad);margin:0 calc(-1 * var(--pad)) 20px;
+  border-bottom:1px solid #7294d153;
+  position:relative;isolation:isolate;overflow:hidden;background:#0d1931;
+}
+#progress header .realm {
+  z-index:-1;mask-image:linear-gradient(90deg,transparent 20%,#000b);
+}
+#progress h2 {font-size:clamp(27px,7vw,36px);transform:skew(-8deg);text-shadow:0 1px 8px #020714}
+#progress h2:focus {outline:0}
+#progress h2::before {content:"";display:inline-block;width:.19em;height:.76em;transform:skew(-10deg);margin-right:.28em;background:var(--accent)}
+.progress-close {
+  width:44px;height:44px;display:grid;place-items:center;flex:none;
+  background:#07101ec9;border:1px solid #abc2eb8c;border-radius:50%;
+}
+#progress p {font-size:17px;color:#e0e7fb;line-height:1.58;margin:0 0 18px}
+#progress label {display:block;color:#b9cbef;font-size:16px;font-weight:750;margin-bottom:7px}
+#progress textarea {
+  width:100%;display:block;resize:vertical;min-height:96px;max-height:32svh;
+  border:1px solid #758ebd;border-radius:5px;padding:12px 14px;
+  background:#070e1a;color:#f4f7ff;font:17px/1.5 ui-monospace,monospace;
+  overflow-wrap:anywhere;word-break:break-all;user-select:text;-webkit-user-select:text;
+}
+#progress textarea::placeholder {color:#9dadca}
+#progress textarea[aria-invalid] {border-color:#ff9d83;outline-color:#ff9d83}
+#progress .copy-note,#restore-error:not(:empty) {font-size:16px;margin:10px 0;color:#c1cde8}
+#restore-error:not(:empty) {color:#ffb39b;font-weight:700}
+.progress-actions {display:grid;grid-template-columns:2fr 3fr;gap:12px;margin-top:22px}
+.progress-actions .btn {padding-inline:7px;min-height:48px}
+.progress-table {border-collapse:collapse;text-align:center;width:100%;margin:0 0 18px}
+.progress-table th,.progress-table td {padding:10px 6px;border-bottom:1px solid var(--line);height:48px}
+.progress-table thead th {color:#bfceed;font-size:16px}
+.progress-table th:first-child {text-align:left}
+.progress-table td {font:750 23px/1 Ox,var(--ming);width:34%}
+.progress-table :is(td,th):last-child {color:var(--accent);background:#bde8400d;border-color:#bde84045}
+#progress .replace-note {border-left:3px solid var(--golden);padding:10px 12px;background:#362b1f77;color:#ffdc98}
+@media(max-width:680px){
+  .progress-tools {display:grid;grid-template-columns:1fr 1fr}
+  .progress-tools .btn {padding-inline:7px}
+  .progress-tools .wipe {grid-column:1/-1;margin-left:0}
+}
+@media(max-width:360px){
+  #progress header {padding-block:14px}
+  .progress-actions {gap:8px}
+  .progress-actions .btn {font-size:16px;letter-spacing:0}
+  .progress-table th,.progress-table td {padding-inline:2px}
+}
+
+/* 開場仍以第一局為主，換裝置的玩家可以直接進入還原流程。 */
+.pack-intro {color:#cfddfa;font-weight:650;font-size:16px;letter-spacing:.025em}
+.cover .skiplinks button {min-height:44px}
+.cover .skiplinks button[data-do=restore] {color:#aedbff}
+@media(min-width:681px){
+  .cover {padding:28px 0 72px;min-height:max(calc(100svh - var(--nav)),630px)}
+  .cover .intro {gap:clamp(12px,2svh,28px);margin-top:0}
+  .cover .startlinks {margin-top:0;min-width:265px}
+  .cover .skiplinks {white-space:nowrap}
+  .cover .skiplinks button {padding-inline:8px}
+}
+@media(max-width:680px){
+  .cover {--artH:clamp(230px,calc(100svh - 550px),450px);padding-bottom:51px}
+  .cover .skiplinks button {padding:6px 8px}
+  .cover .startlinks {margin-top:9px}
+  .cover .pack-intro {font-size:15px;line-height:1.45}
+}
+@media(max-width:359px){
+  .cover .skiplinks button {padding:5px}
+}
+@media(max-width:800px){
+  .cover .skiplinks button+button::before {margin-right:12px}
+}
+/* 短螢幕讓換機入口留在首屏，人物與主按鈕不縮小。 */
+@media(max-width:680px) and (max-height:730px){
+  .cover .season {align-self:flex-start;margin-left:16px;letter-spacing:.13em}
+  .cover .season i {display:none}
+  .cover .skiplinks [data-do=restore] {position:absolute;top:6px;right:10px;text-decoration:underline;text-underline-offset:4px}
+  .cover .skiplinks [data-do=restore]::before {display:none}
+}

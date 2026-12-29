@@ -152,10 +152,11 @@
 .skill-confirm .insignia {margin:7px auto 15px;color:var(--tone)}
 .skill-confirm p {margin:10px auto 6px}
 
-/* 錦囊不佔手牌空間 */
+/* 有無攜帶錦囊都保留相同的回合列高度，避免手牌區跳動。 */
+.round {min-height:48px}
 .round:has(.use-charm)>span {position:static;transform:none}
 .use-charm {
-  display:flex;align-items:center;gap:9px;justify-content:center;min-height:40px;padding:0 15px;
+  display:flex;align-items:center;gap:9px;justify-content:center;min-height:44px;padding:0 15px;
   color:var(--accent);background:#14271f;border:1px solid #cffe3199;border-radius:4px;
   font-size:16px;white-space:nowrap;
 }
@@ -197,7 +198,7 @@
   .skill-link .points {grid-row:1;grid-column:3}
   .skill-link span:not(.points) {grid-row:2;grid-column:2/-1;color:var(--soft);font-size:15px}
   .skill-link .ui {width:18px}
-  .use-charm {font-size:15px;padding:0 8px;gap:5px;min-height:38px}
+  .use-charm {font-size:15px;padding:0 8px;gap:5px}
   .use-charm b {font-size:15px}
   .use-charm span {font-size:14px}
   .use-charm .insignia {width:24px}
