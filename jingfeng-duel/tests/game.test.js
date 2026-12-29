@@ -21,6 +21,12 @@ test('自動配牌：每一關都配得出合法的牌，只用手上有的卡�
 });
 test('自動配牌可以指定一定要上場的人物',()=>{A.ok(G.bestDeck(1,[...G.START.heroes,'abraham'],[...G.START.deck,...G.GIFT,...G.STAGES[0].get],'abraham').heroes.includes('abraham'))});
 
+test('高手：收集到 36 節才換強的牌；一般對手不受收集影響',()=>{
+  A.equal(G.RICH,36);
+  G.STAGES.forEach((s,k)=>{A.deepEqual(G.foeDeck(k,1,35),G.foeDeck(k,1));A.deepEqual(G.foeDeck(k,1,36),G.foeDeck(k,1,48));A.deepEqual(G.foeDeck(k,0,48),G.foeDeck(k,0))});
+  A.ok(G.STAGES.some((s,k)=>JSON.stringify(G.foeDeck(k,1,48))!==JSON.stringify(G.foeDeck(k,1))));
+});
+
 // 教學：發牌固定，走完四個帶著打的回合，不論玩家在允許範圍內怎麼選都接得下去
 test('教學劇本：第一回合贏、第二回合一定輸、第三回合贏、第四回合有一樣大的牌可以接',()=>{
   const T=G.T0,win=(g,x)=>{const q=[];g.p[0].heroes.forEach((h,a)=>{if(!h.out)for(const v of g.p[0].hand){const r=D.clash(g,x.h,x.v,a,v);q.push(r)}});return q};

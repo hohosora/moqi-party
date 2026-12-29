@@ -28,5 +28,5 @@ test('十關走完，12 位人物都會加入',()=>{
   A.equal(new Set([...G.START.heroes,...G.STAGES.map(s=>s.id)]).size,12);
 });
 test('每一關的對手（一般和高手）都是合法牌組，規則也都存在',()=>{
-  G.STAGES.forEach((s,k)=>{A.ok(G.MODS[s.mod],s.name);for(const x of [0,1]){const d=G.foeDeck(k,x);A.equal(new Set(d.deck).size,12,`第 ${k+1} 關`);A.ok(d.deck.filter(D.star).length<=G.CAP,`第 ${k+1} 關`)}});
+  G.STAGES.forEach((s,k)=>{A.ok(G.MODS[s.mod],s.name);for(const [x,n] of [[0,0],[1,0],[1,48]]){const d=G.foeDeck(k,x,n);A.equal(new Set(d.deck).size,12,`第 ${k+1} 關`);A.ok(d.deck.filter(D.star).length<=G.CAP,`第 ${k+1} 關`)}});
 });
