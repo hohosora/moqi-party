@@ -41,6 +41,7 @@ test('只壞一格就只還原那一格，其他進度保留',()=>{
   for(const b of bad){const s=load({...v1(),v:2,...b});A.ok(G.legal(s.deck),JSON.stringify(b));A.ok(s.own.includes(at('創世記 12:2')),JSON.stringify(b));A.equal(s.heroes.length,4);A.ok(Array.isArray(s.full)&&typeof s.days==='object'&&s.days);A.ok(s.pk.pt>=0&&s.pk.n>=0&&Array.isArray(s.pk.ch));A.equal(s.pk.on,null);load(Save.pack(s))}
   A.deepEqual(load({...v1(),v:2,...bad[0]}).goals,{1:[1,0,0]});
 });
+test('沒玩教學但打過一局的存檔，也算玩過；完全沒玩過的不算',()=>{A.equal(load(v1({seen:0,plays:1})).seen,1);A.equal(load(v1({seen:0,plays:0})).seen,0)});
 test('備份碼：帶得走全部進度，貼上時多了空白或換行也沒關係',()=>{
   const s=load(v1());s.pk.pt=5;const c=Save.toCode(s);A.match(c,/^JF2\.[\w-]+\.[0-9a-z]{6}$/);A.deepEqual(Save.fromCode(c),s);A.deepEqual(Save.fromCode(` ${c.slice(0,40)}\n${c.slice(40)} `),s);
 });

@@ -17,7 +17,8 @@ function unpack(o){
   s.own=[...new Set([...s.own,...G.START.deck,...G.GIFT])];
   s.goals=Object.fromEntries(Object.entries(obj(o.goals)?o.goals:{}).filter(([k,q])=>G.STAGES[k]&&Array.isArray(q)).map(([k,q])=>[k,[0,1,2].map(i=>+!!q[i])]));
   s.crown=Object.fromEntries(Object.entries(obj(o.crown)?o.crown:{}).filter(([k,x])=>G.STAGES[k]&&x).map(([k])=>[k,1]));
-  s.days=Object.fromEntries(Object.entries(obj(o.days)?o.days:{}).filter(([,x])=>obj(x)));s.full=arr(o.full);for(const k of ['plays','wins'])s[k]=int(o[k]);
+  s.days=Object.fromEntries(Object.entries(obj(o.days)?o.days:{}).filter(([,x])=>obj(x)));s.full=arr(o.full);for(const k of ['plays','wins'])s[k]=int(o[k]);if(s.plays)s.seen=1; // 沒玩教學、直接開打的舊進度也算玩過
+  
   const k0=obj(o.pk)?o.pk:{};s.pk={...f.pk,...k0,n:int(k0.n,P.MAX),got:obj(k0.got)?{...k0.got}:{},ch:[...new Set(arr(k0.ch))].filter(c=>Object.hasOwn(D.CHARMS,c))};for(const k of ['x','dry','pt'])s.pk[k]=int(k0[k]);if(!s.pk.ch.includes(s.pk.on))s.pk.on=null;
   const d=obj(o.deck)?o.deck:{},refs=arr(d.deck);
   s.deck={heroes:[...new Set(arr(d.heroes))].filter(h=>s.heroes.includes(h)),deck:m(refs).filter(i=>s.own.includes(i)),mine:d.mine?1:0};
