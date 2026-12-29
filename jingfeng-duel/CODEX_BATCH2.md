@@ -4,10 +4,10 @@
 
 ## 範圍
 
-- 從最新的 `main` 開分支 `codex/jingfeng-v2-packs`，完成後開 PR。不直接合併 `main`，不自行部署。
+- 等 #79（24 張立繪）和 #80（高手難度）合併後，從最新的 `main` 開分支 `codex/jingfeng-v2-packs`，完成後開 PR。不直接合併 `main`，不自行部署。
 - 只改 `jingfeng-duel/` 的畫面、樣式、圖像、字型和瀏覽器測試，以及 `docs/` 的狀態紀錄。
-- **不要改 `engine/`、`data/`、`RULES_CHANGELOG.md`**。Claude 同時在 `claude/expert-scaling` 調高手難度。
-- **不要改 `index.html` 裡 `start(c)` 的 `foe=G.foeDeck(...)` 那一段**，Claude 會改它。
+- **不要改 `engine/`、`data/`、`RULES_CHANGELOG.md`**。規則和數值由 Claude 維護。
+- 保留 `index.html` 裡 `start(c)` 的 `foe=G.foeDeck(c.k,c.x,S.own.length)`，高手難度靠它判斷。
 - 發現規則有問題，寫在 PR 說明裡，不要在畫面另外算一套。
 - 保留第一批的翻面特寫、皇冠、手牌經文，以及現有美術方向。
 
