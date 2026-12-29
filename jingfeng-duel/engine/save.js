@@ -1,9 +1,9 @@
 // 經鋒相對：存檔。存出處和人物 id，不存編號，所以加新卡或調整順序都不會弄亂舊進度
 const Save=(()=>{
-const node=typeof module!=='undefined',D=node?require('./duel.js'):Duel,G=node?require('./game.js'):Game,P=node?require('./pack.js'):Pack,C=D.C,H=D.H;
+const node=typeof module!=='undefined',D=node?require('./duel.js'):Duel,G=node?require('./game.js'):Game,P=node?require('./pack.js'):Pack,M=node?require('./memo.js'):Memo,L=node?require('./look.js'):Look,C=D.C,H=D.H;
 const KEY='jf3',VER=2; // 沿用原本的 localStorage 名稱；v 沒寫的是第一版規則的存檔
 const ix=r=>C.findIndex(c=>c.ref===r),rf=i=>C[i].ref;
-const fresh=()=>({v:VER,seen:0,own:[...G.START.deck,...G.GIFT],heroes:G.START.heroes.slice(),deck:{heroes:G.START.heroes.slice(),deck:G.START.deck.slice()},goals:{},crown:{},silver:[],gold:[],days:{},full:[],plays:0,wins:0,snd:1,isNew:0,plain:0,tip:0,pk:P.fresh()});
+const fresh=()=>({v:VER,seen:0,own:[...G.START.deck,...G.GIFT],heroes:G.START.heroes.slice(),deck:{heroes:G.START.heroes.slice(),deck:G.START.deck.slice()},goals:{},crown:{},silver:[],gold:[],days:{},full:[],plays:0,wins:0,snd:1,isNew:0,plain:0,tip:0,pk:P.fresh(),mem:M.fresh(),look:L.fresh()});
 const pack=S=>({...S,v:VER,own:S.own.map(rf),silver:S.silver.map(rf),gold:S.gold.map(rf),deck:{heroes:S.deck.heroes,deck:S.deck.deck.map(rf),mine:S.deck.mine||0}});
 // 第一版的門徒起始牌組（腓立比書 4:4 後來換成傳道書 4:12）。還在用的人直接換成新的，不當成自己組的牌
 const OLD_START=['約翰一書 4:7','哥林多前書 15:10','詩篇 23:6','詩篇 28:7','馬太福音 5:16','哥林多前書 13:13','哥林多後書 12:10','腓立比書 4:4','馬太福音 16:16','詩篇 16:11','以賽亞書 41:10','約翰福音 14:27'];
@@ -20,6 +20,7 @@ function unpack(o){
   s.days=Object.fromEntries(Object.entries(obj(o.days)?o.days:{}).filter(([,x])=>obj(x)));s.full=arr(o.full);for(const k of ['plays','wins'])s[k]=int(o[k]);if(s.plays)s.seen=1; // 沒玩教學、直接開打的舊進度也算玩過
   
   const k0=obj(o.pk)?o.pk:{};s.pk={...f.pk,...k0,n:int(k0.n,P.MAX),got:obj(k0.got)?{...k0.got}:{},ch:[...new Set(arr(k0.ch))].filter(c=>Object.hasOwn(D.CHARMS,c))};for(const k of ['x','dry','pt'])s.pk[k]=int(k0[k]);if(!s.pk.ch.includes(s.pk.on))s.pk.on=null;
+  if(typeof s.pk.bd!=='string')s.pk.bd='';s.mem=M.load(o.mem,s.gold);s.look=L.load(o.look);
   const d=obj(o.deck)?o.deck:{},refs=arr(d.deck);
   s.deck={heroes:[...new Set(arr(d.heroes))].filter(h=>s.heroes.includes(h)),deck:m(refs).filter(i=>s.own.includes(i)),mine:d.mine?1:0};
   if(old){ // 第一版：第三盞燈是「打贏高手」。燈保留，另外補一頂皇冠
