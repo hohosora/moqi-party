@@ -210,9 +210,9 @@ async function verifyPacks(page) {
     }
   }
   async function seed(options={}) {
-    await page.evaluate(({pk={},old=false,done=false,allBut,unseen})=>{
+    await page.evaluate(({pk={},old=false,done=false,allBut,unseen,plays=unseen?0:4})=>{
       const s=Save.fresh(), today=Game.ymd(new Date());
-      s.seen=unseen?0:1;s.plays=4;s.snd=0;
+      s.seen=unseen?0:1;s.plays=plays;s.snd=0;
       s.goals={0:[1,1,1],1:[1,1,0],2:[1,0,0]};
       if(!old)s.crown[1]=1;
       if(done)s.days[today]={a:3,b:4,r:'3 比 4',w:false,l:[1,0,0,1,0,1,1],m:'none'};
@@ -240,6 +240,9 @@ async function verifyPacks(page) {
   }
   const setDay=day=>page.clock.setFixedTime(new Date(`2026-12-${day}T12:00:00Z`));
   await setDay(23);
+  // 沒玩教學、直接從「約瑟出戰」或每日挑戰開始的人，打過一局就看得到卡包。
+  await seed({unseen:true,plays:1});
+  assert.equal(await count('.pack-strip'),1);
   await seed({unseen:true,pk:{ch:['watch'],on:'watch'}});
   assert.equal(await count('.pack-strip'),0);
   await click('#bar [data-go=daily]');

@@ -687,7 +687,7 @@ function next(){
   paint();scrollTo(0,0)
 }
 function finish(){B.ph='over';const g=B.g,c=B.c,w=g.over===0,a=g.p[0].lamps,b=g.p[1].lamps,o=B.end={w,a,b,v:[]};if(B.saved)return;B.saved=1;
-  if(c.kind!=='tut'){S.plays++;if(w)S.wins++}else S.seen=1;
+  S.seen=1;if(c.kind!=='tut'){S.plays++;if(w)S.wins++} // 打完任何一局都算玩過，首頁才會換成有卡包的那一頁
   if(c.kind==='stage'){const s=G.STAGES[c.k];if(w){const q=S.goals[c.k]=S.goals[c.k]||[0,0,0];o.first=!q[0];const old=q.slice();G.goals(g).forEach((v,i)=>{if(v)q[i]=1});if(c.x&&!S.crown[c.k]){S.crown[c.k]=1;o.crown=1;Pack.bonus(S)}o.got=GOAL.filter((_,i)=>q[i]&&!old[i]);G.REWARD.forEach((l,i)=>{if(q[i]&&!old[i])o.v.push(...l.map(j=>s.get[j]).filter(j=>j!=null&&gainV(j)))});if(o.first){if(!S.heroes.includes(s.id)){S.heroes.push(s.id);o.hero=s.id;S.isNew=1}}}else{const i=newVerse(s.get.slice(1,3));if(i!=null)o.v=[i]}}
   if(c.kind==='day'){const d=B.day.d;o.prac=!!S.days[d];if(!S.days[d]){S.days[d]={r:`${a} 比 ${b}`,a,b,w,m:B.day.mod,l:B.log.slice(),v:rf(B.read[B.read.length-1])};const wk=G.week(new Date(d+'T12:00:00'));if(wk.every(x=>S.days[x])&&!S.full.includes(wk[0])){S.full.push(wk[0]);o.full=1;const i=newVerse(C.map((_,i)=>i));if(i!=null)o.v=[i]}}}
   /* 接經文：從這局讀過的經文出題，優先出還沒得到或還沒變銀卡的 */
