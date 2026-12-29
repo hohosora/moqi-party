@@ -71,11 +71,13 @@ const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${Str
 const week=d=>[0,1,2,3,4,5,6].map(i=>ymd(new Date(d.getFullYear(),d.getMonth(),d.getDate()-d.getDay()+i))); // 週日到週六
 // 接經文：遮住一句，從三個裡面選
 const parts=t=>t.match(/[\u4e00-\u9fff‧·─－]+/g)||[];
+const SAID=/說$/; // 「耶穌說」這種只是開頭，不拿來考
+const alike=(x,a)=>[...new Set(x)].filter(c=>a.includes(c)).length/Math.max(x.length,a.length);
 function quiz(i,hard){ // hard：已經是銀卡或金卡，只給前文、四選一
-  const t=K.CARDS[i].t,p=parts(t);let ok=p.map((x,k)=>k).filter(k=>p[k].length>=3&&p[k].length<=11);if(hard&&ok.some(k=>k>0))ok=ok.filter(k=>k>0);else hard=0;
-  const k=ok.length?ok[Math.floor(Math.random()*ok.length)]:0,a=p[k],all=[...new Set(K.CARDS.filter((c,j)=>j!==i&&c.t!==t).flatMap(c=>parts(c.t)))].filter(x=>x!==a&&x.length>=3&&!t.includes(x)).sort(()=>Math.random()-.5).sort((x,y)=>Math.abs(x.length-a.length)-Math.abs(y.length-a.length));
+  const t=K.CARDS[i].t,p=parts(t);let ok=p.map((x,k)=>k).filter(k=>p[k].length>=3&&p[k].length<=11&&!SAID.test(p[k]));if(hard&&ok.some(k=>k>0))ok=ok.filter(k=>k>0);else hard=0;
+  const k=ok.length?ok[Math.floor(Math.random()*ok.length)]:0,a=p[k],all=[...new Set(K.CARDS.filter((c,j)=>j!==i&&c.t!==t).flatMap(c=>parts(c.t)))].filter(x=>x!==a&&x.length>=3&&!SAID.test(x)&&!t.includes(x)&&!x.includes(a)).sort(()=>Math.random()-.5).sort((x,y)=>Math.abs(x.length-a.length)-Math.abs(y.length-a.length)),near=all.slice(0,40).sort((x,y)=>alike(y,a)-alike(x,a)).slice(0,6).sort(()=>Math.random()-.5);
   let pos=0;for(let n=0;n<=k;n++)pos=t.indexOf(p[n],n?pos+p[n-1].length:0);
-  return{i,a,hard,pos,opt:[a,...all.slice(0,hard?3:2)].sort(()=>Math.random()-.5)};
+  return{i,a,hard,pos,opt:[a,...(hard?near.slice(0,3):[near[0],all.find(x=>x!==near[0])])].sort(()=>Math.random()-.5)};
 }
 // 帶著打的第一局：牌序固定，前四回合照劇本。你先出招，所以起手 6 節
 const T0={me:{heroes:['peter','paul','john'],deck:['希伯來書 11:6','西番雅書 3:17','約翰一書 4:16','詩篇 37:4','馬太福音 28:20','詩篇 23:6','約翰福音 3:16','約翰一書 4:7','哥林多前書 15:10','約翰福音 13:34','申命記 31:6','以弗所書 2:8'].map(at)},

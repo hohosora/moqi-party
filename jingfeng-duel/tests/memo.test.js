@@ -1,0 +1,36 @@
+// 背經、出處、外觀、點數換卡包
+const test=require('node:test'),A=require('node:assert/strict');
+const{K,at}=require('./helpers.js'),PH=require('../data/phrases.js'),M=require('../engine/memo.js'),L=require('../engine/look.js'),P=require('../engine/pack.js'),G=require('../engine/game.js'),Save=require('../engine/save.js');
+const T='2026-12-30',V=at('約翰福音 14:27'),day=n=>`2027-01-${String(n).padStart(2,'0')}`;
+const solve=p=>{while(!p.done)M.tap(p,p.tiles.findIndex(t=>!t.used&&t.x===p.show[p.at].x));return p};
+const flunk=p=>{while(!p.fail)M.tap(p,p.tiles.findIndex(t=>!t.used&&t.x!==p.show[p.at].x));return p};
+const golden=(n=1)=>{const s=Save.fresh();s.silver=s.own.slice(0,n);for(const i of s.silver.slice())A.ok(M.gold(s,solve(M.puzzle(i)),T));return s};
+const reload=s=>Save.unpack(JSON.parse(JSON.stringify(Save.pack(s))));
+
+test('48 節都有斷句，拿掉直線就是原文，每節 4 到 8 段',()=>{A.equal(Object.keys(PH).length,48);K.CARDS.forEach((c,i)=>{A.equal(PH[c.ref].replace(/\|/g,''),c.t);const l=M.split(i);A.ok(l.length>=4&&l.length<=8,c.ref+l.length);l.forEach(s=>A.ok(s.x,c.ref));A.equal(l.map(s=>s.a+s.x+s.z).join(''),c.t)})});
+test('每一節都排得完，一開始不會剛好是答案；複習多兩段，而且不是這節的字',()=>K.CARDS.forEach((c,i)=>{for(const h of [0,1])for(let n=0;n<20;n++){const p=M.puzzle(i,h);A.ok(!p.show.every((s,k)=>s.x===p.tiles[k].x),c.ref);A.equal(p.tiles.length,p.show.length+2*h);if(h)A.equal(p.tiles.filter(t=>!c.t.includes(t.x)).length,2,c.ref);A.equal(solve(p).wrong,0)}}));
+test('錯滿次數就要重來：6 段以上 3 次，5 段以下 2 次；用過的不能再點',()=>{A.equal(M.puzzle(at('詩篇 23:6')).max,3);A.equal(M.puzzle(at('詩篇 119:11')).max,2);const p=M.puzzle(V),k=p.tiles.findIndex(t=>t.x===p.show[0].x);A.equal(M.tap(p,k),'ok');A.equal(M.tap(p,k),null);const w=()=>M.tap(p,p.tiles.findIndex(t=>!t.used&&t.x!==p.show[p.at].x));A.deepEqual([w(),w(),w(),w()],['no','no','fail',null])});
+test('不看經文亂點，就算記得剛才點錯哪一塊，拿到金卡的機會也不到一成',()=>{let w=0,n=0;K.CARDS.forEach((c,i)=>{for(let r=0;r<100;r++){n++;const p=M.puzzle(i);let bad=[];while(!p.done&&!p.fail){const l=p.tiles.map((t,k)=>k).filter(k=>!p.tiles[k].used&&!bad.includes(k)),k=l[Math.floor(Math.random()*l.length)];if(M.tap(p,k)==='no')bad.push(k);else bad=[]}w+=p.done}});A.ok(w/n<.1,`${w/n}`)});
+test('金卡要先是銀卡，也要真的排完；換到後明天複習',()=>{const s=Save.fresh(),i=s.own[0];A.equal(M.gold(s,solve(M.puzzle(i)),T),false);s.silver=[i];A.equal(M.gold(s,M.puzzle(i),T),false);A.ok(M.gold(s,solve(M.puzzle(i)),T));A.deepEqual([s.silver,s.gold],[[],[i]]);A.equal(M.state(s,i).d,'2026-12-31');A.equal(M.gold(s,solve(M.puzzle(i)),T),false)});
+test('全程背對：隔 1、3、7、14 天各一次，第一次複習就「記住了」，跨年也算對',()=>{
+  const s=golden(),i=s.gold[0];A.equal(M.tick(s,T),0);const got=[];for(let n=-1;n<40;n++){const d=new Date(Date.UTC(2027,0,1+n)).toISOString().slice(0,10);if(M.tick(s,d)){const o=M.review(s,solve(M.puzzle(M.next(s),1)),d);got.push([d,o.first,o.point])}}
+  A.deepEqual(got,[['2026-12-31',1,1],['2027-01-03',0,1],['2027-01-10',0,1],['2027-01-24',0,1]]);A.ok(M.state(s,i).end);A.ok(M.state(s,i).ok);A.equal(s.pk.pt,4);
+});
+test('一天最多 3 節，沒背到的明天還在；當天全部背完只給 1 點',()=>{const s=golden(5);A.equal(M.tick(s,day(1)),3);const pts=[];while(M.next(s)!=null)pts.push(M.review(s,solve(M.puzzle(M.next(s),1)),day(1)).point);A.deepEqual(pts,[0,0,1]);A.equal(M.tick(s,day(1)),0);A.equal(M.tick(s,day(2)),2)});
+test('背錯：排到最後再背一次，退一步、明天再來，金卡和「記住了」不收回，背完仍有 1 點',()=>{
+  const s=golden(2);for(const d of ['2026-12-31'])while(M.tick(s,d))M.review(s,solve(M.puzzle(M.next(s),1)),d);M.tick(s,day(3));const i=M.next(s);
+  A.deepEqual(M.review(s,flunk(M.puzzle(i,1)),day(3)),{pass:false,first:0,point:0,end:0});A.notEqual(M.next(s),i);M.review(s,solve(M.puzzle(M.next(s),1)),day(3));A.equal(M.next(s),i);
+  M.review(s,flunk(M.puzzle(i,1)),day(3));const o=M.review(s,solve(M.puzzle(i,1)),day(3));A.deepEqual([o.end,o.point],[1,1]);A.deepEqual(s.mem.v[K.CARDS[i].ref],{n:0,d:day(4),ok:1,rf:0});A.ok(s.gold.includes(i));
+});
+test('不能多領：沒背完、沒排到、換日之後的舊題目都不算',()=>{const s=golden(),i=s.gold[0],go=(p,d)=>M.review(s,p,d);M.tick(s,T);A.equal(go(solve(M.puzzle(i,1)),T),null);M.tick(s,day(1));A.equal(go(M.puzzle(i,1),day(1)),null);A.equal(go(solve(M.puzzle(i)),day(1)),null);A.equal(go(solve(M.puzzle(i,1)),day(2)),null);A.ok(go(solve(M.puzzle(i,1)),day(1)));A.equal(go(solve(M.puzzle(i,1)),day(1)),null);A.equal(s.pk.pt,1)});
+test('以前拿到的金卡保留，從明天開始排複習',()=>{const o=Save.pack(Save.fresh());delete o.mem;delete o.look;o.gold=['詩篇 23:6'];const s=Save.unpack(o);A.equal(M.tick(s,T),0);A.equal(s.gold.length,1);A.equal(M.tick(s,'2026-12-31'),1)});
+test('時鐘調到未來再調回來，不會等到很久以後',()=>{const s=golden();s.mem.v[K.CARDS[s.gold[0]].ref].d='2031-01-01';M.tick(s,T);A.equal(M.state(s,s.gold[0]).d,'2027-01-13')});
+test('出處選擇題：三個不重複，答案在裡面；選完整出處時，同一卷書優先',()=>{K.CARDS.forEach((c,i)=>{for(const f of [0,1]){const q=M.source(i,f);A.equal(new Set(q.opt).size,3);A.ok(q.opt.includes(q.a));A.equal(q.a,f?c.ref:c.ref.split(' ')[0])}});A.ok(M.source(V,1).opt.every(x=>x.startsWith('約翰福音')))});
+test('自己打出處：全名、簡寫、全形、章節都認得，打錯不行',()=>{for(const x of ['約翰福音 14:27','約14:27','約翰福音１４：２７','約翰福音14章27節','約翰福音第14章第27節'])A.ok(M.sameRef(V,x),x);for(const x of ['約翰福音 14:26','14:27','約翰一書 14:27','',null])A.equal(M.sameRef(V,x),false);A.ok(M.sameRef(at('詩篇 23:6'),'詩篇23篇6節'));A.ok(M.sameRef(at('約翰一書 4:7'),'約一4:7'));K.CARDS.forEach((c,i)=>A.ok(M.sameRef(i,c.ref),c.ref))});
+test('出處挑戰：記住了才能挑戰',()=>{const s=golden(),i=s.gold[0],r=K.CARDS[i].ref;A.equal(M.nameRef(s,i,r),false);M.tick(s,day(1));M.review(s,solve(M.puzzle(i,1)),day(1));A.equal(M.nameRef(s,i,'詩篇 1:1'),false);A.ok(M.nameRef(s,i,r));A.ok(M.state(s,i).rf)});
+test('接經文不考「耶穌說」這種開頭，選項也不會出現',()=>{K.CARDS.forEach((c,i)=>{for(const h of [0,1])for(let n=0;n<30;n++)for(const x of G.quiz(i,h).opt)A.ok(x&&!/說$/.test(x),c.ref+x)})});
+
+test('點數換卡包：2 點、一天一次，換到的包隨時能開；收齊就不能換',()=>{const s=Save.fresh();s.pk.pt=1;A.equal(P.buy(s,T),false);s.pk.pt=5;A.ok(P.buy(s,T));A.deepEqual([s.pk.pt,s.pk.x],[3,1]);A.equal(P.buy(s,T),false);A.equal(P.ready(s,T),1);A.ok(P.open(s,T));A.ok(P.buy(s,day(1)));s.own=K.CARDS.map((_,i)=>i);s.pk.pt=9;A.equal(P.buy(s,day(2)),false);A.equal(s.pk.pt,9)});
+test('外觀：點數夠才能換、不會重複扣，換到就用上，也能換回原本的',()=>{const s=Save.fresh();s.pk.pt=8;A.ok(L.buy(s,'olive'));A.equal(L.buy(s,'olive'),false);A.equal(L.buy(s,'bush'),false);A.equal(L.buy(s,'toString'),false);A.deepEqual([s.pk.pt,s.look.on.frame],[5,'olive']);A.equal(L.wear(s,'base','olive'),false);A.equal(L.wear(s,'frame','lamp'),false);A.ok(L.wear(s,'frame',null));A.equal(s.look.on.frame,null);A.ok(L.wear(s,'frame','olive'))});
+test('存檔和備份碼帶得走背經、外觀和換卡包日期',()=>{const s=reload(golden(4));M.tick(s,day(1));M.review(s,flunk(M.puzzle(M.next(s),1)),day(1));s.pk.pt=9;L.buy(s,'bush');P.buy(s,T);A.deepEqual(reload(s),s);A.deepEqual(Save.fromCode(Save.toCode(s)),s)});
+test('背經或外觀壞掉，只還原那一格',()=>{const g=golden(2),r=K.CARDS[g.gold[0]].ref;for(const b of [{mem:3},{mem:{v:7,q:'x'}},{mem:{v:{[r]:null,x:{n:1}},q:[r,'x'],miss:4}},{mem:{v:{[r]:{n:-1,d:'亂寫'}}}},{mem:{v:{[r]:{n:99,d:4}}}},{look:null},{look:{own:'x',on:{frame:'bush'}}},{look:{own:['bush','x'],on:{frame:'bush',base:'bush'}}}]){const s=Save.unpack({...Save.pack(g),...b});A.equal(s.gold.length,2);M.tick(s,day(1));for(let n=0;n<9&&M.next(s)!=null;n++)A.ok(M.review(s,solve(M.puzzle(M.next(s),1)),day(1)));A.equal(M.next(s),null);A.equal(s.look.on.frame,null)}});
