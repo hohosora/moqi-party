@@ -118,11 +118,9 @@ h1,h2,h3{font-family:var(--ming);letter-spacing:-.035em}h1{line-height:1.2}
 .realm{position:absolute;inset:0;display:block;pointer-events:none;background:var(--world) var(--wx) var(--wy)/201% 302% no-repeat}
 .joseph0{--world:var(--well);--wx:50%;--wy:50%}.joseph1{--world:var(--granary);--wx:50%;--wy:50%}.realm.joseph{background-size:cover}
 .actor{display:block;aspect-ratio:var(--ar);background-image:var(--actor);background-position:var(--bx) var(--by);background-size:var(--bw) var(--bh);background-repeat:no-repeat}
-.naomi0 .actor{clip-path:polygon(0 0,100% 0,100% 39%,81% 51%,81% 100%,0 100%)}.naomi1 .actor{clip-path:polygon(19% 0,100% 0,100% 100%,0 100%,0 36%,19% 31%)}
 .bust{display:block;position:relative;overflow:hidden;isolation:isolate;background:#171e30;width:100%;aspect-ratio:1}
 .bust:before{content:"";position:absolute;inset:0;background:var(--world) var(--wx) var(--wy)/201% 302%;opacity:.6}
-.bust .actor{position:absolute;left:50%;height:337%;transform:translateX(calc(-1 * var(--face)));top:5%;filter:drop-shadow(1px 2px 4px #0008)}
-.bust.joseph0,.bust.joseph1{background:var(--hero) 50% 22% /cover}.bust.joseph1{background-image:var(--gold)}.bust.joseph:before,.bust.joseph .actor{display:none}
+.bust .actor{position:absolute;left:50%;height:337%;transform:translate(calc(-1 * var(--face)),calc(-1 * var(--eye)));top:33%;filter:drop-shadow(1px 2px 4px #0008)}
 .hc,.hc.up,.pick .hc,.dex .hc,.trio .hc,.hc.lock{isolation:isolate;border:1px solid #66738d87;position:relative;overflow:hidden;border-radius:6px;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:4px;min-height:115px;aspect-ratio:.76;padding:9px 0 10px;color:#fff;background:#0a0e1c;text-align:center;box-shadow:0 5px 10px #0002}
 .hc.up{border-color:#ffda888c}.hc .bust{position:absolute;inset:0 0 auto;z-index:-2}.hc:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 34%,#080c17b8 60%,#080c17 76%)}.hc.up:after{background:linear-gradient(transparent 32%,#161107af 59%,#15100a 77%)}
 .hc b.n,.dex .hc b.n,.pick .hc b.n,.trio .hc b.n{font:900 clamp(16px,1.57vw,23px)/1.25 var(--ming);transform:skewX(-8deg);letter-spacing:-.04em;text-shadow:0 1px 5px #000}
@@ -165,7 +163,7 @@ dialog:has(.feature){padding:0;width:min(750px,94vw)}.feature{position:relative;
 .suit:is(.joseph1,.david1,.peter1,.abraham1,.john1,.paul1,.naomi1,.joshua0,.joshua1){--glow:#ffac37;--shine:#ffe1a4;--coverink:#ffcf62}
 .suit:is(.john0,.david0){--glow:#ff3637;--shine:#ffc2aa}.suit:is(.esther0,.esther1,.israel0,.israel1,.paul0){--glow:#bc66ff;--shine:#edbcff}
 .suit:is(.gideon0,.gideon1,.sarah0,.sarah1){--glow:#71e18f;--shine:#ccffb7}
-.person{position:absolute;bottom:17.5%;height:81%;left:50%;transform:translateX(-50%);filter:drop-shadow(1px 2px 2px #0007) drop-shadow(0 9px 10px #0009);transition:translate .32s ease-out}
+.person{position:absolute;bottom:17.5%;height:var(--pose-height,81%);left:50%;transform:translateX(-50%);filter:drop-shadow(1px 2px 2px #0007) drop-shadow(0 9px 10px #0009);transition:translate .32s ease-out}
 .mirror .person{transform:translateX(-50%) scaleX(-1)}
 .token{position:absolute;left:50%;top:80%;height:72%;aspect-ratio:.79;transform:translate(-50%,-50%) perspective(92cqh) rotateX(71deg) rotateZ(8deg);box-shadow:0 0 1cqh var(--glow),0 .9cqh .25cqh #03040b,0 1.3cqh .2cqh var(--glow),0 0 7cqh var(--glow);border:.46cqh solid var(--shine);border-radius:5%;overflow:hidden;background:#0a0a11}
 .mirror .token{transform:translate(-50%,-50%) perspective(92cqh) rotateX(71deg) rotateZ(-8deg)}
@@ -393,30 +391,37 @@ button.suit:not(:disabled):hover .person{translate:0 -1.3%}
 }
 @media(max-width:359px){.match .field .quote .reading .source .ui{display:none}.count strong{font-size:14px}.count .ws{gap:1px}}
 
-.peter0{--actor:var(--team0);--ar:0.39817;--bw:509.7701%;--bh:101.4874%;--bx:3.78682%;--by:30.76923%;--face:47.9885%;}
-.peter1{--actor:var(--team0);--ar:0.42890;--bw:474.3316%;--bh:101.7202%;--bx:32.92857%;--by:33.33333%;--face:54.2781%;}
-.paul0{--actor:var(--team0);--ar:0.43187;--bw:474.3316%;--bh:102.4249%;--bx:64.50000%;--by:57.14286%;--face:55.0802%;}
-.paul1{--actor:var(--team0);--ar:0.43815;--bw:468.0739%;--bh:102.5434%;--bx:96.48746%;--by:59.09091%;--face:53.8259%;}
-.john0{--actor:var(--team1);--ar:0.35706;--bw:570.4180%;--bh:101.8370%;--bx:5.94668%;--by:50.00000%;--face:46.6238%;}
-.john1{--actor:var(--team1);--ar:0.52644;--bw:387.3362%;--bh:101.9540%;--bx:32.21884%;--by:47.05882%;--face:47.3799%;}
-.abraham0{--actor:var(--team1);--ar:0.43253;--bw:473.0667%;--bh:102.3068%;--bx:65.04646%;--by:60.00000%;--face:50.4000%;}
-.abraham1{--actor:var(--team1);--ar:0.46251;--bw:442.3940%;--bh:102.3068%;--bx:96.50401%;--by:55.00000%;--face:53.8653%;}
-.sarah0{--actor:var(--team2);--ar:0.45006;--bw:452.5510%;--bh:101.8370%;--bx:1.80897%;--by:12.50000%;--face:44.3878%;}
-.sarah1{--actor:var(--team2);--ar:0.47761;--bw:426.4423%;--bh:101.8370%;--bx:33.87334%;--by:6.25000%;--face:41.5865%;}
-.israel0{--actor:var(--team2);--ar:0.40621;--bw:502.5496%;--bh:102.0713%;--bx:63.82829%;--by:22.22222%;--face:46.4589%;}
-.israel1{--actor:var(--team2);--ar:0.46429;--bw:440.1985%;--bh:102.1889%;--bx:96.42597%;--by:26.31579%;--face:50.1241%;}
-.joshua0{--actor:var(--team3);--ar:0.48200;--bw:427.4699%;--bh:103.0197%;--bx:1.32450%;--by:57.69231%;--face:48.6747%;}
-.joshua1{--actor:var(--team3);--ar:0.42326;--bw:487.3626%;--bh:103.1395%;--bx:32.90780%;--by:55.55556%;--face:55.2198%;}
-.gideon0{--actor:var(--team3);--ar:0.47701;--bw:427.4699%;--bh:101.9540%;--bx:66.51950%;--by:41.17647%;--face:48.4337%;}
-.gideon1{--actor:var(--team3);--ar:0.40323;--bw:506.8571%;--bh:102.1889%;--bx:95.85674%;--by:36.84211%;--face:52.2857%;}
-.david0{--actor:var(--team4);--ar:0.43403;--bw:473.0667%;--bh:102.6620%;--bx:3.57398%;--by:52.17391%;--face:42.4000%;}
-.david1{--actor:var(--team4);--ar:0.46821;--bw:438.0247%;--bh:102.5434%;--bx:33.89335%;--by:50.00000%;--face:46.6667%;}
-.esther0{--actor:var(--team4);--ar:0.47086;--bw:439.1089%;--bh:103.3800%;--bx:66.35036%;--by:62.06897%;--face:41.5842%;}
-.esther1{--actor:var(--team4);--ar:0.48428;--bw:426.4423%;--bh:103.2596%;--bx:98.96907%;--by:60.71429%;--face:42.5481%;}
-.naomi0{--actor:var(--team5);--ar:0.51609;--bw:395.1002%;--bh:101.9540%;--bx:3.54717%;--by:41.17647%;--face:40.9800%;}
-.naomi1{--actor:var(--team5);--ar:0.50057;--bw:405.9497%;--bh:101.6037%;--bx:33.50785%;--by:50.00000%;--face:43.0206%;}
-.joseph0{--actor:var(--pose0);--ar:0.64074;--bw:105.3498%;--bh:101.2525%;--bx:53.84615%;--by:68.42105%;--face:53.4979%;}
-.joseph1{--actor:var(--pose1);--ar:0.54444;--bw:123.8210%;--bh:101.1192%;--bx:20.81218%;--by:64.70588%;--face:63.1197%;}
+/* 兩個身分共用同一張圖集。--face、--eye 對準小頭像，--pose-height 保留彎身的高度。 */
+.peter0{--actor:var(--team0);--ar:444/765;--bw:418.9189%;--bh:110.5882%;--bx:0.4237%;--by:93.8272%;--face:64.8649%;--eye:16.0784%;--pose-height:74%;}
+.peter1{--actor:var(--team0);--ar:483/836;--bw:385.0932%;--bh:101.1962%;--bx:32.8976%;--by:50%;--face:46.9979%;--eye:8.2536%;}
+.paul0{--actor:var(--team0);--ar:448/840;--bw:415.1786%;--bh:100.7143%;--bx:66.4306%;--by:16.6667%;--face:34.8214%;--eye:11.3095%;--pose-height:79%;}
+.paul1{--actor:var(--team0);--ar:472/838;--bw:394.0678%;--bh:100.9547%;--bx:100%;--by:37.5%;--face:52.3305%;--eye:7.1599%;}
+.john0{--actor:var(--team1);--ar:383/829;--bw:485.6397%;--bh:102.0507%;--bx:1.2864%;--by:70.5882%;--face:53.0026%;--eye:12.1834%;--pose-height:78%;}
+.john1{--actor:var(--team1);--ar:368/841;--bw:505.4348%;--bh:100.5945%;--bx:28.6193%;--by:0%;--face:54.0761%;--eye:8.0856%;}
+.abraham0{--actor:var(--team1);--ar:551/829;--bw:337.5681%;--bh:102.0507%;--bx:61.4973%;--by:70.5882%;--face:59.7096%;--eye:6.7551%;}
+.abraham1{--actor:var(--team1);--ar:493/838;--bw:377.2819%;--bh:100.9547%;--bx:99.2685%;--by:37.5%;--face:42.3935%;--eye:6.8019%;}
+.sarah0{--actor:var(--team2);--ar:405/841;--bw:459.0123%;--bh:100.5945%;--bx:0.4127%;--by:0%;--face:58.2716%;--eye:12.8419%;--pose-height:78%;}
+.sarah1{--actor:var(--team2);--ar:413/841;--bw:450.1211%;--bh:100.5945%;--bx:31.0512%;--by:0%;--face:53.9952%;--eye:12.3662%;--pose-height:80%;}
+.israel0{--actor:var(--team2);--ar:511/746;--bw:363.7965%;--bh:113.4048%;--bx:64.0208%;--by:95%;--face:56.5558%;--eye:14.6113%;--pose-height:72%;}
+.israel1{--actor:var(--team2);--ar:458/841;--bw:405.8952%;--bh:100.5945%;--bx:98.858%;--by:0%;--face:57.4236%;--eye:8.3234%;}
+.joshua0{--actor:var(--team3);--ar:500/755;--bw:372%;--bh:112.053%;--bx:0%;--by:94.5055%;--face:66%;--eye:8.7417%;--pose-height:74%;}
+.joshua0 .actor{clip-path:polygon(0 0,100% 0,100% 55%,82% 61%,82% 100%,0 100%)}
+.joshua1{--actor:var(--team3);--ar:510/833;--bw:364.7059%;--bh:101.5606%;--bx:30.6667%;--by:61.5385%;--face:56.8627%;--eye:6.2425%;}
+.joshua1 .actor{clip-path:polygon(20% 0,100% 0,100% 32%,91% 38%,91% 100%,0 100%,0 50%,20% 44%)}
+.gideon0{--actor:var(--team3);--ar:469/785;--bw:396.5885%;--bh:107.7707%;--bx:63.6233%;--by:91.8033%;--face:65.2452%;--eye:13.121%;--pose-height:77%;}
+.gideon0 .actor{clip-path:polygon(10% 0,100% 0,100% 100%,0 100%,0 36%,10% 32%)}
+.gideon1{--actor:var(--team3);--ar:486/841;--bw:382.716%;--bh:100.5945%;--bx:98.6172%;--by:0%;--face:42.5926%;--eye:12.9608%;}
+.joseph0{--actor:var(--team4);--ar:458/789;--bw:406.1135%;--bh:107.2243%;--bx:0%;--by:91.2281%;--face:71.8341%;--eye:13.1812%;--pose-height:77%;}
+.joseph1{--actor:var(--team4);--ar:483/841;--bw:385.0932%;--bh:100.5945%;--bx:33.406%;--by:0%;--face:42.236%;--eye:9.1558%;}
+.joseph1 .actor{clip-path:polygon(0 0,100% 0,100% 54%,84% 63%,84% 100%,0 100%)}
+.david0{--actor:var(--team4);--ar:528/820;--bw:352.2727%;--bh:103.1707%;--bx:66.4414%;--by:80.7692%;--face:47.7273%;--eye:19.878%;--pose-height:78%;}
+.david0 .actor{clip-path:polygon(11% 0,100% 0,100% 62%,96% 68%,96% 100%,0 100%,0 56%,11% 48%)}
+.david1{--actor:var(--team4);--ar:474/840;--bw:392.4051%;--bh:100.7143%;--bx:100%;--by:16.6667%;--face:49.3671%;--eye:11.3095%;}
+.david1 .actor{clip-path:polygon(7% 0,100% 0,100% 100%,0 100%,0 65%,7% 62%)}
+.esther0{--actor:var(--team5);--ar:374/839;--bw:497.3262%;--bh:100.7151%;--bx:1.0094%;--by:16.6667%;--face:65.7754%;--eye:12.6341%;}
+.esther1{--actor:var(--team5);--ar:421/836;--bw:441.8052%;--bh:101.0766%;--bx:32.5921%;--by:44.4444%;--face:53.9192%;--eye:8.8517%;}
+.naomi0{--actor:var(--team5);--ar:413/840;--bw:450.3632%;--bh:100.5952%;--bx:64.6164%;--by:0%;--face:67.3123%;--eye:16.1905%;--pose-height:76%;}
+.naomi1{--actor:var(--team5);--ar:470/835;--bw:395.7447%;--bh:101.1976%;--bx:100%;--by:50%;--face:46.1702%;--eye:8.6228%;--pose-height:80%;}
 .peter{--world:var(--world0);--wx:0%;--wy:0%;}
 .paul{--world:var(--world0);--wx:100%;--wy:0%;}
 .john{--world:var(--world0);--wx:0%;--wy:50%;}
@@ -429,7 +434,7 @@ button.suit:not(:disabled):hover .person{translate:0 -1.3%}
 .esther{--world:var(--world1);--wx:100%;--wy:50%;}
 .naomi{--world:var(--world1);--wx:0%;--wy:100%;}
 
-:root{--team1:url("assets/team1-d03ba9a06f.webp");--world1:url("assets/world1-f1a3630327.webp");--team3:url("assets/team3-6ec3c22b3e.webp");--team0:url("assets/team0-860fb4c91d.webp");--team5:url("assets/team5-0412a158fd.webp");--team4:url("assets/team4-b1f7029bed.webp");--team2:url("assets/team2-9909702d60.webp");--world0:url("assets/world0-748e62a8fb.webp");--pose0:url("assets/pose0-57db33c8dc.webp");--pose1:url("assets/pose1-e47a3b983e.webp");--well:url("assets/well-570d425ffa.webp");--granary:url("assets/granary-2a365da331.webp");--hero:url("assets/hero-2dae9b858a.webp");--gold:url("assets/gold-882b0797c7.webp");--verse:url("assets/verse-1e9155a61f.webp");--lamp-on:url("assets/lamp-on-6d7d18d3a1.svg");--lamp-off:url("assets/lamp-off-f115db8faf.svg");}
+:root{--team0:url("assets/pose-0-bcdf75dc20.webp");--team1:url("assets/pose-1-986551f53b.webp");--team2:url("assets/pose-2-4823380a04.webp");--team3:url("assets/pose-3-95daa1bd9b.webp");--team4:url("assets/pose-4-fad3cb8859.webp");--team5:url("assets/pose-5-848a893d58.webp");--world1:url("assets/world1-f1a3630327.webp");--world0:url("assets/world0-748e62a8fb.webp");--well:url("assets/well-570d425ffa.webp");--granary:url("assets/granary-2a365da331.webp");--verse:url("assets/verse-1e9155a61f.webp");--lamp-on:url("assets/lamp-on-6d7d18d3a1.svg");--lamp-off:url("assets/lamp-off-f115db8faf.svg");}
 </style>
 <link rel="stylesheet" href="ui/moments.css?v=1">
 </head><body>

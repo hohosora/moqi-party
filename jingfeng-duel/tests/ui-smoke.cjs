@@ -139,6 +139,42 @@ async function verify(page) {
       return [s.crown[3],s.pk.x];
     }),[1,1]);
   }
+  // 圖鑑可以在不改存檔的情況下，逐張核對兩面立繪與卡上的小頭像。
+  await click('#bar [data-go=album]');
+  await click('#all');
+  const cast = await page.evaluate(async () => {
+    const poses = new Set(), sheets = new Set();
+    const frame = el => {
+      const css = getComputedStyle(el);
+      sheets.add(css.backgroundImage);
+      return [css.backgroundImage,css.backgroundPosition,css.backgroundSize].join(' ');
+    };
+    const dlg = document.querySelector('#dlg');
+    for (const hero of HEROES) {
+      document.querySelector(`[data-hd="${hero.id}"]`).click();
+      for (const name of [hero.b,hero.a]) {
+        const person = dlg.querySelector('.person');
+        const box = person.getBoundingClientRect();
+        const bounds = dlg.querySelector('.display').getBoundingClientRect();
+        if (dlg.querySelector('.bio h2').textContent !== name ||
+            !box.width || box.left < bounds.left-1 || box.right > bounds.right+1 ||
+            box.top < bounds.top-1 || box.bottom > bounds.bottom+1 ||
+            frame(person) !== frame(dlg.querySelector('.token .actor'))) {
+          throw Error('立繪位置或身分錯誤 ' + name);
+        }
+        poses.add(frame(person));
+        if (name === hero.b) dlg.querySelector('[data-hf]').click();
+      }
+      dlg.close();
+    }
+    await Promise.all(Array.from(sheets, url => {
+      const image = new Image();
+      image.src = url.match(/^url\("(.+)"\)$/)[1];
+      return image.decode();
+    }));
+    return {count:poses.size,expected:HEROES.length*2};
+  });
+  assert.equal(cast.count,cast.expected);
   assert.deepEqual(errors,[]);
 }
 
@@ -148,6 +184,6 @@ async function verify(page) {
     const page=await browser.newPage({viewport:{width:390,height:844}});
     page.setDefaultTimeout(6000);
     await verify(page);
-    console.log('兩套字型、手機手牌、雙方翻面、高手皇冠與重新載入通過。');
+    console.log('兩套字型、手機手牌、雙方翻面、高手皇冠、重新載入與人物圖鑑通過。');
   } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
