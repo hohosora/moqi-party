@@ -76,6 +76,7 @@ const charmed=(id,lamps,o={})=>{const g=table({me:{h:['peter','paul'],hand:[1,2]
 test('錦囊落後夠多才能用，用過就沒有',()=>{
   for(const [id,gap] of [['watch',1],['renew',2],['manna',2]]){A.equal(D.canCharm(charmed(id,gap-1),0),false,id);const g=charmed(id,gap);A.equal(D.charm(g,0,1),id);A.equal(g.ch[0],null);A.equal(D.charm(g,0,1),null)}
 });
+test('守望：本來就看得見對手手牌的關卡不能用，免得白白用掉',()=>{const g=charmed('watch',1);g.mod={open:1};A.equal(D.canCharm(g,0),false);A.equal(D.charm(g,0),null);A.equal(g.ch[0],'watch')});
 test('更新：換掉的經文放到牌堆最下面，手牌數不變',()=>{
   const g=charmed('renew',2);D.charm(g,0,1);A.deepEqual(g.p[0].hand,[2,4]);A.deepEqual(g.p[0].deck,[1,3]);
 });

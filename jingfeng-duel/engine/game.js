@@ -25,8 +25,8 @@ const STAGES=[
   {id:'esther',name:'現今的機會',tale:'以斯帖隱藏身分進宮，最後冒死去見王，救了全族。',ref:'以斯帖記 2:10；4:13–16；8 章',mod:'hide',foe:['esther','naomi','israel'],get:['以斯帖記 4:14','羅馬書 5:8','約翰福音 3:16','約翰一書 4:16']},
   {id:'paul',name:'跑盡當跑的路',tale:'保羅晚年說：那美好的仗我已經打過了。',ref:'提摩太後書 4:7',mod:'story',foe:['paul','john','peter'],get:[]}
 ].map(s=>({...s,get:s.get.map(x=>x&&at(x))}));
-// 各關對手的 ★ 張數，依模擬調整；X 是挑戰「高手」時的張數，高手會推演整局，所以牌少一點。最後一關的電腦比前面聰明
-const STAR=[1,1,1,2,1,2,1,1,2,1],STARX=[2,1,2,1,2,2,2,1,1,2],LV=k=>k===9?1:0,CAP=2; // CAP 自己組的牌最多幾張 ★，跟印刷版規則一樣；對手也遵守
+// 各關對手的 ★ 張數，依模擬調整；X 是挑戰「高手」時的張數（兩格：平常、玩家收集多了以後），高手會推演整局，所以牌少一點。最後一關的電腦比前面聰明
+const STAR=[1,1,1,2,1,2,1,1,2,1],STARX=[[1,2],[1,2],[2,2],[1,2],[2,2],[2,2],[2,2],[1,1],[1,2],[2,2]],LV=k=>k===9?1:0,CAP=2; // CAP 自己組的牌最多幾張 ★，跟印刷版規則一樣；對手也遵守
 const START=D.starter(3);
 // 教學後多送四節好背的短經文，信、望、愛、力各一節：都不是 ★，讓玩家一開始就湊得出 10 張普通經文、2 張 ★ 的牌組
 const GIFT=['馬太福音 7:7','詩篇 119:105','箴言 17:17','腓立比書 4:13'].map(at);
@@ -38,9 +38,10 @@ const GOAL=['過關','對手少兩盞以上','沒有人物退場'];
 const goals=g=>g.over===0?[1,+(g.p[1].lamps<=g.goal-2),+g.p[0].heroes.every(x=>!x.out)]:[0,0,0];
 const REWARD=[[0,1],[2],[3]]; // 每盞燈對應 get 的哪幾格
 // 對手的牌：★ 張數，再跳過最適合他們的幾節普通經文（SKIP 越大越弱）
-const SKIP=[6,4,6,8,2,0,4,12,10,2],SKIPX=[5,4,5,3,10,0,9,8,1,8];
+const SKIP=[6,4,6,8,2,0,4,12,10,2],SKIPX=[[4,3],[4,5],[5,3],[3,3],[6,4],[0,0],[4,2],[8,1],[8,4],[7,7]];
 const weak=(h,st,sk)=>{let pool=K.CARDS.map((_,i)=>i);for(let n=sk;n>0;){const t=D.build(h,0,pool).slice(0,Math.min(12,n));pool=pool.filter(i=>!t.includes(i));n-=t.length}return D.build(h,st,pool)};
-const foeDeck=(k,x)=>({heroes:STAGES[k].foe,deck:weak(STAGES[k].foe,(x?STARX:STAR)[k],(x?SKIPX:SKIP)[k])});
+// 高手有兩副牌：玩家收集到 RICH 節以後換成強的那副，這樣剛過關和收齊以後去挑戰都有得打。n 是玩家有幾節經文
+const RICH=36,foeDeck=(k,x,n=0)=>{const t=+(n>=RICH);return{heroes:STAGES[k].foe,deck:weak(STAGES[k].foe,x?STARX[k][t]:STAR[k],x?SKIPX[k][t]:SKIP[k])}};
 // 自動配牌：先挑出看起來最好的幾副（也包括還沒拆的起始牌組），再對這一關的對手各試打幾十局，選贏最多的
 const play=(me,foe,n,mod,lv=0)=>{let w=0;for(let i=0;i<n;i++){const g=D.create(me,foe,0,i&1,mod);while(g.over<0){const s=g.at,a=D.attack(g,lv),b=D.defend(g,a.a,a.v,lv);D.settle(g,D.clash(g,a.a,a.v,b.d,b.w))}w+=g.over===0}return w/n};
 const odds=(d,k,n=300)=>{D.seed(7);const r=play(d,foeDeck(k),n,MODS[STAGES[k].mod]);D.seed();return r};
@@ -79,6 +80,6 @@ const T0={me:{heroes:['peter','paul','john'],deck:['希伯來書 11:6','西番�
   foe:{heroes:['joshua','gideon','david'],deck:['詩篇 119:105','約翰福音 14:27','約書亞記 1:9','以賽亞書 41:10','詩篇 23:4','傳道書 4:12','馬太福音 11:28','詩篇 119:11','羅馬書 8:28','路得記 4:14','箴言 27:17','創世記 21:6'].map(at)}};
 // 五回合：比大小 → 贏不了就聰明地輸 → 用新的光贏回來 → 一樣大就接得住 → 自己收尾。f 是對手照劇本出的人物和經文
 const TUT=[{f:[1,'詩篇 119:105']},{f:[0,'約書亞記 1:9']},{f:[2,'約翰福音 14:27']},{f:[1,'傳道書 4:12']}].map(t=>({h:t.f[0],v:at(t.f[1])})),FIRST=at('希伯來書 11:6'),TOSS=at('詩篇 37:4');
-return{GOAL,REWARD,goals,BY,TURN,dayMod,T0,TUT,FIRST,TOSS,CAP,MODS,STAGES,LV,STAR,STARX,START,GIFT,isStarter,legal,weak,foeDeck,play,odds,bestDeck,daily,ymd,week,quiz};
+return{RICH,GOAL,REWARD,goals,BY,TURN,dayMod,T0,TUT,FIRST,TOSS,CAP,MODS,STAGES,LV,STAR,STARX,START,GIFT,isStarter,legal,weak,foeDeck,play,odds,bestDeck,daily,ymd,week,quiz};
 })();
 if(typeof module!=='undefined')module.exports=Game;

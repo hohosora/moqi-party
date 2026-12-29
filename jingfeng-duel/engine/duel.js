@@ -53,7 +53,7 @@ const CHARMS={
   renew:{n:'更新',cost:2,gap:2,say:'選一張手牌放回牌堆最下面，再抽一節。',ref:'羅馬書 12:2',pick:'verse'},
   rise:{n:'興起',cost:2,gap:1,say:'一位退場的人物回來，回到沒翻過的那一面。',ref:'箴言 24:16',pick:'hero'},
   manna:{n:'嗎哪',cost:3,gap:2,say:'多抽一節經文。',ref:'出埃及記 16:31'}};
-function canCharm(g,s){const id=g.ch&&g.ch[s],c=CHARMS[id],p=g.p[s];if(!c||g.over>=0||g.p[1-s].lamps-p.lamps<c.gap)return false;return id==='rise'?p.heroes.some(x=>x.out):id==='watch'||p.deck.length>0}
+function canCharm(g,s){const id=g.ch&&g.ch[s],c=CHARMS[id],p=g.p[s];if(!c||g.over>=0||(id==='watch'&&g.mod.open)||g.p[1-s].lamps-p.lamps<c.gap)return false;return id==='rise'?p.heroes.some(x=>x.out):id==='watch'||p.deck.length>0}
 function charm(g,s,v){ // 用掉 s 這一方的錦囊。v：更新要換掉的經文編號，或興起要叫回的人物（第幾位）。成功回傳錦囊代號，不能用回傳 null、什麼都不變
   if(!canCharm(g,s))return null;const id=g.ch[s],p=g.p[s];
   if(id==='renew'){const i=p.hand.indexOf(v);if(i<0)return null;p.hand.splice(i,1);draw(p);p.deck.unshift(v)}
