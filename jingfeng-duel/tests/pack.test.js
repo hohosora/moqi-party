@@ -16,11 +16,12 @@ test('新卡加入收集；重複的變 1 點，卡不會多一張',()=>{
   const a=P.open(s,T,r(nw));A.equal(a.isNew,true);A.ok(s.own.includes(a.i));A.equal(s.own.length,17);A.equal(s.pk.pt,0);
   const b=P.open(s,T,r(old));A.equal(b.isNew,false);A.equal(b.point,1);A.equal(s.pk.pt,1);A.equal(s.own.length,17);A.equal(b.left,0);
 });
+test('重複的人物換 2 點，回傳的點數和實際加的一樣',()=>{const s=played(mk({n:1})),l=P.pool(s),i=l.findIndex(c=>c.kind==='hero'),r=P.open(s,T,()=>(i+.5)/l.length);A.deepEqual([r.kind,r.isNew,r.point,s.pk.pt],['hero',false,2,2])});
 test('連續 6 包沒有新卡，第 7 包一定是新卡',()=>{
   const s=played(mk({x:7}));let i=0;for(;i<6;i++)A.equal(P.open(s,T,()=>P.pool(s).findIndex(c=>c.kind==='verse'&&s.own.includes(c.i))/P.pool(s).length+1e-9).isNew,false);
   A.equal(P.open(s,T,()=>0).isNew,true);A.equal(s.pk.dry,0);
 });
-test('全部收齊以後照樣能開，每包 1 點',()=>{const s=played(mk({x:20}));s.own=K.CARDS.map((_,i)=>i);s.heroes=K.HEROES.map(h=>h.id);for(let i=0;i<20;i++)A.equal(P.open(s,T).isNew,false);A.equal(s.pk.pt,20);A.equal(s.pk.dry,0)});
+test('全部收齊以後照樣能開，每包都換成點數',()=>{let sum=0;const s=played(mk({x:20}));s.own=K.CARDS.map((_,i)=>i);s.heroes=K.HEROES.map(h=>h.id);for(let i=0;i<20;i++){const r=P.open(s,T);A.equal(r.isNew,false);sum+=r.point}A.equal(s.pk.pt,sum);A.equal(s.pk.dry,0)});
 test('旅程還沒遇到的人物不會先抽到',()=>{const s=mk();A.deepEqual(P.pool(s).filter(c=>c.kind==='hero').map(c=>c.id).sort(),['john','paul','peter'])});
 test('學錦囊：點數夠才學得到，不能重複學，第一個自動帶上',()=>{
   const s=mk({pt:3});A.equal(P.learn(s,'manna'),true);A.deepEqual([s.pk.pt,s.pk.on],[0,'manna']);A.equal(P.learn(s,'watch'),false);s.pk.pt=9;A.equal(P.learn(s,'manna'),false);A.equal(P.learn(s,'沒有'),false);A.equal(P.learn(s,'watch'),true);A.equal(s.pk.on,'manna');
