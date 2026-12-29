@@ -30,3 +30,9 @@ test('十關走完，12 位人物都會加入',()=>{
 test('每一關的對手（一般和高手）都是合法牌組，規則也都存在',()=>{
   G.STAGES.forEach((s,k)=>{A.ok(G.MODS[s.mod],s.name);for(const [x,n] of [[0,0],[1,0],[1,48]]){const d=G.foeDeck(k,x,n);A.equal(new Set(d.deck).size,12,`第 ${k+1} 關`);A.ok(d.deck.filter(D.star).length<=G.CAP,`第 ${k+1} 關`)}});
 });
+
+test('人物時刻：12 位各三段，字數手機放得下，文字和 MOMENTS.md 一致',()=>{
+  const M=require('../data/moments.js'),K=require('../data/cards.js'),A=require('node:assert/strict'),md=require('node:fs').readFileSync(__dirname+'/../MOMENTS.md','utf8');
+  A.deepEqual(Object.keys(M).sort(),K.HEROES.map(h=>h.id).sort());
+  for(const h of K.HEROES){A.equal(M[h.id].length,3);for(const m of M[h.id]){A.ok(m.t.length<=42&&m.ref);A.ok(md.includes(`${m.t}（${m.ref}）`),m.t)}A.ok(K.CARDS.some(c=>c.sig===h.id));A.ok(md.includes(`${h.a} → ${h.b}`))}
+});
