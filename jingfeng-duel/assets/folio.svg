@@ -1,0 +1,40 @@
+<svg viewBox="0 0 200 280" xmlns="http://www.w3.org/2000/svg" fill="none">
+<defs>
+  <linearGradient id="edge" x2=".6" y2="1">
+    <stop stop-color="#fdffff"/><stop offset=".2" stop-color="#889fe2"/><stop offset=".38" stop-color="#2a3d78"/><stop offset=".55" stop-color="#efffff"/><stop offset=".7" stop-color="#6482ce"/><stop offset="1" stop-color="#152451"/>
+  </linearGradient>
+  <linearGradient id="surface" x1=".15" x2=".85" y2="1">
+    <stop stop-color="#7998e2"/><stop offset=".14" stop-color="#1a2754"/><stop offset=".42" stop-color="#090e22"/><stop offset=".77" stop-color="#243774"/><stop offset="1" stop-color="#0a1024"/>
+  </linearGradient>
+  <linearGradient id="beam" x1="0" y1="1" x2=".25" y2=".2">
+    <stop stop-color="#548cff"/><stop offset=".5" stop-color="#bcf8ff"/><stop offset="1" stop-color="#d9ff47"/>
+  </linearGradient>
+  <pattern id="grooves" patternUnits="userSpaceOnUse" width="6" height="3"><path d="M1 0v3" stroke="#050713" stroke-width="2"/><path d="M3 0v3" stroke="#b3cfff"/></pattern>
+  <clipPath id="face"><path d="M9 16H191V264H9Z"/></clipPath>
+  <radialGradient id="sky"><stop stop-color="#7896ff" stop-opacity=".9"/><stop offset="1" stop-color="#4449f3" stop-opacity="0"/></radialGradient>
+</defs>
+<path fill="url(#edge)" d="M3 1h194v20l-4 4 4 4v222l-4 4 4 4v20H3v-20l4-4-4-4V29l4-4-4-4z"/>
+<path fill="url(#grooves)" d="M4 3h192v12H4zM4 265h192v12H4z"/>
+<path fill="url(#surface)" d="M7 15h186v250H7z"/>
+<g clip-path="url(#face)">
+  <circle fill="url(#sky)" cx="104" cy="127" r="112"/>
+  <path fill="#8bafff" opacity=".21" d="M4 143 194 12v24L4 213zM16 270 194 143v7L35 270z"/>
+  <path stroke="url(#edge)" d="M12 16v170L182 16M12 263v-24L188 63v202M88 263l100-100"/>
+  <path fill="#060b20" d="M100 52 188 140 100 228 12 140z"/>
+  <path stroke="url(#beam)" stroke-width="2" d="M100 57 183 140 100 223 17 140z"/>
+  <path stroke="url(#edge)" d="M100 75 165 140 100 205 35 140z"/>
+  <g transform="translate(100 140) rotate(-35)">
+    <ellipse stroke="url(#edge)" rx="115" ry="48"/>
+    <ellipse stroke="#d0fff8" stroke-width="2" stroke-dasharray="1 6" rx="108" ry="40"/>
+    <path d="M-115 0h-14m244 0h14" stroke="#d4ff35" stroke-width="4"/>
+  </g>
+  <circle cx="100" cy="140" r="47" fill="url(#surface)" stroke="url(#edge)" stroke-width="2"/>
+  <g transform="translate(65 106) scale(1.27)">
+    <path fill="url(#beam)" d="M1 10l21 11 6-9 6 3-12 17L1 19zM54 3 40 25 29 31 39 15ZM6 27l13 8-5 7-13-9zM49 22 33 43l-19 8 13-17Z"/>
+    <path fill="white" d="m29 0 1.6 6L37 7.5l-6.6 1.6L29 15l-1.5-5.9-6.8-1.6L27.5 6z"/>
+  </g>
+  <path stroke="#cffe31" stroke-width="3" d="M15 54V24h30M155 256h30v-30M73 33h54M73 247h54"/>
+  <path stroke="white" opacity=".64" stroke-width="4" stroke-dasharray="1 5" d="M16 65v47M184 168v47"/>
+  <path fill="white" opacity=".09" d="M9 16h176L9 193z"/>
+</g>
+</svg>
