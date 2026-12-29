@@ -1,0 +1,174 @@
+/* 翻面。場景與立繪共用對戰素材，舊面轉到側邊才揭開新面。 */
+.turn-scene {
+  --shine:#ffe0a0;
+  padding:0; width:min(1000px,96vw); max-height:96svh; margin:auto;
+  border:1px solid #a5bbdd55; border-radius:6px; background:#050914;
+}
+.turn-scene::backdrop { background:#020510d9; backdrop-filter:blur(9px) }
+.turn-stage {
+  display:grid; position:relative; isolation:isolate; overflow:hidden;
+  grid-template-columns:47% 53%; align-items:center; min-height:min(620px,92svh);
+}
+.turn-stage .realm {z-index:-3;right:18%}
+.turn-stage .realm.future {animation:world-in .92s ease-out both}
+.turn-stage::before {
+  content:""; position:absolute; inset:0; z-index:-2;
+  background:linear-gradient(90deg,#0306122e 20%,#060c1dec 57%,#050814 92%),
+    linear-gradient(transparent 50%,#030715c9);
+}
+.turn-art {
+  position:relative; height:clamp(310px,83svh,565px); margin-block:15px;
+  perspective:1100px;
+}
+.turn-art .display {position:absolute;inset:0;backface-visibility:hidden}
+.turn-art .past {animation:turn-out .42s ease-in both}
+.turn-art .future {animation:turn-in .58s .42s cubic-bezier(.15,.72,.17,1) both}
+.turn-flare {
+  position:absolute; inset:0; pointer-events:none; opacity:0;
+  background:linear-gradient(90deg,transparent 32%,#ffd58d66 49%,#fffce3 50%,#ffd58d66 51%,transparent 68%);
+  mask-image:linear-gradient(transparent,#000 22% 78%,transparent);
+  animation:refract .94s ease-out;
+}
+.turn-copy {
+  padding:44px 18px 74px 0;position:relative;text-shadow:0 2px 16px #040918;
+}
+.turn-team {color:var(--accent);font-weight:800;letter-spacing:.08em}
+.turn-origin {margin:20px 0 8px;font-weight:650;font-size:clamp(18px,2.3vw,25px)}
+.turn-copy h2,.award-copy h1 {
+  font:900 clamp(40px,7.8vw,81px)/1.18 var(--ming);letter-spacing:-.05em;
+  transform:skewX(-10deg);color:var(--shine);margin:0;white-space:nowrap;
+}
+.turn-copy h2 {animation:name-in .52s .42s both}
+#turn-info {animation:light-in .38s .6s both}
+.turn-lights,.turn-lights strong {display:flex;align-items:center;gap:12px}
+.turn-lights {margin:20px 0 12px;color:var(--soft)}
+.turn-lights strong {color:var(--accent);gap:10px}
+.turn-lights .lb {font-size:clamp(22px,3vw,30px);gap:7px}
+.turn-lights strong .lb svg {filter:drop-shadow(0 0 12px var(--light))}
+.turn-copy p {font-size:19px;margin:10px 0}
+.turn-copy small {color:var(--soft);font-size:16px}
+.turn-actions {position:absolute;bottom:13px;right:15px;display:flex;align-items:center}
+.turn-actions button {padding:9px 13px;min-height:46px;color:#d3dbf0;font-weight:650}
+.turn-actions .dismiss {color:var(--accent)}
+.turn-timer {
+  position:absolute;bottom:0;left:0;height:3px;width:100%;
+  background:linear-gradient(90deg,#718835,var(--accent));transform-origin:left;
+  animation:turn-time var(--duration) linear forwards;
+}
+.held .turn-timer {display:none}
+
+@keyframes turn-out {to{transform:rotateY(90deg);filter:brightness(1.65)}}
+@keyframes turn-in {from{transform:rotateY(-90deg);filter:brightness(1.65)}}
+@keyframes refract {
+  0%,25%{transform:scaleX(.1);opacity:0}
+  44%{transform:scaleX(1);opacity:1}
+  100%{transform:scaleX(1.9);opacity:0}
+}
+@keyframes world-in {
+  0%,38%{opacity:0;transform:scale(1.16)}
+  58%{opacity:1;filter:brightness(1.6)}
+}
+@keyframes name-in {
+  from{opacity:0;transform:translateX(22%) skewX(-18deg);clip-path:inset(0 100% 0 0)}
+  to{opacity:1;clip-path:inset(-20%)}
+}
+@keyframes light-in {from{opacity:0;transform:translateY(12px)}}
+@keyframes turn-time {to{transform:scaleX(0)}}
+
+/* 旅程上的皇冠和首次得到皇冠的結局。 */
+.crown {
+  width:2.2em;height:auto;vertical-align:middle;
+  filter:drop-shadow(0 0 8px #ffb92252);
+}
+.road h3 .crown {margin:-.25em 0 -.1em .45em;width:1.85em}
+.crown-goal,.crown-total {color:var(--golden);font-weight:750}
+.crown-total {white-space:nowrap}
+.crown-goal {display:flex;align-items:center;gap:10px;margin-block:14px}
+.coronation {
+  --shine:#ffdf8d;
+  position:relative;overflow:hidden;isolation:isolate;display:flex;align-items:center;
+  min-height:290px;padding:22px 0;margin:0 auto 24px;clip-path:var(--cut);
+  background:#090b14;box-shadow:inset 0 1px #ffc95a85,inset 0 -1px #ffc95a85;
+}
+.coronation .realm {z-index:-3;top:-22%;bottom:-22%;opacity:.63}
+.coronation::before {
+  content:"";position:absolute;inset:0;z-index:-2;
+  background:linear-gradient(90deg,#120e1f1f 0 20%,#080916ce 51%,#120f12eb),
+    linear-gradient(transparent 40%,#090914bd),radial-gradient(circle at 22% 48%,#ffad228a,transparent 40%);
+}
+.crown-light,.crown-light::before,.crown-light::after {
+  content:"";position:absolute;pointer-events:none;
+}
+.crown-light {
+  z-index:-1;left:22%;top:48%;width:76%;aspect-ratio:1;translate:-50% -50%;
+  background:repeating-conic-gradient(from 9deg,transparent 0 14deg,#ffe2829c 14.4deg,transparent 16deg 24deg,#ffb73161 28deg,transparent 37deg);
+  mask-image:radial-gradient(#000,transparent 69%);
+  animation:corona 1.15s ease-out both;
+}
+.crown-light::before,.crown-light::after {
+  inset:25%;border-radius:50%;border:2px dashed #fff4b9a3;transform:rotate(-17deg);
+  box-shadow:0 0 0 6px #fec15f21,0 0 0 18px #fec15f36;
+}
+.crown-light::after {inset:29%;border:1px solid #fff2ae}
+.crown-art {position:relative;width:44%;animation:award-in .92s cubic-bezier(.16,.85,.33,1.12) both}
+.crown-art .crown {
+  width:76%;max-width:230px;
+  filter:drop-shadow(0 12px 8px #1a0b10ab) drop-shadow(0 0 28px #ffa00088);
+}
+.crown-art::after {
+  content:"";position:absolute;width:20%;aspect-ratio:1;top:60%;right:16%;
+  background:radial-gradient(white 4%,#fffacd 20%,#ffad47cc 40%,transparent 72%);
+  clip-path:polygon(0 50%,45% 46%,50% 0,55% 46%,100% 50%,55% 54%,50% 100%,45% 54%);
+  animation:glint 1.35s .65s both;
+}
+.award-copy {width:55%;text-align:left;animation:light-in .4s .46s both}
+.award-stage {color:#ffedbb;letter-spacing:.06em;font-size:18px;font-weight:700}
+.end .award-copy h1 {font-size:clamp(46px,8vw,71px);margin:10px 0 18px}
+.end .award-copy p {margin:0;color:#fff;font-size:18px;font-weight:600}
+.award-copy p span {border-left:1px solid #ffe6ac87;margin-left:12px;padding-left:12px}
+body:has(.turn-scene[open]) .coronation :is(.award-copy,.crown-art,.crown-light),
+body:has(.turn-scene[open]) .crown-art::after {animation-play-state:paused}
+@keyframes corona {from{transform:rotate(-30deg) scale(.45);opacity:0}}
+@keyframes award-in {
+  from{opacity:0;transform:perspective(500px) translateY(22%) rotateY(-60deg) scale(.5)}
+  65%{filter:brightness(1.3)}
+}
+@keyframes glint {0%,100%{transform:scale(0)}35%{transform:scale(1.3) rotate(60deg)}}
+
+@media(max-width:680px) and (min-height:421px), (max-width:479px) {
+  .turn-stage {grid-template-columns:1fr;min-height:0}
+  .turn-stage .realm {right:0;bottom:23%}
+  .turn-stage::before {background:linear-gradient(#040b150f 18%,#04091066 40%,#050914 78%)}
+  .turn-art {height:clamp(150px,min(47svh,96svh - 345px),440px);margin:12px 0 0}
+  .turn-copy {text-align:center;padding:0 10px 60px}
+  .turn-origin {margin:6px 0;font-size:18px}
+  .turn-copy h2 {font-size:min(14.5vw,67px)}
+  .turn-lights {margin:12px auto 4px;justify-content:center}
+  .turn-copy p {font-size:17px;line-height:1.4;margin:6px auto}
+  .turn-actions {bottom:7px;right:8px}
+  .coronation {display:block;padding:10px 5px 23px}
+  .coronation::before {background:linear-gradient(transparent,#090b14 86%),radial-gradient(circle at 50% 29%,#f3b23288,transparent 55%)}
+  .crown-light {left:50%;top:28%;width:130%}
+  .crown-art {width:min(62%,240px);margin:0 auto 9px}
+  .award-copy {width:100%;text-align:center}
+  .end .award-copy h1 {font-size:clamp(41px,13.4vw,61px);margin:5px 0 10px}
+  .end .award-copy p,.award-stage {font-size:17px}
+}
+@media(max-height:600px) and (min-width:681px), (max-height:420px) and (min-width:480px) {
+  .turn-art {height:85svh;margin-block:0}
+  .turn-copy {padding:12px 14px 60px 0}
+  .turn-copy h2 {font-size:min(7vw,16svh)}
+  .turn-origin,.turn-lights,.turn-copy p {margin:4px 0}
+  .turn-actions {bottom:4px}
+}
+@media(max-height:420px) and (min-width:480px) {
+  .turn-stage {grid-template-columns:41% 59%}
+  .turn-copy {padding:6px 9px 48px 0;line-height:1.35}
+  .turn-copy p,.turn-origin,.turn-team {font-size:16px}
+  .turn-copy small {font-size:15px}
+  .turn-actions {bottom:2px}
+}
+@media(prefers-reduced-motion:reduce) {
+  .turn-stage .past,.turn-flare,.turn-timer,.crown-art::after {display:none}
+  .turn-stage *,.coronation * {animation:none!important}
+}
