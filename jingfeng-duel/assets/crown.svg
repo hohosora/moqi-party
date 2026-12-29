@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 128" fill="none">
+  <defs>
+    <linearGradient id="alloy" x1=".1" y1=".1" x2=".8" y2=".95">
+      <stop stop-color="#fffdeb"/><stop offset=".21" stop-color="#ffe7a0"/>
+      <stop offset=".48" stop-color="#ffa629"/><stop offset=".61" stop-color="#ad4c11"/>
+      <stop offset=".8" stop-color="#ffce61"/><stop offset="1" stop-color="#fff6c6"/>
+    </linearGradient>
+    <linearGradient id="rim">
+      <stop stop-color="#934319"/><stop offset=".12" stop-color="#ffbd31"/>
+      <stop offset=".24" stop-color="#fff9cf"/><stop offset=".47" stop-color="#ffb52e"/>
+      <stop offset=".68" stop-color="#c15b14"/><stop offset=".88" stop-color="#ffe580"/>
+      <stop offset="1" stop-color="#944010"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".25" y2="1">
+      <stop stop-color="white"/><stop offset=".45" stop-color="#edff77"/>
+      <stop offset=".6" stop-color="#c6ff1f"/><stop offset="1" stop-color="#5fc700"/>
+    </linearGradient>
+    <g id="wing">
+      <path d="M30 64l4-42 38 34-19 24Z" fill="#864512" stroke="#ffca50" stroke-width="1.5"/>
+      <path d="M34 22l14 38 17-7Z" fill="url(#alloy)"/>
+      <path d="M7 33l44 26L80 11v104L25 96Z" fill="url(#alloy)" stroke="#ffde89" stroke-linejoin="round" stroke-width="2"/>
+      <path d="M7 33l44 26-12 14Z" fill="#fff4bc"/>
+      <path d="M8 35l31 38-11 17Z" fill="#d37817"/>
+      <path d="M51 59l15 22-27-8Z" fill="#9b410e"/>
+      <path d="M51 59l29-48-14 70Z" fill="#fff5b4"/>
+      <path d="M80 11v79L66 81Z" fill="#f49416"/>
+      <path d="M17 51l22 29 28 6-3 6-32-7Z" fill="#452717"/>
+      <path d="M17 51l13 18-3 4Z" fill="#ffcf43"/>
+      <path d="M26 91l55 11v18l-51-12Z" fill="#532514"/>
+      <path d="M22 96l33 8-3 5-28-7Z" fill="#fff2b4"/>
+    </g>
+    <path id="star" d="M0-12 2-2 12 0 2 2 0 12-2 2-12 0-2-2Z"/>
+  </defs>
+  <use href="#wing"/><use href="#wing" transform="translate(160 0) scale(-1 1)"/>
+  <path d="M25 88l55 10 55-10-1 6-54 11-54-11Zm4 14 51 11 51-11-2 9-49 12-49-12Z" fill="url(#rim)" stroke="#fff0a1"/>
+  <path d="M80 36l26 42-26 32-26-32Z" fill="#301f1b" stroke="#fff3ad" stroke-width="2"/>
+  <path d="M80 42l22 36-22 27-22-27Z" fill="url(#rim)"/>
+  <path d="M80 52l16 26-16 20-16-20Z" fill="#141c0e" stroke="#662f0c" stroke-width="2"/>
+  <path d="M80 59l11 19-11 14-11-14Z" fill="url(#glass)"/>
+  <path d="M80 59v17l-11 2Z" fill="white"/><path d="M80 76v16l11-14Z" fill="#8ee100"/>
+  <path d="M80 3l6 9-6 10-6-10Z" fill="#fff3a0"/>
+  <use href="#star" x="122" y="96" fill="white"/>
+  <use href="#star" transform="translate(17 20) scale(.65)" fill="#ffec8c"/>
+</svg>

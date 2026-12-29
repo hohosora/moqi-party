@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>經鋒相對 ｜ 第一季・新名</title>
+<title>經鋒相對 ｜ 第一季・新名（試玩版）</title>
 <meta name="description" content="《經鋒相對》第一季・新名。選一位人物，讀一節經文，先點亮四盞燈。在手機或電腦上挑戰十關旅程、每日挑戰與自由對戰。">
 <meta property="og:title" content="經鋒相對 ｜ 第一季・新名">
 <meta property="og:description" content="12 位人物，48 節經文。選一位人物，用信、望、愛、力點亮你的燈。">
@@ -81,8 +81,8 @@ select{min-height:50px;padding:0 12px;border-radius:10px;border:2px solid var(--
 .hand{grid-template-columns:minmax(0,1fr);gap:8px}.hand .sv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;padding:8px 10px;align-items:center}.hand .sv .r{grid-column:2}.hand .sv .vt{grid-column:2;font-size:17px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.hand .sv .pw{grid-row:1/3;grid-column:1;margin:0;display:flex;gap:7px}.hand .sv .pw>span{width:52px}.hand .sv .pw .dim{display:none}.hand .sv .pw .on{box-shadow:none}
 .hand .sv[aria-pressed=true] .vt{-webkit-line-clamp:9;font-size:19px}.hand.all .sv{display:block}.hand.all .sv .vt{-webkit-line-clamp:1}.hand.all .sv[aria-pressed=true] .vt{-webkit-line-clamp:9}.hand.all .sv .pw{display:grid;gap:5px;margin-top:5px}.hand.all .sv .pw>span{width:auto;display:flex;justify-content:center;align-items:center;gap:6px;padding:4px 2px}.hand.all .sv .pw .dim{display:flex}.hand.all .sv .pw i{margin:0}.hand.all .sv .pw b{font-size:22px}.act .btn{width:100%;min-height:56px;font-size:20px}.pt b{font-size:60px}.duo .sv{padding:10px 11px}.duo .sv .vt{font-size:17px}.duo .pw{gap:3px}.duo .pw svg{display:none}.duo .pw b{font-size:24px}.fl{grid-template-columns:minmax(0,104px) minmax(0,1fr)}.fl .act{position:static}.gift{grid-template-columns:minmax(0,120px) minmax(0,1fr);gap:12px}}
 @media(prefers-reduced-motion:reduce){*,*:before{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important}}
-@font-face{font-family:Hei;src:url("assets/hei-ef940c8536.woff") format('woff');font-weight:200 900}
-@font-face{font-family:Sung;src:url("assets/sung-7fc52b23dd.woff") format('woff');font-weight:200 900}
+@font-face{font-family:Hei;src:url("assets/hei-7b9ad3f842.woff") format('woff');font-weight:200 900}
+@font-face{font-family:Sung;src:url("assets/sung-be787ae253.woff") format('woff');font-weight:200 900}
 @font-face{font-family:Ox;src:url("assets/ox-c7459e8ddb.woff") format('woff');font-weight:200 800}
 @font-face{font-family:Wide;src:url("assets/wide-7dcb95d268.woff") format('woff');font-weight:200 900}
 :root{color-scheme:dark;--bg:#080b14;--line:#cad7ff30;--night:#090d1a;--panel:#151b2a;--ink:#f7f8ff;--soft:#b6c1dc;--red:#fe927e;--blue:#364cc0;--accent:#cffe31;--gold:var(--accent);--dkgold:#0a0f00;--kai:Sung,"Songti TC",serif;--ming:Hei,"PingFang TC","Microsoft JhengHei",sans-serif;--golden:#ffd47c;--gutter:clamp(18px,3.2vw,82px);--nav:64px;--cut:polygon(11px 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%,0 100%,0 11px)}
@@ -210,7 +210,7 @@ button.suit:not(:disabled):hover .person{translate:0 -1.3%}
 .field .left{margin-left:-1%}.field .right{margin-left:1%}.reserve .person{filter:brightness(.76) saturate(.73) drop-shadow(0 6px 10px #000a)}
 .resting .person{opacity:.18;filter:grayscale(1)}.resting .token{filter:grayscale(1)}
 .rest{padding:7px 13px;background:#0b0d19ed;border:1px solid var(--line);z-index:2;pointer-events:none;font-size:17px}
-.switched .person{animation:changeFace .55s ease-out both}@keyframes changeFace{from{opacity:.35;filter:brightness(5);scale:.76}to{opacity:1}}
+
 .quote{--beam:#ffcc7a;position:relative;text-align:center;align-self:center;width:100%;max-width:435px;justify-self:center;padding:8px 4px 0;color:white;isolation:isolate;text-shadow:0 2px 6px #000,0 0 16px #000}
 .quote.their{--beam:#8fccff}
 .quote:not(.waiting):before{content:'';position:absolute;inset:-5% -12%;z-index:-1;background:radial-gradient(ellipse,#060b17e0 20%,transparent 73%)}
@@ -285,8 +285,11 @@ button.suit:not(:disabled):hover .person{translate:0 -1.3%}
 .squads{grid-template-columns:1fr 1fr;gap:16px}.centerline{display:none}.squads .trio{gap:5px}.squads .trio .hc{height:60px;grid-template-columns:auto;justify-content:center;justify-items:center;gap:0;padding:0}.squads .trio .hc .bust{display:none}.squads .trio .hc b.n,.squads .trio .hc .ws{grid-column:1}.squads .trio .hc b.n{font-size:15px}
 .round h1 small{display:none}.counts .ws{gap:3px}.count{gap:7px}.lampline .beacon{width:26px}.count strong{font-size:17px}.count .lb{font-size:14px}.count>span:first-child{font-size:15px}
 .counts{height:37px}.field{grid-template-columns:21fr 22fr 14fr 22fr 21fr}.verse,.long .verse{font-size:17px;line-height:1.5}.source{font-size:15px;letter-spacing:0}.source .ui{display:none}.stat b{font-size:32px}.versuscore .lb,.stat small{font-size:14px}.versuscore strong{font-size:14px}
-.deckline{display:block}.deckline .hand{display:grid;grid-template-columns:repeat(3,1fr);overflow:visible;margin:0;padding:0;gap:8px}
-.deckline .hand .sv{min-height:0;padding:8px;gap:6px;display:flex}.deckline .hand .sv .vt{display:none}
+.deckline{display:block}.deckline .hand{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible;margin:0;padding:0;gap:8px}
+.deckline .hand .sv{min-width:0;min-height:0;padding:8px;gap:6px;display:flex}
+.deckline .hand .sv .vt{display:block;flex:none;min-width:0;width:100%;height:auto;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font:650 17px/1.4 var(--kai)}
+.deckline .hand:not(:has(>:nth-child(3))){grid-template-columns:repeat(2,minmax(0,1fr))}
+.deckline .hand .sv:only-child{grid-column:1/-1}
 .commit{position:sticky;bottom:0;justify-content:center;background:linear-gradient(transparent,#090e19 44%);padding:10px 0;z-index:3}.commit .btn{flex-direction:row;max-width:440px;padding:6px 15px;min-height:48px}.controls{padding-bottom:0}.prompt{font-size:16px;min-height:0}.prompt .slits{display:none}.outcome{flex-wrap:wrap;gap:12px;padding-block:14px}.ruling{flex:1 0 59%}.outcome #ok{width:100%;min-height:48px}
 .versuscore .totals{gap:2px}.quote .pw i{font-size:13px}.quote .pw b{font-size:17px}.quote .pw svg{display:none}
 }
@@ -320,7 +323,7 @@ button.suit:not(:disabled):hover .person{translate:0 -1.3%}
 .deckline .hand .sv .pw{display:grid;width:100%;grid-template-columns:repeat(4,1fr);gap:3px;align-items:stretch}
 .deckline .hand .sv .pw>span{width:100%;flex-direction:column;align-items:center;padding:4px 0;gap:2px}
 .deckline .hand .sv .pw i{font-size:14px;gap:1px;display:flex}.deckline .hand .sv .pw i svg{width:12px;height:12px}
-.deckline .hand .sv .pw b{font-size:20px;line-height:1}.deckline .hand .sv .vt{display:none}
+.deckline .hand .sv .pw b{font-size:20px;line-height:1}
 .commit{padding:10px 0 max(9px,env(safe-area-inset-bottom));width:100%}.commit .btn{width:100%}.commit .btn[disabled]{opacity:1}
 .reveal .squads{display:none}.outcome{display:grid;grid-template-columns:1fr;gap:10px;padding:13px 14px 18px;margin-top:6px}.change{font-size:16px}.breakdown{max-width:none;font-size:15px;display:flex;gap:15px;flex-wrap:wrap;justify-content:space-between}.breakdown b{min-width:auto}.ruling .say{font-size:17px}#ok{max-width:none}.rest{font-size:15px;padding:6px 8px}
 }
@@ -380,6 +383,10 @@ button.suit:not(:disabled):hover .person{translate:0 -1.3%}
  .match:not(.reveal) .field .quote:not(.waiting) .verse{line-height:1.48}
  .match .field .quote:not(.waiting) .reading .source{letter-spacing:-.03em}
  .controls .deckline .hand .sv{min-height:80px}
+ .controls .hand .sv.no{opacity:.66}
+ .match:has(.hand>:nth-child(5)) .field{grid-template-rows:clamp(176px,23svh,274px) auto}
+ .deckline .hand:has(>:nth-child(5)){gap:6px}
+ .deckline .hand:has(>:nth-child(5)) .sv{padding-block:5px;gap:3px}
  .match:not(.reveal) .field .quote.waiting{padding-block:7px}
  .match .counts,.match .round{z-index:auto}
  .field .display .token{height:58%}
@@ -423,186 +430,16 @@ button.suit:not(:disabled):hover .person{translate:0 -1.3%}
 .naomi{--world:var(--world1);--wx:0%;--wy:100%;}
 
 :root{--team1:url("assets/team1-d03ba9a06f.webp");--world1:url("assets/world1-f1a3630327.webp");--team3:url("assets/team3-6ec3c22b3e.webp");--team0:url("assets/team0-860fb4c91d.webp");--team5:url("assets/team5-0412a158fd.webp");--team4:url("assets/team4-b1f7029bed.webp");--team2:url("assets/team2-9909702d60.webp");--world0:url("assets/world0-748e62a8fb.webp");--pose0:url("assets/pose0-57db33c8dc.webp");--pose1:url("assets/pose1-e47a3b983e.webp");--well:url("assets/well-570d425ffa.webp");--granary:url("assets/granary-2a365da331.webp");--hero:url("assets/hero-2dae9b858a.webp");--gold:url("assets/gold-882b0797c7.webp");--verse:url("assets/verse-1e9155a61f.webp");--lamp-on:url("assets/lamp-on-6d7d18d3a1.svg");--lamp-off:url("assets/lamp-off-f115db8faf.svg");}
-</style></head><body>
+</style>
+<link rel="stylesheet" href="ui/moments.css?v=1">
+</head><body>
 <nav class="bar" id="bar" aria-label="主選單"></nav><main id="app"></main><dialog id="dlg" aria-label="卡片"></dialog>
-<script>// 經鋒相對 第一季「新名」：12 位人物、48 節經文，新標點和合本（神版）CUNP-神
-const TEAMS=["應許", "勇士", "恩典", "門徒"];
-const LIGHTS=["信","望","愛","力"];
-// 四種光的算法：主字一個算 2，相關字一個算 1，最高 9。只在做新卡時用，對戰時不用算。
-const RULE=[["信靠求", "遵守教吩神耶督道從理聽尋祈話真咐基訓主父知"], ["望盼必永光", "到活常路新息許得燈成生將願"], ["愛恩賜", "保為相親喜使樂蒙好友顧"], ["力能剛強", "不怕耀在同起敵鐵磨手右救大榮膽懼"]];
-// id, a 舊名, b 新名, l [原本的光, 新名多的光], ref 新名出處, ab 新名能力, t 隊伍
-const HEROES=[
-{"id": "abraham", "a": "亞伯蘭", "b": "亞伯拉罕", "l": [0, 1], "ref": "創世記 17:5", "ab": "出鋒之後，多抽 1 張經文。", "t": 0},
-{"id": "sarah", "a": "撒萊", "b": "撒拉", "l": [1, 0], "ref": "創世記 17:15", "ab": "接鋒時平手，算她贏。", "t": 0},
-{"id": "israel", "a": "雅各", "b": "以色列", "l": [3, 0], "ref": "創世記 32:28", "ab": "對手的人物翻過面時，＋1。", "t": 0},
-{"id": "joshua", "a": "何希阿", "b": "約書亞", "l": [3, 1], "ref": "民數記 13:16", "ab": "出鋒時，＋1。", "t": 1},
-{"id": "gideon", "a": "基甸", "b": "耶路巴力", "l": [1, 3], "ref": "士師記 6:32", "ab": "在場的人物比對手少時，＋1。", "t": 1},
-{"id": "david", "a": "牧童大衛", "b": "大衛王", "l": [2, 3], "ref": "撒母耳記下 5:3", "ab": "對手的第二種光不算。", "t": 1},
-{"id": "esther", "a": "哈大沙", "b": "以斯帖", "l": [2, 1], "ref": "以斯帖記 2:7", "ab": "接鋒時，＋1。", "t": 2},
-{"id": "naomi", "a": "瑪拉", "b": "拿俄米", "l": [1, 2], "ref": "路得記 1:20", "ab": "翻面的時候，立刻抽 2 張經文。", "t": 2},
-{"id": "joseph", "a": "奴僕約瑟", "b": "宰相約瑟", "l": [0, 2], "ref": "創世記 41:41", "ab": "輸了以後，收回自己出的經文。", "t": 2},
-{"id": "peter", "a": "西門", "b": "彼得", "l": [0, 3], "ref": "約翰福音 1:42", "ab": "第一次該退場時，留在場上。", "t": 3},
-{"id": "paul", "a": "掃羅", "b": "保羅", "l": [3, 2], "ref": "使徒行傳 13:9", "ab": "你的燈比對手少時，＋1。", "t": 3},
-{"id": "john", "a": "雷子約翰", "b": "蒙愛的約翰", "l": [2, 0], "ref": "馬可福音 3:17；約翰福音 13:23", "ab": "他的「愛」光＋1。", "t": 3}
-];
-// ref 出處, t 經文, p [信,望,愛,力] 的數字, d 起始牌組, sig 本命人物
-const CARDS=[{"ref":"創世記 12:2","t":"我必叫你成為大國。我必賜福給你，叫你的名為大；你也要叫別人得福。","p":[0,6,4,2],"d":0,"sig":"abraham"},{"ref":"創世記 21:6","t":"撒拉說：「神使我喜笑，凡聽見的必與我一同喜笑」。","p":[2,2,3,1],"d":0,"sig":"sarah"},{"ref":"創世記 28:15","t":"我也與你同在。你無論往哪裏去，我必保佑你，領你歸回這地，總不離棄你，直到我成全了向你所應許的。","p":[0,5,1,3],"d":0,"sig":"israel"},{"ref":"約書亞記 1:9","t":"我豈沒有吩咐你嗎？你當剛強壯膽！不要懼怕，也不要驚惶；因為你無論往哪裏去，耶和華－你的神必與你同在。","p":[4,2,1,9],"d":1,"sig":"joshua"},{"ref":"士師記 6:12","t":"耶和華的使者向基甸顯現，對他說：「大能的勇士啊，耶和華與你同在！」","p":[3,0,1,5],"d":1,"sig":"gideon"},{"ref":"撒母耳記上 16:7","t":"耶和華卻對撒母耳說：「不要看他的外貌和他身材高大，我不揀選他。因為，耶和華不像人看人：人是看外貌；耶和華是看內心。」","p":[3,0,1,4],"d":1,"sig":"david"},{"ref":"以斯帖記 4:14","t":"此時你若閉口不言，猶大人必從別處得解脫，蒙拯救；你和你父家必致滅亡。焉知你得了王后的位分不是為現今的機會嗎？","p":[3,6,2,4],"d":2,"sig":"esther"},{"ref":"路得記 4:14","t":"婦人們對拿俄米說：「耶和華是應當稱頌的！因為今日沒有撇下你，使你無至近的親屬。願這孩子在以色列中得名聲。」","p":[1,2,3,1],"d":2,"sig":"naomi"},{"ref":"創世記 50:20","t":"從前你們的意思是要害我，但神的意思原是好的，要保全許多人的性命，成就今日的光景。","p":[2,4,2,0],"d":2,"sig":"joseph"},{"ref":"馬太福音 16:16","t":"西門‧彼得回答說：「你是基督，是永生神的兒子。」","p":[3,4,0,0],"d":3,"sig":"peter"},{"ref":"哥林多前書 15:10","t":"然而，我今日成了何等人，是蒙神的恩才成的，並且他所賜我的恩不是徒然的。我比眾使徒格外勞苦；這原不是我，乃是神的恩與我同在。","p":[2,2,9,4],"d":3,"sig":"paul"},{"ref":"約翰一書 4:7","t":"親愛的弟兄啊，我們應當彼此相愛，因為愛是從神來的。凡有愛心的，都是由神而生，並且認識神。","p":[4,1,9,0],"d":3,"sig":"john"},{"ref":"申命記 31:6","t":"你們當剛強壯膽，不要害怕，也不要畏懼他們，因為耶和華－你的神和你同去。他必不撇下你，也不丟棄你。","p":[2,2,1,9],"d":0},{"ref":"詩篇 16:11","t":"你必將生命的道路指示我。在你面前有滿足的喜樂；在你右手中有永遠的福樂。","p":[1,7,3,4],"d":3},{"ref":"詩篇 23:4","t":"我雖然行過死蔭的幽谷，也不怕遭害，因為你與我同在；你的杖，你的竿，都安慰我。","p":[0,0,1,4],"d":2},{"ref":"詩篇 23:6","t":"我一生一世必有恩惠慈愛隨著我；我且要住在耶和華的殿中，直到永遠。","p":[1,6,4,1],"d":3},{"ref":"詩篇 28:7","t":"耶和華是我的力量，是我的盾牌；我心裏倚靠他就得幫助。所以我心中歡樂，我必用詩歌頌讚他。","p":[3,3,1,2],"d":3},{"ref":"詩篇 37:4","t":"又要以耶和華為樂，他就將你心裏所求的賜給你。","p":[3,1,4,0],"d":0},{"ref":"詩篇 46:10","t":"你們要休息，要知道我是神！我必在外邦中被尊崇，在遍地上也被尊崇。","p":[3,3,0,2],"d":0},{"ref":"詩篇 119:11","t":"我將你的話藏在心裏，免得我得罪你。","p":[1,3,0,1],"d":1},{"ref":"詩篇 119:105","t":"你的話是我腳前的燈，是我路上的光。","p":[1,4,0,0],"d":0},{"ref":"箴言 17:17","t":"朋友乃時常親愛，弟兄為患難而生。","p":[0,2,5,0],"d":0},{"ref":"箴言 27:17","t":"鐵磨鐵，磨出刃來；朋友相感也是如此。","p":[0,0,2,4],"d":0},{"ref":"傳道書 4:12","t":"有人攻勝孤身一人，若有二人便能敵擋他；三股合成的繩子不容易折斷。","p":[0,1,0,4],"d":0},{"ref":"以賽亞書 41:10","t":"你不要害怕，因為我與你同在；不要驚惶，因為我是你的神。我必堅固你，我必幫助你；我必用我公義的右手扶持你。","p":[1,6,2,7],"d":3},{"ref":"以賽亞書 60:1","t":"興起，發光！因為你的光已經來到！耶和華的榮耀發現照耀你。","p":[1,5,1,4],"d":2},{"ref":"西番雅書 3:17","t":"耶和華－你的神是施行拯救、大有能力的主。他在你中間必因你歡欣喜樂，默然愛你，且因你喜樂而歡呼。","p":[3,2,6,7],"d":1},{"ref":"馬太福音 5:16","t":"你們的光也當這樣照在人前，叫他們看見你們的好行為，便將榮耀歸給你們在天上的父。","p":[1,3,2,4],"d":3},{"ref":"馬太福音 7:7","t":"你們祈求，就給你們；尋找，就尋見；叩門，就給你們開門。","p":[5,0,0,0],"d":1},{"ref":"馬太福音 11:28","t":"凡勞苦擔重擔的人可以到我這裏來，我就使你們得安息。","p":[0,3,1,0],"d":2},{"ref":"馬太福音 28:20","t":"凡我所吩咐你們的，都教訓他們遵守，我就常與你們同在，直到世界的末了。","p":[6,2,0,2],"d":1},{"ref":"約翰福音 3:16","t":"神愛世人，甚至將他的獨生子賜給他們，叫一切信他的，不致滅亡，反得永生。","p":[3,6,4,1],"d":0},{"ref":"約翰福音 8:12","t":"耶穌又對眾人說：「我是世界的光。跟從我的，就不在黑暗裏走，必要得著生命的光。」","p":[2,8,0,2],"d":1},{"ref":"約翰福音 11:25","t":"耶穌對她說：「復活在我，生命也在我。信我的人雖然死了，也必復活。」","p":[3,5,0,2],"d":1},{"ref":"約翰福音 13:34","t":"我賜給你們一條新命令，乃是叫你們彼此相愛；我怎樣愛你們，你們也要怎樣相愛。","p":[0,1,9,0],"d":2},{"ref":"約翰福音 14:6","t":"耶穌說：「我就是道路、真理、生命；若不藉著我，沒有人能到父那裏去。」","p":[5,3,0,3],"d":2},{"ref":"約翰福音 14:27","t":"我留下平安給你們；我將我的平安賜給你們。我所賜的，不像世人所賜的。你們心裏不要憂愁，也不要膽怯。","p":[0,1,6,4],"d":3},{"ref":"羅馬書 5:8","t":"惟有基督在我們還作罪人的時候為我們死，神的愛就在此向我們顯明了。","p":[3,0,3,2],"d":2},{"ref":"羅馬書 8:28","t":"我們曉得萬事都互相效力，叫愛神的人得益處，就是按他旨意被召的人。","p":[1,2,3,2],"d":1},{"ref":"羅馬書 15:13","t":"但願使人有盼望的神，因信將諸般的喜樂、平安充滿你們的心，使你們藉著聖靈的能力大有盼望！","p":[3,9,4,5],"d":2},{"ref":"哥林多前書 13:13","t":"如今常存的有信，有望，有愛這三樣，其中最大的是愛。","p":[2,3,4,1],"d":3},{"ref":"哥林多後書 12:10","t":"我為基督的緣故，就以軟弱、凌辱、急難、逼迫、困苦為可喜樂的；因我甚麼時候軟弱，甚麼時候就剛強了。","p":[2,0,4,4],"d":3},{"ref":"以弗所書 2:8","t":"你們得救是本乎恩，也因著信；這並不是出於自己，乃是神所賜的。","p":[3,1,4,2],"d":2},{"ref":"腓立比書 4:4","t":"你們要靠主常常喜樂。我再說，你們要喜樂。","p":[3,2,4,0],"d":3},{"ref":"腓立比書 4:7","t":"神所賜、出人意外的平安必在基督耶穌裏保守你們的心懷意念。","p":[5,2,3,1],"d":1},{"ref":"腓立比書 4:13","t":"我靠著那加給我力量的，凡事都能做。","p":[2,0,0,4],"d":2},{"ref":"希伯來書 11:6","t":"人非有信，就不能得神的喜悅；因為到神面前來的人必須信有神，且信他賞賜那尋求他的人。","p":[9,4,4,3],"d":1},{"ref":"約翰一書 4:16","t":"神愛我們的心，我們也知道也信。神就是愛；住在愛裏面的，就是住在神裏面，神也住在他裏面。","p":[8,0,6,3],"d":0}];
-if(typeof module!=="undefined")module.exports={TEAMS,LIGHTS,RULE,HEROES,CARDS};
-</script><script>// 經鋒相對：對戰引擎（網頁對戰與平衡模擬共用）。不用數字數，只比卡上印好的數字。
-const Duel=(()=>{
-const D=typeof module!=='undefined'?require('./cards.js'):{HEROES,CARDS};
-const H=Object.fromEntries(D.HEROES.map(h=>[h.id,h])),C=D.CARDS;
-// 亂數可以指定種子，讓「每日挑戰」每個人拿到同一局
-let rnd=Math.random;
-const seed=s=>{if(s==null)return rnd=Math.random;let a=s>>>0;rnd=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}};
-const lights=(x,cut)=>x.up&&!cut?H[x.id].l:H[x.id].l.slice(0,1);
-const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const starter=t=>({heroes:D.HEROES.filter(h=>h.t===t).map(h=>h.id),deck:C.map((c,i)=>c.d===t?i:-1).filter(i=>i>=0)});
-// mod 關卡規則：hand 起手張數、goal 幾盞獲勝、up 一開始就是新名、foeLamp 對手先亮幾盞、tieDef 平手算接鋒的贏、light 哪種光＋1、rev 數字小的贏、fix 不洗牌、ab 開啟人物能力、sig 開啟本命經文
-function create(d0,d1,adv=0,first=rnd()<.5?0:1,mod={}){
-  const side=(d,s)=>{const k=mod.fix?d.deck.slice().reverse():shuffle(d.deck.slice()),p={heroes:d.heroes.map(id=>({id,up:mod.up?1:0,out:0})),hand:[],deck:k,lamps:s?mod.foeLamp||0:0};for(let i=0;i<(mod.hand||5);i++)draw(p);return p};
-  const g={adv,mod,goal:mod.goal||4,p:[side(d0,0),side(d1,1)],at:first,round:1,over:-1};if(!adv)draw(g.p[1-first]); // 入門規則：後出的人多拿一張
-  return g;
-}
-const draw=p=>{if(p.deck.length)p.hand.push(p.deck.pop())};
-const alive=p=>p.heroes.filter(x=>!x.out).length;
-const num=(g,i,l)=>C[i].p[l]+(g.mod.light===l?1:0);
-const AB=g=>g.adv||g.mod.ab,SIG=g=>g.adv||g.mod.sig; // AB 人物能力、SIG 本命經文；adv 兩樣都有，再加上借光
-const sg=g=>g.mod.rev?-1:1;
-// 入門：看自己讀的經文上，自己的光是幾。進階「借光」：對手的經文也能看。k 光，c 哪一張經文
-function power(g,s,atk,me,op,mine,theirs){
-  const ls=lights(me,AB(g)&&op&&op.id==='david'&&op.up),z=sg(g);let n=null,k=0,c=mine;
-  for(const l of ls)for(const i of g.adv?[mine,theirs]:[mine])if(i!=null){const x=num(g,i,l)+(AB(g)&&me.id==='john'&&me.up&&l===2?z:0);if(n===null||x*z>n*z){n=x;k=l;c=i}}
-  let plus=null;
-  if(SIG(g)&&C[mine].sig===me.id)plus=['本命經文'];
-  if(AB(g)){if(me.up&&((me.id==='joshua'&&atk)||(me.id==='esther'&&!atk)||(me.id==='israel'&&op&&op.up)||(me.id==='paul'&&g.p[s].lamps<g.p[1-s].lamps)||(me.id==='gideon'&&alive(g.p[s])<alive(g.p[1-s]))))(plus=plus||[]).push(H[me.id].b+'的能力')}
-  return{n,k,c,plus,total:n+(plus?plus.length*z:0)};
-}
-function clash(g,a,v,d,w){ // 攻方人物序號、經文；守方人物序號、經文
-  const s=g.at,x=g.p[s].heroes[a],y=g.p[1-s].heroes[d],pa=power(g,s,true,x,y,v,w),pd=power(g,1-s,false,y,x,w,v),df=(pa.total-pd.total)*sg(g);
-  // 平手算先出的贏；借光時兩邊看的是同一個數字，就算讀出那張經文的人贏
-  const tie=g.mod.tieDef||(AB(g)&&y.id==='sarah'&&y.up)||(g.adv&&pa.c===pd.c&&pa.c===w)?1-s:s;
-  return{pa,pd,x,y,v,w,s,tie:!df,win:df>0?s:df<0?1-s:tie};
-}
-function settle(g,r){ // 點燈、翻面或退場、補牌、換人先出
-  const A=g.p[r.s],B=g.p[1-r.s];A.hand.splice(A.hand.indexOf(r.v),1);B.hand.splice(B.hand.indexOf(r.w),1);
-  g.p[r.win].lamps++;const L=g.p[1-r.win],ls=r.win===r.s?r.y:r.x,lv=r.win===r.s?r.w:r.v;
-  if(!ls.up){ls.up=1;if(AB(g)&&ls.id==='naomi'){draw(L);draw(L)}}
-  else if(AB(g)&&ls.id==='peter'&&!ls.saved)ls.saved=1;
-  else ls.out=1;
-  if(AB(g)&&ls.id==='joseph'&&ls.up)L.hand.push(lv);
-  if(AB(g)&&r.x.id==='abraham'&&r.x.up)draw(A);
-  g.p.forEach(draw);g.at=1-g.at;g.round++;
-  if(g.p[r.win].lamps>=g.goal||!alive(L))g.over=r.win;
-}
-// 電腦：lv 0 只看自己的數字；lv 1 會估計對手接不接得住
-const best=(g,x,i)=>Math.max(...lights(x).map(l=>num(g,i,l)*sg(g)));
-function attack(g,lv=1){
-  if(lv>1)return ponder(g);
-  const s=g.at,A=g.p[s],B=g.p[1-s],unk=B.deck.concat(B.hand);let b=null;
-  A.heroes.forEach((x,a)=>{if(!x.out)for(const v of A.hand){let q=0,sc;const o=best(g,x,v);
-    if(lv){for(const w of unk)for(let d=0;d<3;d++)if(!B.heroes[d].out&&clash(g,a,v,d,w).win!==s){q++;break}sc=Math.pow(1-q/unk.length,B.hand.length)+o*.002}else sc=o;
-    sc+=rnd()*.001;if(!b||sc>b.sc)b={sc,a,v}}});
-  return b;
-}
-function defend(g,a,v,lv=1){
-  if(lv>1)return ponder(g,a,v);
-  const s=g.at,B=g.p[1-s],z=sg(g);let b=null;
-  B.heroes.forEach((y,d)=>{if(!y.out)for(const w of B.hand){const r=clash(g,a,v,d,w),m=(r.pd.total-r.pa.total)*z;
-    const keep=lv?B.heroes.reduce((n,x)=>n+(x.out?0:best(g,x,w)),0)*.05:0;
-    const sc=(lv?(r.win!==s?100-m*.3-keep:m*.1-keep-(y.up?.3:0)):m)+rnd()*.001;if(!b||sc>b.sc)b={sc,d,w}}});
-  return b;
-}
-// lv 2 高手：看不見的牌隨機補上，每個選項都把整局推演到底，選贏最多的。只用它本來就能知道的資訊
-function ponder(g,a,v){
-  const def=a!=null,s=def?1-g.at:g.at,me=g.p[s],o=[],end=Date.now()+300;me.heroes.forEach((x,h)=>{if(!x.out)for(const i of me.hand)o.push({h,i,w:0})});
-  const copy=g=>({...g,p:g.p.map(p=>({...p,heroes:p.heroes.map(x=>({...x})),hand:p.hand.slice(),deck:p.deck.slice()}))});
-  for(let n=0;n<40&&(n<8||Date.now()<end);n++){
-    const b=copy(g),F=b.p[1-s],k=F.hand.length,u=shuffle(F.hand.concat(F.deck).filter(i=>!def||i!==v));shuffle(b.p[s].deck);F.hand=u.slice(0,def?k-1:k);F.deck=u.slice(F.hand.length);if(def)F.hand.push(v);
-    for(const c of o){const q=copy(b);let r;if(def)r=clash(q,a,v,c.h,c.i);else{const d=defend(q,c.h,c.i,1);r=clash(q,c.h,c.i,d.d,d.w)}settle(q,r);
-      while(q.over<0){const x=attack(q,0),y=defend(q,x.a,x.v,1);settle(q,clash(q,x.a,x.v,y.d,y.w))}c.w+=q.over===s}}
-  const b=o.sort((p,q)=>q.w-p.w)[0];return def?{d:b.h,w:b.i}:{a:b.h,v:b.i};
-}
-// 自動組牌：★ 是有 6 以上數字的經文，max 為 ★ 上限，pool 為可以用的經文
-const star=i=>Math.max(...C[i].p)>=6;
-function build(ids,max=2,pool=C.map((_,i)=>i)){
-  const L=ids.map(id=>H[id].l),f=i=>L.reduce((n,l)=>n+C[i].p[l[0]]+.5*Math.max(C[i].p[l[0]],C[i].p[l[1]]),0)/3+Math.max(...L.map(l=>C[i].p[l[0]]))*.8,r=[];let n=0;
-  for(const i of pool.slice().sort((a,b)=>f(b)-f(a))){if(r.length===12)break;if(star(i)&&n>=max)continue;n+=star(i);r.push(i)}
-  return r;
-}
-return{AB,H,C,seed,num,star,build,lights,shuffle,starter,create,power,clash,settle,attack,defend};
-})();
-if(typeof module!=='undefined')module.exports=Duel;
-</script><script>// 經鋒相對：旅程、每日挑戰、收集進度的資料與規則（畫面在 index.html）
-const Game=(()=>{
-const D=typeof module!=='undefined'?require('./duel.js'):Duel,K=typeof module!=='undefined'?require('./cards.js'):{HEROES,CARDS};
-const at=r=>{const i=K.CARDS.findIndex(c=>c.ref===r);if(i<0)throw Error(r);return i};
-// 關卡規則：一句話講完
-const MODS={
-  none:{},tie:{n:'平手算接鋒贏',tieDef:1,say:'這一局平手，算接鋒的人贏。'},up:{n:'一開始就是金色面',up:1,goal:3,say:'大家一開始就是金色面，輸一次就退場。先點亮 3 盞獲勝。'},open:{n:'看得見對手的手牌',open:1,say:'你看得見對手的手牌。'},
-  power:{n:'力的數字加 1',light:3,say:'所有「力」的數字都加 1，卡上已經加好。'},rev:{n:'數字小的贏',rev:1,say:'這一局倒過來，數字小的贏。'},few:{n:'起手只有 3 節',hand:3,say:'兩邊起手都只有 3 節經文，後出的人多 1 節。'},
-  lead:{foeLamp:1,ab:1,say:'對手一開始就亮著一盞燈。'},hide:{hide:1,ab:1,say:'對手出鋒時數字會蓋住，只告訴你是大、中或小。'},
-  gift:{ab:1,say:'得了新名的人物，開始有自己的能力。'},few2:{hand:3,ab:1,say:'兩邊起手都只有 3 節經文，後出的人多 1 節。'},story:{ab:1,sig:1,say:'人物讀到自己故事裡的經文，數字加 1。'}};
-// 新名的由來：不是每一位都是神賜新名，照實寫
-const BY={abraham:'神替他改的名，因為要立他作多國的父。',sarah:'神替她改的名。',israel:'摔跤到天亮以後，得到的新名。',joshua:'摩西替他改的名。',gideon:'他拆毀巴力的壇以後，人們這樣稱呼他。',david:'這不是改名，是身分改變：牧童作了以色列的王。',
-  esther:'同一個人的兩個名字，哈大沙就是以斯帖。',naomi:'她本名就是拿俄米。喪夫喪子以後，要人叫她瑪拉，意思是苦。翻面是從苦回到甜。',joseph:'這不是改名，是身分改變：奴僕作了埃及的宰相。',peter:'耶穌替他起的名。',paul:'聖經說「掃羅又名保羅」，兩個都是他的名字。',john:'「雷子」是耶穌起的名。「耶穌所愛的」那位門徒，傳統認為就是他。'};
-const TURN={abraham:'得了新名',sarah:'得了新名',israel:'得了新名',joshua:'得了新名',gideon:'有了新的稱呼',david:'換了身分',esther:'也叫',naomi:'回到本名',joseph:'換了身分',peter:'得了新名',paul:'也叫',john:'也被稱為'};
-// 十關，依照聖經的先後。foe 對手的人物，star 對手的 ★ 張數，get 得到的經文：前兩格過關、第三格對手少兩盞以上、第四格打贏高手（第一節是本命經文，null 是沒有）
-const STAGES=[
-  {id:'abraham',name:'離開本地',tale:'神叫亞伯蘭離開家鄉，他不知道往哪裡去，還是出發了。',ref:'創世記 12:1–4；希伯來書 11:8',mod:'none',foe:['abraham','sarah','israel'],get:['創世記 12:2','以弗所書 2:8','馬太福音 28:20','希伯來書 11:6']},
-  {id:'sarah',name:'等到了',tale:'撒拉九十歲才生以撒，等了一輩子，終於笑了。',ref:'創世記 17:17；21:1–7',mod:'tie',foe:['sarah','abraham','esther'],get:['創世記 21:6','詩篇 37:4','馬太福音 11:28','羅馬書 15:13']},
-  {id:'israel',name:'摔跤到天亮',tale:'雅各整夜摔跤，瘸了腿也不放手，得到新名以色列。',ref:'創世記 32:24–30',mod:'up',foe:['israel','sarah','joseph'],get:['創世記 28:15','箴言 27:17','羅馬書 8:28','約翰福音 11:25']},
-  {id:'joseph',name:'解夢的人',tale:'約瑟被哥哥賣掉，坐過牢，後來替法老解夢，作了宰相。',ref:'創世記 37 章；39–41 章',mod:'open',foe:['joseph','israel','naomi'],get:['創世記 50:20','詩篇 23:4','以賽亞書 60:1','約翰福音 8:12']},
-  {id:'joshua',name:'剛強壯膽',tale:'摩西死了，約書亞要帶全體百姓過約旦河。',ref:'約書亞記 1:1–9',mod:'gift',foe:['joshua','joseph','gideon'],get:['約書亞記 1:9',null,'申命記 31:6','詩篇 46:10']},
-  {id:'gideon',name:'三百人',tale:'三萬二千人減到三百人，神用最少的人得勝。',ref:'士師記 7:2–7',mod:'rev',foe:['gideon','joshua','david'],get:['士師記 6:12',null,'腓立比書 4:7','詩篇 119:11']},
-  {id:'naomi',name:'空空地回來',tale:'拿俄米失去丈夫和兒子，空空地回鄉，路得一路陪著她。',ref:'路得記 1 章',mod:'few2',foe:['naomi','david','joseph'],get:['路得記 4:14',null,'傳道書 4:12','約翰福音 13:34']},
-  {id:'david',name:'面對巨人',tale:'全軍都怕歌利亞，牧童大衛拿著機弦走出去。',ref:'撒母耳記上 17 章',mod:'lead',foe:['david','joshua','abraham'],get:['撒母耳記上 16:7',null,'西番雅書 3:17','約翰福音 14:6']},
-  {id:'esther',name:'現今的機會',tale:'以斯帖隱藏身分進宮，最後冒死去見王，救了全族。',ref:'以斯帖記 2:10；4:13–16；8 章',mod:'hide',foe:['esther','naomi','israel'],get:['以斯帖記 4:14','羅馬書 5:8','約翰福音 3:16','約翰一書 4:16']},
-  {id:'paul',name:'跑盡當跑的路',tale:'保羅晚年說：那美好的仗我已經打過了。',ref:'提摩太後書 4:7',mod:'story',foe:['paul','john','peter'],get:[]}
-].map(s=>({...s,get:s.get.map(x=>x&&at(x))}));
-// 各關對手的 ★ 張數，依模擬調整；X 是挑戰「高手」時的張數，高手會推演整局，所以牌少一點。最後一關的電腦比前面聰明
-const STAR=[0,1,1,2,2,2,2,1,1,2],STARX=[2,2,1,2,1,2,2,1,2,2],LV=k=>k===9?1:0,CAP=2; // CAP 自己組的牌最多幾張 ★，跟印刷版規則一樣；對手也遵守
-const START=D.starter(3);
-// 教學後多送四節好背的短經文，信、望、愛、力各一節：都不是 ★，讓玩家一開始就湊得出 10 張普通經文、2 張 ★ 的牌組
-const GIFT=['馬太福音 7:7','詩篇 119:105','箴言 17:17','腓立比書 4:13'].map(at);
-// 自己組的牌要守 ★ 上限；四副起始牌組照原樣用不受限
-const isStarter=d=>[0,1,2,3].some(t=>{const s=D.starter(t);return s.heroes.every(h=>d.heroes.includes(h))&&s.deck.every(i=>d.deck.includes(i))});
-const legal=d=>d.heroes.length===3&&d.deck.length===12&&(d.deck.filter(D.star).length<=CAP||isStarter(d));
-// 對手的牌：★ 張數，再跳過最適合他們的幾節普通經文（SKIP 越大越弱）
-const SKIP=[0,6,8,8,6,0,8,6,0,8],SKIPX=[10,10,6,10,4,0,8,6,10,9];
-const weak=(h,st,sk)=>{let pool=K.CARDS.map((_,i)=>i);for(let n=sk;n>0;){const t=D.build(h,0,pool).slice(0,Math.min(12,n));pool=pool.filter(i=>!t.includes(i));n-=t.length}return D.build(h,st,pool)};
-const foeDeck=(k,x)=>({heroes:STAGES[k].foe,deck:weak(STAGES[k].foe,(x?STARX:STAR)[k],(x?SKIPX:SKIP)[k])});
-// 每日挑戰：日期決定牌局。先讓電腦試打，雙方勝率接近的才採用
-const hash=t=>{let h=2166136261;for(const c of t)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
-const DM=['none','tie','open','rev','power','few','up'];
-const dayMod=day=>DM[hash(day)%DM.length];
-function daily(day){
-  for(let n=0;;n++){
-    D.seed(hash(day+'#'+n));const pick=()=>{const h=D.shuffle(K.HEROES.slice()),r=[];for(const x of h)if(r.length<3&&!r.some(y=>y.l[0]===x.l[0]))r.push(x);return r.map(x=>x.id)};
-    const c=D.shuffle(K.CARDS.map((_,i)=>i)),me={heroes:pick(),deck:c.slice(0,12)},foe={heroes:pick(),deck:c.slice(12,24)},mod=dayMod(day),first=n&1;let w=0;
-    for(let i=0;i<60;i++){const g=D.create(me,foe,0,first,MODS[mod]);while(g.over<0){const a=D.attack(g,0),b=D.defend(g,a.a,a.v,0);D.settle(g,D.clash(g,a.a,a.v,b.d,b.w))}w+=g.over===0}
-    D.seed();if((w>=27&&w<=42)||n>40)return{me,foe,mod,first,seed:hash(day+'!'+n),rate:w/60};
-  }
-}
-const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-const week=d=>[0,1,2,3,4,5,6].map(i=>ymd(new Date(d.getFullYear(),d.getMonth(),d.getDate()-d.getDay()+i))); // 週日到週六
-// 接經文：遮住一句，從三個裡面選
-const parts=t=>t.match(/[\u4e00-\u9fff‧·─－]+/g)||[];
-function quiz(i,hard){ // hard：已經是銀卡或金卡，只給前文、四選一
-  const t=K.CARDS[i].t,p=parts(t);let ok=p.map((x,k)=>k).filter(k=>p[k].length>=3&&p[k].length<=11);if(hard&&ok.some(k=>k>0))ok=ok.filter(k=>k>0);else hard=0;
-  const k=ok.length?ok[Math.floor(Math.random()*ok.length)]:0,a=p[k],all=[...new Set(K.CARDS.filter((c,j)=>j!==i&&c.t!==t).flatMap(c=>parts(c.t)))].filter(x=>x!==a&&x.length>=3&&!t.includes(x)).sort(()=>Math.random()-.5).sort((x,y)=>Math.abs(x.length-a.length)-Math.abs(y.length-a.length));
-  let pos=0;for(let n=0;n<=k;n++)pos=t.indexOf(p[n],n?pos+p[n-1].length:0);
-  return{i,a,hard,pos,opt:[a,...all.slice(0,hard?3:2)].sort(()=>Math.random()-.5)};
-}
-// 帶著打的第一局：牌序固定，前四次交鋒照劇本
-const T0={me:{heroes:['peter','paul','john'],deck:['希伯來書 11:6','約翰一書 4:7','西番雅書 3:17','約翰福音 13:34','詩篇 37:4','約翰一書 4:16','馬太福音 28:20','哥林多前書 15:10','申命記 31:6','詩篇 23:6','以弗所書 2:8','約翰福音 3:16'].map(at)},
-  foe:{heroes:['joshua','gideon','david'],deck:['詩篇 119:105','約翰福音 14:27','約書亞記 1:9','以賽亞書 41:10','詩篇 23:4','傳道書 4:12','馬太福音 11:28','詩篇 119:11','羅馬書 8:28','路得記 4:14','箴言 27:17','創世記 21:6'].map(at)}};
-// 五鋒：比大小 → 贏不了就聰明地輸 → 用新的光贏回來 → 剛好夠大就好 → 自己收尾。f 是對手照劇本出的人物和經文
-const TUT=[{f:[1,'詩篇 119:105']},{f:[0,'約書亞記 1:9']},{f:[2,'約翰福音 14:27']},{f:[1,'傳道書 4:12']}].map(t=>({h:t.f[0],v:at(t.f[1])})),FIRST=at('希伯來書 11:6'),TOSS=at('詩篇 37:4');
-return{BY,TURN,dayMod,T0,TUT,FIRST,TOSS,CAP,MODS,STAGES,LV,STAR,STARX,START,GIFT,isStarter,legal,weak,foeDeck,daily,ymd,week,quiz};
-})();
-if(typeof module!=='undefined')module.exports=Game;
-</script><script>const Art=(()=>{
+<script src="data/cards.js"></script>
+<script src="engine/duel.js"></script>
+<script src="engine/game.js"></script>
+<script src="engine/pack.js"></script>
+<script src="engine/save.js"></script>
+<script>const Art=(()=>{
 const TC=[],TD=[],TL=[];
 const portrait=(id,up)=>`<span aria-hidden="true" class="bust ${id} ${id}${+!!up}"><span class="actor"></span></span>`;
 // 四種光的圖案：信 盾、望 星、愛 心、力 閃電
@@ -613,7 +450,7 @@ const badge=k=>`<span class="lb k${k}">${ic(k)}${'信望愛力'[k]}</span>`;
 const nums=(p,on)=>`<span class="pw">${p.map((n,k)=>`<span class="k${k} ${on?on.includes(k)?'on':'dim':''}"><i>${ic(k)}${'信望愛力'[k]}</i><b>${n}</b></span>`).join('')}</span>`;
 return{portrait,TC,TD,TL,badge,nums};
 })();
-</script><script>// 經鋒相對：畫面。引擎在 duel.js，關卡與進度規則在 game.js
+</script><script>// 經鋒相對：畫面。規則在 engine/（duel 對戰、game 旅程與每日、pack 卡包、save 存檔），卡片資料在 data/
 {
 const $=s=>document.querySelector(s),{H,C,star}=Duel,LT=LIGHTS,{badge,nums}=Art,G=Game,HAN=/[\u4e00-\u9fff]/;
 const app=$('#app'),dlg=$('#dlg'),ix=r=>C.findIndex(c=>c.ref===r),rf=i=>C[i].ref,pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -638,7 +475,7 @@ const cover=()=>{
  return `<section class="cover">
  <div class="land">${realm(x,'west')}${realm(y,'east')}</div>
  <div class="display left">${suit(x)}</div><div class="display right">${suit(y,'mirror')}</div>
- <div class="intro"><div class="season"><i></i>第一季　新名<i></i></div>
+ <div class="intro"><div class="season"><i></i>第一季　新名　試玩版<i></i></div>
  <h1>經鋒<span>相對</span></h1>
  <p>選一位人物，讀一節經文。<br>找到你的光，先點亮四盞燈。</p>
  <div class="startlinks">
@@ -656,17 +493,17 @@ const preTeams=()=>{
 };
 
 /* 進度：只存在這台裝置 */
-const fresh=()=>({seen:0,own:[...G.START.deck,...G.GIFT],heroes:G.START.heroes.slice(),deck:{heroes:G.START.heroes.slice(),deck:G.START.deck.slice()},goals:{},silver:[],gold:[],days:{},full:[],plays:0,wins:0,snd:1,isNew:0,plain:0,tip:0});
+const fresh=Save.fresh;
 let S=fresh();
-const pack=()=>({...S,own:S.own.map(rf),silver:S.silver.map(rf),gold:S.gold.map(rf),deck:{heroes:S.deck.heroes,deck:S.deck.deck.map(rf),mine:S.deck.mine||0}});
-const unpack=o=>{const f=fresh(),m=a=>[...new Set((a||[]).map(ix).filter(i=>i>=0))],s={...f,...o,own:m(o.own),silver:m(o.silver),gold:m(o.gold)};s.heroes=(o.heroes||[]).filter(h=>H[h]);s.deck={heroes:(o.deck?.heroes||[]).filter(h=>s.heroes.includes(h)),deck:m(o.deck?.deck).filter(i=>s.own.includes(i)),mine:o.deck?.mine?1:0};if(s.own.length<12||s.heroes.length<3)return{...f,seen:s.seen?1:0};s.own=[...new Set([...s.own,...G.GIFT])];if(!legal(s.deck)){const h=s.deck.heroes,d=h.length===3?Duel.build(h,G.CAP,s.own):[];s.deck=d.length===12?{heroes:h,deck:d}:f.deck;s.capd=1}return s};
+const pack=()=>Save.pack(S),unpack=Save.unpack;
 const legal=G.legal;
 const save=()=>{try{localStorage.setItem('jf3',JSON.stringify(pack()))}catch{}};
 const done=k=>!!S.goals[k]?.[0],stageNo=()=>{const k=G.STAGES.findIndex((_,k)=>!done(k));return k<0?10:k};
 const gainV=i=>{if(!S.own.includes(i)){S.own.push(i);S.isNew=1;return 1}};
 const newVerse=l=>{const a=l.filter(i=>i!=null&&!S.own.includes(i));if(!a.length)return null;const i=pick(a);gainV(i);return i};
-/* 自動配牌：試過所有光不重複的三人組合；must 為一定要上場的人物 */
-function auto(must,cap=G.CAP,hs=S.heroes,own=S.own){let b=null;for(const x of hs)for(const y of hs)for(const z of hs)if(x<y&&y<z){const t=[x,y,z];if(must&&!t.includes(must))continue;const L=t.map(h=>H[h].l),df=new Set(L.map(l=>l[0])).size;if(df<3&&hs.length>3)continue;const d=Duel.build(t,cap,own);if(d.length<12)continue;const sc=L.reduce((n,l)=>n+d.map(i=>C[i].p[l[0]]).sort((p,q)=>q-p).slice(0,4).reduce((p,q)=>p+q)+.3*Math.max(...d.map(i=>C[i].p[l[1]])),0);if(!b||sc>b.sc)b={sc,heroes:t,deck:d}}return b&&{heroes:b.heroes,deck:b.deck}}
+/* 自動配牌：引擎會拿幾副候選牌組對這一關的對手試打，選贏最多的；must 為一定要上場的人物 */
+let bk={};const bestFor=(k,must)=>{k=Math.min(k,9);const id=[k,must,S.heroes.length,S.own.length].join();return bk.id===id?bk.b:(bk={id,b:G.bestDeck(k,S.heroes,S.own,must)}).b};
+function auto(must,k=stageNo()){const b=bestFor(k,must);return b&&{heroes:b.heroes.slice(),deck:b.deck.slice()}}
 
 /* 音效與唸經文 */
 let ac;const tone=(f,t=0,d=.18,v=.07,ty='triangle')=>{if(!S.snd)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+t;o.type=ty;o.frequency.value=f;g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+d)}catch{}};
@@ -681,22 +518,23 @@ function nav(v,a){if(dlg.open)dlg.close();view=v;arg=a??null;paint();scrollTo(0,
 function paint(){document.body.dataset.view=view;document.body.classList.toggle('fight',view==='play'&&!!B&&B.ph!=='over');$('#bar').innerHTML=`<button class="bd" data-go="home"><svg viewBox="0 0 56 54" aria-hidden="true"><path d="M1 10l21 11 6-9 6 3-12 17L1 19zM54 3 40 25 29 31 39 15ZM6 27l13 8-5 7-13-9zM49 22 33 43l-19 8 13-17Z" fill="currentColor"/><path d="m29 0 1.6 6L37 7.5l-6.6 1.6L29 15l-1.5-5.9-6.8-1.6L27.5 6z" fill="white"/></svg><span>經鋒相對</span></button>${TABS.map(([k,t])=>`<button data-go="${k}" ${(view===k||view==='play'&&B&&B.ph!=='over'&&k==='free')?'aria-current="page"':''}>${t}</button>`).join('')}<button class="snd" title="音效" data-do="snd"  aria-pressed="${!!S.snd}">${ui(S.snd?'sound':'mute')}<span>音效${S.snd?'開':'關'}</span></button>${document.fullscreenEnabled?'<button title="切換全螢幕" aria-label="切換全螢幕" class="screen" data-do="fullscreen"><svg class="ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10V3h7m4 0h7v7M3 14v7h7m4 0h7v-7"/></svg></button>':''}`;app.innerHTML=(B&&B.ph!=='over'&&view!=='play'?`<div class="back"><span>${B.title}還沒打完</span><button class="btn" data-go="play">回到對戰</button></div>`:'')+V[view]();app.querySelector('h1')?.setAttribute('tabindex','-1')}
 
 /* 首頁 */
+const crown=(alt='已得到皇冠')=>`<img class="crown" alt="${alt}" src="assets/crown.svg" width="160" height="128">`;
 const goals=k=>`<span class="gl" role="img" aria-label="完成 ${(S.goals[k]||[]).filter(Boolean).length} 個目標，共 3 個">${[0,1,2].map(i=>flame('#e0a11f',S.goals[k]?.[i]?'':'off')).join('')}</span>`;
 const weekStand=()=>{const d=G.week(new Date()),l=d.map(x=>!!S.days[x]);return stand(0,0,{lit:l,lab:[...'日一二三四五六'],say:`這週點亮 ${l.filter(Boolean).length} 盞燈`})};
 V.home=()=>{
   if(!S.seen)return cover();
   const k=stageNo(),s=G.STAGES[k],t=G.ymd(new Date()),dn=S.days[t];
-  return `<div class="w"><h1>${S.plays>1?'歡迎回來':'旅程開始了'}</h1><div class="two" style="margin-top:18px"><section class="now j">${s?`<div class="md" style="width:100%;height:auto;aspect-ratio:1">${Art.portrait(s.id,1,H[s.id].l[0])}</div><div><h2>第 ${k+1} 關<br>${s.name}</h2><p>${k<9?`打贏這關，${H[s.id].b}就加入你。`:'最後一關，對手是保羅。'}</p><button class="btn" data-st="${k}">繼續旅程</button></div>`:`<div class="md" style="width:100%;height:auto;aspect-ratio:1">${Art.portrait('paul',1,3)}</div><div><h2>十關都走完了</h2><p>還有 ${30-Object.values(S.goals).flat().filter(Boolean).length} 個目標沒完成。</p><button class="btn" data-go="journey">回旅程看看</button></div>`}</section>
+  return `<div class="w"><h1>${S.plays>1?'歡迎回來':'旅程開始了'}</h1><div class="two" style="margin-top:18px"><section class="now j">${s?`<div class="md" style="width:100%;height:auto;aspect-ratio:1">${Art.portrait(s.id,1,H[s.id].l[0])}</div><div><h2>第 ${k+1} 關<br>${s.name}</h2><p>${k<9?`打贏這關，${H[s.id].b}就加入你。`:'最後一關，對手是保羅。'}</p><button class="btn" data-st="${k}">繼續旅程</button></div>`:`<div class="md" style="width:100%;height:auto;aspect-ratio:1">${Art.portrait('paul',1,3)}</div><div><h2>十關都走完了</h2><p>還有 ${3*G.STAGES.length-Object.values(S.goals).flat().filter(Boolean).length} 個目標沒完成。</p><button class="btn" data-go="journey">回旅程看看</button></div>`}</section>
   <section class="now d"><h2>今天的挑戰</h2><div style="max-width:250px;margin:auto;width:100%">${weekStand()}</div><p>${dn?`今天已經點亮，戰績 ${dn.r}。${tmr()}`:'每天一局，大家的牌都一樣。打完就點亮今天的燈。'}</p><button class="btn" data-go="daily">${dn?'看今天的結果':'挑戰今天這一局'}</button></section></div>
   <section class="mt"><h2>我的收集</h2>${prog()}<div class="row"><button class="btn o" data-go="album">打開圖鑑</button><button class="btn o" data-go="free">自由對戰</button><button class="btn o" data-do="tut">再看一次教學</button><button class="btn o" data-do="launch">約瑟出戰</button></div></section></div>`};
-const prog=()=>`<div class="prog"><div><b>${S.heroes.length}/12</b>人物</div><div><b>${S.own.length}/48</b>經文</div><div><b>${S.silver.length}</b>銀卡</div><div><b>${S.gold.length}</b>金卡</div></div>`;
+const prog=()=>`<div class="prog"><div><b>${S.heroes.length}/${HEROES.length}</b>人物</div><div><b>${S.own.length}/${C.length}</b>經文</div><div><b>${S.silver.length}</b>銀卡</div><div><b>${S.gold.length}</b>金卡</div></div>`;
 
 /* 旅程 */
-const GOAL=['過關','對手少兩盞以上','打贏高手'],goalList=k=>`<ul class="gls">${GOAL.map((t,i)=>{const s=G.STAGES[k],n=i?+(s.get[i+1]!=null&&!S.own.includes(s.get[i+1])):s.get.slice(0,2).filter(v=>v!=null&&!S.own.includes(v)).length,d=S.goals[k]?.[i];return`<li>${flame('#e0a11f',d?'':'off')}<span>${t}${d?'':n?`，得 ${n} 節經文`:''}</span></li>`}).join('')}</ul>`;
-V.journey=()=>{const n=stageNo();return `<div class="w"><h1>旅程</h1><p style="margin-top:8px">十關，照聖經的先後走。打贏一關，那位人物就加入你；輸了也會得到一節經文。</p>${S.capd?`<p role="status" style="margin-top:12px"><strong>規則統一了：</strong>自己組的牌，★ 經文最多 ${G.CAP} 張。你的牌組已經重新配好，收集到的經文都還在。</p>`:''}<ol class="road">${G.STAGES.map((s,k)=>{const h=H[s.id],md=`<div class="md">${Art.portrait(s.id,1,h.l[0])}</div>`;
+const GOAL=G.GOAL,goalList=k=>`<ul class="gls">${GOAL.map((t,i)=>{const s=G.STAGES[k],n=i?+(s.get[i+1]!=null&&!S.own.includes(s.get[i+1])):s.get.slice(0,2).filter(v=>v!=null&&!S.own.includes(v)).length,d=S.goals[k]?.[i];return`<li>${flame('#e0a11f',d?'':'off')}<span>${t}${d?'':n?`，得 ${n} 節經文`:''}</span></li>`}).join('')}</ul>`;
+V.journey=()=>{const n=stageNo();return `<div class="w"><h1>旅程</h1><p style="margin-top:8px">十關，照聖經的先後走。打贏一關，那位人物就加入你；輸了也會得到一節經文。</p>${S.capd?`<p role="status" style="margin-top:12px"><strong>規則統一了：</strong>自己組的牌，★ 經文最多 ${G.CAP} 張。你的牌組已經重新配好，收集到的經文都還在。</p>`:''}${S.news?'<p role="status" style="margin-top:12px"><strong>規則更新了：</strong>一樣大，算接招的贏；先出招的人多抽 1 節。每關三盞小燈，一局就能全部點亮。你點亮的燈和收集到的卡都還在。</p>':''}<ol class="road">${G.STAGES.map((s,k)=>{const h=H[s.id],md=`<div class="md">${Art.portrait(s.id,1,h.l[0])}</div>`;
   if(k===n)return `<li class="cur">${md}<div><h2>第 ${k+1} 關：${s.name}</h2><p>${s.tale}</p>${G.MODS[s.mod].say?`<p class="rule">${G.MODS[s.mod].say}</p>`:''}</div><button class="btn go" style="background:var(--night);color:#fff" data-st="${k}">出發</button></li>`;
-  if(k<n)return `<li>${md}<div><h3>${k+1}　${s.name}</h3><p>${k<9?h.b:'跑完全程'}　<button class="btn o" style="min-height:44px;padding:4px 16px" data-st="${k}">再打一次</button></p></div>${goals(k)}</li>`;
-  return `<li class="lk">${md}<div><h3>${k+1}　${s.name}</h3><p>還沒走到</p></div></li>`}).join('')}</ol><p class="mt"><small>每關有三盞小燈：${GOAL.join('、')}，每點亮一盞都有經文。目前共 ${Object.values(S.goals).flat().filter(Boolean).length} 盞，全部 30 盞。</small></p></div>`};
+  if(k<n)return `<li>${md}<div><h3>${k+1}　${s.name}${S.crown[k]?crown():''}</h3><p>${k<9?h.b:'跑完全程'}　<button class="btn o" style="min-height:44px;padding:4px 16px" data-st="${k}">再打一次</button></p></div>${goals(k)}</li>`;
+  return `<li class="lk">${md}<div><h3>${k+1}　${s.name}</h3><p>還沒走到</p></div></li>`}).join('')}</ol><p class="mt"><small>每關有三盞小燈：${GOAL.join('、')}，一局就能全部點亮。目前共 ${Object.values(S.goals).flat().filter(Boolean).length} 盞，全部 ${3*G.STAGES.length} 盞。過關以後可以挑戰高手，打贏得到皇冠，目前 <strong class="crown-total">${crown('')} ${Object.keys(S.crown).length} 頂</strong>。</small></p></div>`};
 
 /* 每日 */
 let dc={};const today=()=>{const d=G.ymd(new Date());return dc.d===d?dc:(dc={d,...G.daily(d)})};
@@ -711,7 +549,7 @@ V.daily=()=>{const t=today(),x=S.days[t.d],m=G.MODS[t.mod];return `<div class="n
 
 /* 自由對戰 */
 let fr={me:'my',foe:'r',lv:'0',adv:false};
-V.free=()=>{const o=(a,v)=>a.map(([k,t])=>`<option value="${k}" ${k===v?'selected':''}>${t}</option>`).join(''),T=TEAMS.map((t,i)=>[String(i),`${t}隊（起始牌組）`]);return `<div class="w"><h1>自由對戰</h1><div id="preteams">${preTeams()}</div><div class="set"><label>你的牌組<select id="f-me">${o([['my','我的旅程牌組'],...T],fr.me)}</select></label><label>對手<select id="f-foe">${o([['r','隨機起始牌組'],...T,['s','強敵：全部經文任選']],fr.foe)}</select></label><label>對手程度<select id="f-lv">${o([['0','一般'],['1','高手']],fr.lv)}</select></label><label class="ck"><input type="checkbox" id="f-adv" ${fr.adv?'checked':''}>進階規則：借光、新名能力、本命經文</label></div><button class="btn big" data-do="free">開戰</button><p style="margin-top:18px">旅程牌組比起始牌組強很多，建議配「強敵」。</p></div>`};
+V.free=()=>{const o=(a,v)=>a.map(([k,t])=>`<option value="${k}" ${k===v?'selected':''}>${t}</option>`).join(''),T=TEAMS.map((t,i)=>[String(i),`${t}隊（起始牌組）`]);return `<div class="w"><h1>自由對戰</h1><div id="preteams">${preTeams()}</div><div class="set"><label>你的牌組<select id="f-me">${o([['my','我的旅程牌組'],...T],fr.me)}</select></label><label>對手<select id="f-foe">${o([['r','隨機起始牌組'],...T,['s','強敵：全部經文任選']],fr.foe)}</select></label><label>對手程度<select id="f-lv">${o([['0','一般'],['1','高手']],fr.lv)}</select></label><label class="ck"><input type="checkbox" id="f-adv" ${fr.adv?'checked':''}>進階規則：借光、新名能力、本命經文</label></div><button class="btn big" data-do="free">開戰</button><p style="margin-top:18px">旅程牌組通常比起始牌組強，建議配「強敵」。</p></div>`};
 
 /* ── 對戰 ── */
 function theatre({g,M,F,big,gd,r,la,lb,ls,trio,mid}){
@@ -719,21 +557,19 @@ function theatre({g,M,F,big,gd,r,la,lb,ls,trio,mid}){
  const template=document.createElement('template');template.innerHTML=mid;
  const part=q=>template.content.querySelector(q)?.outerHTML||'';
  const notice=Array.from(template.content.querySelectorAll('.twist'),t=>t.outerHTML).join('');
- const title=big?'比光':B.ph==='att'?'出鋒':'接鋒';
+ const title=big?'比光':B.ph==='att'?'出招':'接招';
  const x=M.heroes[B.sh],fx=big?(r.s===0?r.y:r.x):B.fo?F.heroes[B.fo.a]:null,y=fx||F.heroes.find(h=>!h.out);
  const mv=B.sv,ov=big?(r.s===0?r.w:r.v):B.fo?.v??-1,hide=!big&&!!g.mod.hide;
  const mp=big?(r.s===0?r.pa:r.pd):mv<0?null:Duel.power(g,0,!fx,x,fx,mv,ov<0?null:ov);
  const fp=big?(r.s===0?r.pd:r.pa):!fx?null:Duel.power(g,1,true,fx,x,ov,null);
- const out=big&&ls.up&&!(Duel.AB(g)&&ls.id==='peter'&&!ls.saved);
- const nextFace=h=>big&&ls===h&&!h.up?{id:h.id,up:1}:h;
  const actor=(h,foe)=>{
-  const a=nextFace(h),swap=h!==a;
-  return `<div class="display ${foe?'right':'left'} ${!fx&&foe?'reserve':''} ${swap?'switched':''} ${big&&ls===h&&out?'resting':''}">
-  ${suit(a,foe?'mirror':'')}${out&&ls===h?'<b class="rest">退場休息</b>':''}</div>`
+  const out=big&&ls===h&&B.pending.loser.out;
+  return `<div class="display ${foe?'right':'left'} ${!fx&&foe?'reserve':''} ${out?'resting':''}">
+  ${suit(h,foe?'mirror':'',!(big&&ls===h&&!h.up))}${out?'<b class="rest">退場休息</b>':''}</div>`
  };
  const quote=(v,foe,p)=>{
   const fog=foe&&hide,word=v<0?'':C[v].t,side=foe?'their':'my';
-  if(v<0)return `<div class="quote ${side} waiting"><span class="initial">${foe?'對手':'你'}</span><b>${foe?'等待接鋒':'選一節經文'}</b>${foe?'':wsH(H[x.id],x.up)}</div>`;
+  if(v<0)return `<div class="quote ${side} waiting"><span class="initial">${foe?'對手':'你'}</span><b>${foe?'等待接招':'選一節經文'}</b>${foe?'':wsH(H[x.id],x.up)}</div>`;
   return `<div class="quote ${side} ${word.length>38?'long':''}"><button class="reading" data-read="${v}" ${fog?'data-veil="1"':''} title="放大閱讀"><span class="source">${ui('book')} ${rf(v)}</span>
   <span class="verse">${word}</span></button>
   ${canSpeak?`<button class="listen" data-say="${v}" aria-label="唸${foe?'對手':'我'}的經文">${ui('sound')}</button>`:''}
@@ -743,15 +579,15 @@ function theatre({g,M,F,big,gd,r,la,lb,ls,trio,mid}){
   const fog=foe&&hide,mine=foe?ov:mv;
   return `<span class="stat ${big&&r.win===+foe?'wins':''}"><b>${!p?'–':fog?band(p.total):p.total}</b>${p?badge(p.k):`<small>${foe?'對手':'你'}</small>`}${p&&p.c!==mine?'<small>借光</small>':''}</span>`
  }
- const count=(k,a,h)=>`<div class="count ${k?'rival':''}"><span>${k?'對手':'你'}</span><span class="lampline">${stand(a,0,{n:g.goal,nw:big&&r.win===k?a-1:-1,say:`已亮 ${a} 盞，共 ${g.goal} 盞`})}</span><strong>${k&&!fx?'待接鋒':nm(nextFace(h))}</strong>${k&&!fx?'':wsH(H[h.id],nextFace(h).up)}</div>`;
+ const count=(k,a,h)=>`<div class="count ${k?'rival':''}"><span>${k?'對手':'你'}</span><span class="lampline">${stand(a,0,{n:g.goal,nw:big&&r.win===k?g.p[k].lamps:-1,say:`已亮 ${a} 盞，共 ${g.goal} 盞`})}</span><strong>${k&&!fx?'待接招':nm(h)}</strong>${k&&!fx?'':wsH(H[h.id],h.up)}</div>`;
  const summary=big?`<div class="outcome">
- <div class="ruling">${part('.say')}<div class="change">${template.content.querySelector('.fl>div:last-child').innerHTML.split('<div class="act"')[0].replaceAll('<br>','　')}</div></div>
+ <div class="ruling">${part('.say')}${part('.change')}</div>
  <div class="breakdown">${[mp,fp].map((p,i)=>`<div><b>${i?'對手':'你'}</b> ${LT[p.k]} ${Duel.num(g,p.c,p.k)}${p.n!==Duel.num(g,p.c,p.k)?' ＋ 1 能力':''}${(p.plus||[]).map(a=>' ＋ 1 '+a).join('')}${p.c!==(i?ov:mv)?'（借光）':''}</div>`).join('')}</div>
  <button class="btn" id="ok" data-do="ok">繼續 ${ui('arrow')}</button></div>`:'';
  const inf=`<div class="prompt"><span class="slits"></span>${part('.say')}</div>`
  return `<div class="match ${big?'reveal':''}">
  <section class="battle">
- <div class="land">${realm(nextFace(x),'west')}${realm(nextFace(y),'east')}</div>
+ <div class="land">${realm(x,'west')}${realm(y,'east')}</div>
  <div class="round"><h1><i class="slits"></i>第 ${g.round} 回合 <small>${B.title}</small></h1><span>先點亮 ${g.goal} 盞燈獲勝</span><button class="quit" data-do="quit">${ui('exit')} ${B.c.kind==='tut'?'跳過教學':'離開這局'}</button></div>
  <div class="counts">${count(0,la,x)}${count(1,lb,y)}</div>
  <div class="field">${actor(x,false)}${quote(mv,false,mp)}
@@ -771,7 +607,7 @@ const strong=()=>{const h=Duel.shuffle(HEROES.slice()),t=[];for(const x of h)if(
 function start(c){ // c: kind tut/stage/day/free
   let me=S.deck,foe,mod={},adv=0,lv=0,first,title='';Duel.seed();
   if(c.kind==='tut'){me=G.T0.me;foe=G.T0.foe;mod={fix:1};first=0;title='第一局'}
-  if(c.kind==='stage'){if(S.capd){S.capd=0;save()}foe=G.foeDeck(c.k,c.x);mod=G.MODS[G.STAGES[c.k].mod];lv=c.x?2:G.LV(c.k);if(S.plain&&mod.ab)mod={...mod,ab:0};title=`第 ${c.k+1} 關 ${G.STAGES[c.k].name}${c.x?'（高手）':''}`}
+  if(c.kind==='stage'){if(S.capd||S.news){S.capd=S.news=0;save()}foe=G.foeDeck(c.k,c.x);mod=G.MODS[G.STAGES[c.k].mod];lv=c.x?2:G.LV(c.k);if(S.plain&&mod.ab)mod={...mod,ab:0};title=`第 ${c.k+1} 關 ${G.STAGES[c.k].name}${c.x?'（高手）':''}`}
   if(c.kind==='day'){const t=today();me=t.me;foe=t.foe;mod=G.MODS[t.mod];first=t.first;Duel.seed(t.seed);title='每日挑戰'}
   if(c.kind==='free'){adv=fr.adv?1:0;lv=+fr.lv*2;me=fr.me==='my'?S.deck:Duel.starter(+fr.me);foe=fr.foe==='s'?strong():Duel.starter(fr.foe==='r'?Math.floor(Math.random()*4):+fr.foe);title='自由對戰'}
   B={c,lv,title,g:Duel.create(me,foe,adv,first,mod),read:[],step:0,sh:0,sv:-1,fo:null,res:null,ph:''};turn();if(c.joseph)B.sh=me.heroes.indexOf('joseph');nav('play')}
@@ -779,73 +615,166 @@ const tu=()=>B.c.kind==='tut'&&B.step<4?G.TUT[B.step]:null,best=(h,v)=>Duel.powe
 /* 帶著打的第一局：hero／card 能不能點，hh／ch 要不要發亮，say 說什麼 */
 function guide(){if(B.c.kind!=='tut'||B.step>4)return null;const g=B.g,M=g.p[0],h=B.sh,s=B.step,wins=(a,v)=>Duel.clash(g,B.fo.a,B.fo.v,a,v);
   if(s===0)return{hero:i=>i===0,card:v=>v===G.FIRST,hh:()=>false,ch:v=>v===G.FIRST,say:'西門的光是「信」。亮起來的就是「信」的數字，點 9 那一張。'};
-  if(s===1)return{hero:()=>true,card:()=>true,hh:i=>i===1&&h!==1,ch:v=>h===1&&v===G.TOSS,say:h===1?'再選一張丟掉。詩篇 37:4 的數字都小，丟它最好。有「愛」9 的留在手上。':'對手出 9，沒有更大的了，這一鋒一定輸。不要緊，輸的人物會多一種光。你想讓誰去？試試掃羅。'};
+  if(s===1)return{hero:()=>true,card:()=>true,hh:i=>i===1&&h!==1,ch:v=>h===1&&v===G.TOSS,say:h===1?'再選一張丟掉。詩篇 37:4 的數字都小，丟它最好，大的留在手上。':'對手出 9，你手上沒有這麼大的，這一回合一定輸。不要緊，輸的人物會多一種光。你想讓誰去？試試掃羅。'};
   if(s===2){const m=Math.max(...M.hand.map(v=>best(h,v))),x=M.heroes[h];return{hero:i=>i===h,card:v=>best(h,v)===m,hh:()=>false,ch:v=>best(h,v)===m,say:`輪到你出。${H[x.id].b}現在有「${LT[H[x.id].l[0]]}」和「${LT[H[x.id].l[1]]}」兩種光，用大的那個。點有 ${m} 的那一張。`}}
-  if(s===3){const ok=(a,v)=>!M.heroes[a].out&&wins(a,v).win===0,m=Math.min(...M.hand.filter(v=>ok(h,v)).map(v=>wins(h,v).pd.total));return{hero:i=>M.hand.some(v=>ok(i,v)),card:v=>ok(h,v),hh:()=>false,ch:v=>ok(h,v)&&wins(h,v).pd.total===m,say:`對手是 ${wins(h,M.hand[0]).pa.total}。比它大就贏，不必出最大的。點剛好夠大的那一張。`}}
+  if(s===3){const ok=(a,v)=>!M.heroes[a].out&&wins(a,v).win===0,m=Math.min(...M.hand.filter(v=>ok(h,v)).map(v=>wins(h,v).pd.total));return{hero:i=>M.hand.some(v=>ok(i,v)),card:v=>ok(h,v),hh:()=>false,ch:v=>ok(h,v)&&wins(h,v).pd.total===m,say:(t=>`對手是 ${t}。${m===t?`你也有 ${m}，一樣大就接得住。點 ${m} 那一張，大的留著。`:`點剛好夠大的 ${m}，更大的留著。`}`)(wins(h,M.hand[0]).pa.total)}}
   return{hero:i=>!M.heroes[i].out,card:()=>true,hh:()=>false,ch:()=>false,say:'只差一盞燈了。這次自己選人物和經文。'}}
 /* 教學每一鋒打完說的話，照玩家真的做了什麼來說 */
-function after(r){const s=B.step;if(B.c.kind!=='tut'||s>3)return'';const me=r.s===0?r.x:r.y,v=r.s===0?r.v:r.w,n=H[me.id];
-  if(s===0)return'9 比 4 大，你點亮一盞燈。就是這麼簡單。';
-  if(s===1)return`${n.a}多了一種光「${LT[n.l[1]]}」。${v===G.TOSS?'小牌丟掉了，大牌還在手上。':'下次可以丟更小的牌，把大的留下來。'}`;
+function after(r){const s=B.step;if(B.c.kind!=='tut'||s>3)return'';const v=r.s===0?r.v:r.w;
+  if(s===0)return`${r.pa.total} 比 ${r.pd.total} 大，你點亮一盞燈。就是這麼簡單。`;
+  if(s===1)return v===G.TOSS?'小牌丟掉了，大牌還在手上。':'下次可以丟更小的牌，把大的留下來。';
   if(s===2)return'輸過一次的人物，反而更強。';
-  const m=Math.min(...B.g.p[0].hand.flatMap(w=>B.g.p[0].heroes.map((x,a)=>x.out?null:Duel.clash(B.g,r.x===B.g.p[1].heroes[0]?0:B.fo.a,B.fo.v,a,w)).filter(q=>q&&q.win===0).map(q=>q.pd.total)));return r.pd.total<=m+1?'剛好夠大，大牌還留在手上。':'贏了。下次用小一點的就夠，大牌留到後面。'}
+  const m=Math.min(...B.g.p[0].hand.flatMap(w=>B.g.p[0].heroes.map((x,a)=>x.out?null:Duel.clash(B.g,r.x===B.g.p[1].heroes[0]?0:B.fo.a,B.fo.v,a,w)).filter(q=>q&&q.win===0).map(q=>q.pd.total)));return r.tie?'一樣大，接住了。大牌還留在手上。':r.pd.total<=m+1?'剛好夠大，大牌還留在手上。':'贏了。下次用小一點的就夠，大牌留到後面。'}
 function turn(){const g=B.g;B.sv=-1;B.res=null;B.fo=null;B.dead=0;if(g.over>=0)return finish();const P=g.p[0],z=g.mod.rev?-1:1,q=P.heroes.map(x=>x.out?-99:Math.max(...P.hand.flatMap(i=>Duel.lights(x).map(l=>Duel.num(g,i,l)*z)))),t=tu();
   B.sh=q.indexOf(Math.max(...q));
   if(g.at===0)B.ph='att';else{B.fo=t?{a:t.h,v:t.v}:Duel.attack(g,B.lv);B.ph='def';
     /* 怎麼出都贏不了：直接告訴玩家，改成選誰去輸 */
     const can=P.heroes.map((x,i)=>!x.out&&P.hand.some(w=>Duel.clash(g,B.fo.a,B.fo.v,i,w).win===0));if(!can.some(Boolean)&&!g.mod.hide){B.dead=1;const f=P.heroes.findIndex(x=>!x.out&&!x.up);if(f>=0)B.sh=f}else if(!g.mod.hide&&!can[B.sh])B.sh=can.indexOf(true)}
-  if(B.c.kind==='tut'){if(B.step===0||B.step===1)B.sh=0;if(B.step===2)B.sh=B.lost}}
-function fight(){const g=B.g,t=tu();if(B.sv<0)return;B.res=B.ph==='att'?(d=>Duel.clash(g,B.sh,B.sv,d.d,d.w))(t?{d:t.h,w:t.v}:Duel.defend(g,B.sh,B.sv,B.lv)):Duel.clash(g,B.fo.a,B.fo.v,B.sh,B.sv);B.read.push(B.sv);B.note=after(B.res);if(B.res.win)B.lost=B.sh;B.log=[...(B.log||[]),B.res.win];B.ph='show';sfx.hit();(B.res.win===0?sfx.win:sfx.lose)();paint();scrollTo(0,0);$('#ok').focus({preventScroll:true})}
-function next(){Duel.settle(B.g,B.res);B.step++;turn();paint();scrollTo(0,0)}
+  if(B.c.kind==='tut'){if(B.step===0||B.step===1)B.sh=0;if(B.step===2)B.sh=B.lost;if(B.step===3){const i=P.heroes.findIndex((x,a)=>!x.out&&P.hand.some(w=>{const c=Duel.clash(g,B.fo.a,B.fo.v,a,w);return c.tie&&c.win===0}));if(i>=0)B.sh=i}}}
+const loser=r=>r.win===r.s?r.y:r.x;
+function fight(){
+  const g=B.g,t=tu();
+  if(B.sv<0||B.ph==='show')return;
+  B.res=B.ph==='att'?(d=>Duel.clash(g,B.sh,B.sv,d.d,d.w))(t?{d:t.h,w:t.v}:Duel.defend(g,B.sh,B.sv,B.lv)):Duel.clash(g,B.fo.a,B.fo.v,B.sh,B.sv);
+  B.read.push(B.sv);B.note=after(B.res);
+  // 牌局與比光結果共用人物物件。一起複製，讓引擎只結算一次，原局留給比光畫面。
+  const settled=structuredClone({g,r:B.res});
+  Duel.settle(settled.g,settled.r);
+  B.pending={g:settled.g,loser:loser(settled.r)};
+  if(B.res.win)B.lost=B.sh;
+  B.log=[...(B.log||[]),B.res.win];B.ph='show';
+  sfx.hit();(B.res.win===0?sfx.win:sfx.lose)();paint();scrollTo(0,0);$('#ok').focus({preventScroll:true})
+}
+function next(){
+  if(B.ph!=='show'||!B.pending)return;
+  const before=loser(B.res),{g,loser:after}=B.pending;
+  const side=who(B.g.p[0].heroes.includes(before)?0:1);
+  B.g=g;B.pending=null;B.step++;
+  turn(); // 即使略過動畫，勝負、獎勵和進度也已經結算。
+  if(!before.up&&after.up)showTurn(before,after,side,Duel.AB(g));
+  paint();scrollTo(0,0)
+}
 function finish(){B.ph='over';const g=B.g,c=B.c,w=g.over===0,a=g.p[0].lamps,b=g.p[1].lamps,o=B.end={w,a,b,v:[]};if(B.saved)return;B.saved=1;
   if(c.kind!=='tut'){S.plays++;if(w)S.wins++}else S.seen=1;
-  if(c.kind==='stage'){const s=G.STAGES[c.k];if(w){const q=S.goals[c.k]=S.goals[c.k]||[0,0,0];o.first=!q[0];const old=q.slice();q[0]=1;if(b<=g.goal-2)q[1]=1;if(c.x)q[2]=1;o.got=GOAL.filter((_,i)=>q[i]&&!old[i]);[[0,1],[2],[3]].forEach((l,i)=>{if(q[i]&&!old[i])o.v.push(...l.map(j=>s.get[j]).filter(j=>j!=null&&gainV(j)))});if(o.first){if(!S.heroes.includes(s.id)){S.heroes.push(s.id);o.hero=s.id;S.isNew=1}}}else{const i=newVerse(s.get.slice(1,3));if(i!=null)o.v=[i]}}
+  if(c.kind==='stage'){const s=G.STAGES[c.k];if(w){const q=S.goals[c.k]=S.goals[c.k]||[0,0,0];o.first=!q[0];const old=q.slice();G.goals(g).forEach((v,i)=>{if(v)q[i]=1});if(c.x&&!S.crown[c.k]){S.crown[c.k]=1;o.crown=1;Pack.bonus(S)}o.got=GOAL.filter((_,i)=>q[i]&&!old[i]);G.REWARD.forEach((l,i)=>{if(q[i]&&!old[i])o.v.push(...l.map(j=>s.get[j]).filter(j=>j!=null&&gainV(j)))});if(o.first){if(!S.heroes.includes(s.id)){S.heroes.push(s.id);o.hero=s.id;S.isNew=1}}}else{const i=newVerse(s.get.slice(1,3));if(i!=null)o.v=[i]}}
   if(c.kind==='day'){const d=dc.d;o.prac=!!S.days[d];if(!S.days[d]){S.days[d]={r:`${a} 比 ${b}`,a,b,w,m:dc.mod,l:B.log.slice(),v:rf(B.read[B.read.length-1])};const wk=G.week(new Date());if(wk.every(x=>S.days[x])&&!S.full.includes(wk[0])){S.full.push(wk[0]);o.full=1;const i=newVerse(C.map((_,i)=>i));if(i!=null)o.v=[i]}}}
   /* 接經文：從這局讀過的經文出題，優先出還沒得到或還沒變銀卡的 */
   if(c.kind!=='tut'){const r=[...new Set(B.read)],p=r.filter(i=>!S.own.includes(i)),q=r.filter(i=>!S.silver.includes(i)&&!S.gold.includes(i));const i=pick(p.length?p:q.length?q:r);B.q=G.quiz(i,S.silver.includes(i)||S.gold.includes(i))}
-  if(o.v.length||o.hero)sfx.gift();save()}
+  if(o.v.length||o.hero||o.crown)sfx.gift();save()}
 const band=n=>n>=6?'大':n>=3?'中':'小';
-const vcard=(i,on,o={})=>{const g=B.g,p=[0,1,2,3].map(k=>o.hide?'？':Duel.num(g,i,k)+(o.add&&on.includes(k)?o.add(i,k):0));return `<${o.tag||'div'} class="sv ${o.cls||''}" data-tier="${tier(i)}" ${o.at||''}><span class="r"><span>${o.lab||rf(i)}</span>${o.lab?`<span>${rf(i)}</span>`:''}</span><span class="vt">${C[i].t}</span>${nums(p,on)}</${o.tag||'div'}>`};
-V.play=()=>{if(!B)return V.home();if(B.ph==='over')return V.over();const g=B.g,[M,F]=g.p,big=B.ph==='show',gd=big?null:guide(),r=B.res,la=M.lamps+(big&&r.win===0),lb=F.lamps+(big&&r.win===1),ls=big&&(r.win===r.s?r.y:r.x);
-  const trio=(p,me)=>`<div class="trio">${p.heroes.map((x,i)=>{const act=big?(me?(r.s===0?r.x:r.y):(r.s===0?r.y:r.x))===x:me?i===B.sh:B.fo&&B.fo.a===i,off=x.out||big||(gd&&!gd.hero(i));const face=x.up||(big&&x===ls)?1:0;const rests=x.out||big&&ls===x&&x.up&&!(Duel.AB(g)&&x.id==='peter'&&!x.saved);return hero(x.id,face,{tag:me?'button':'div',cls:`${(face?H[x.id].b:H[x.id].a).length>4?"jlong":""} ${rests?'out':''} ${me&&gd&&gd.hh(i)?'hint':''}`,small:'',at:me?`data-h="${i}" aria-pressed="${!!act}" ${off?'disabled':''}`:act?'aria-pressed="true"':''})}).join('')}</div>`;
+// 手牌只在引擎選用的光上顯示加成後的數字，其他光保留該關原本的數字。
+function handCard(i,on,p,gd){
+  const bad=gd&&!gd.card(i);
+  const values=LT.map((_,k)=>k===p.k?p.total:Duel.num(B.g,i,k));
+  return `<button class="sv ${bad?'no':gd?.ch(i)?'hint':''}" data-tier="${tier(i)}"
+    data-v="${i}" aria-pressed="${B.sv===i}" ${bad?'disabled':''}>
+    <span class="r"><span>${rf(i)}</span></span>
+    <span class="vt">${C[i].t}</span>${nums(values,on)}</button>`
+}
+V.play=()=>{if(!B)return V.home();if(B.ph==='over')return V.over();const g=B.g,[M,F]=g.p,big=B.ph==='show',gd=big?null:guide(),r=B.res,ls=big&&loser(r);
+  const [{lamps:la},{lamps:lb}]=big?B.pending.g.p:g.p;
+  const trio=(p,me)=>`<div class="trio">${p.heroes.map((x,i)=>{const act=big?(me?(r.s===0?r.x:r.y):(r.s===0?r.y:r.x))===x:me?i===B.sh:B.fo&&B.fo.a===i,off=x.out||big||(gd&&!gd.hero(i));const face=x.up,rests=x.out||big&&ls===x&&B.pending.loser.out;return hero(x.id,face,{tag:me?'button':'div',cls:`${(face?H[x.id].b:H[x.id].a).length>4?"jlong":""} ${rests?'out':''} ${me&&gd&&gd.hh(i)?'hint':''}`,small:'',at:me?`data-h="${i}" aria-pressed="${!!act}" ${off?'disabled':''}`:act?'aria-pressed="true"':''})}).join('')}</div>`;
 
   let mid='';
-  if(big){const me=r.s===0?r.pa:r.pd,op=r.s===0?r.pd:r.pa,
-out=ls.up&&!(Duel.AB(g)&&ls.id==='peter'&&!ls.saved);
-    const why=B.note?`${B.note} `:r.tie?`${me.total} 比 ${op.total} 一樣大，${g.mod.tieDef?'這局算接鋒的贏':r.win===r.s?'算先出的贏':Duel.AB(g)&&r.y.id==='sarah'&&r.y.up?'撒拉的能力讓接鋒的贏':'讀出那個數字的人贏'}。`:g.mod.rev?`${me.total} 比 ${op.total}，數字小的贏。`:`${me.total} 比 ${op.total}。`;
+  if(big){const me=r.s===0?r.pa:r.pd,op=r.s===0?r.pd:r.pa,out=B.pending.loser.out;
+    const why=B.note?`${B.note} `:r.tie?`${me.total} 比 ${op.total} 一樣大，${r.win!==r.s?'算接招的贏':Duel.AB(g)&&r.x.id==='sarah'&&r.x.up?'撒拉的能力讓她贏':'讀出那個數字的人贏'}。`:g.mod.rev?`${me.total} 比 ${op.total}，數字小的贏。`:`${me.total} 比 ${op.total}。`;
     const cut=(a,b)=>Duel.AB(g)&&a.id==='david'&&a.up&&b.up?`${H[b.id].b}的第二種光「${LT[H[b.id].l[1]]}」這次不算，因為大衛王有能力。`:'',cw=cut(r.x,r.y)||cut(r.y,r.x);
     mid=`<p class="say ${B.note?'coach':''}" role="status">${cw}${why}${B.note?'':r.win===0?'你點亮一盞燈。':'對手點亮一盞燈。'}</p>
-<div class="fl">
-<div>${!ls.up?`<strong>${H[ls.id].a}${G.TURN[ls.id]}：${H[ls.id].b}</strong><br>多了一種光：「${LT[H[ls.id].l[1]]}」${Duel.AB(g)?`<br>能力：${pl1(H[ls.id].ab)}`:''}`:out?`<strong>${H[ls.id].b}退場休息</strong>`:'<strong>彼得留在場上</strong>'}<div class="act" style="margin-top:12px"><button class="btn" id="ok" data-do="ok">繼續</button></div></div></div>
-`}
+<div class="change">${!ls.up?`按「繼續」，看<strong>${nm(ls)}</strong>翻面。`:out?`<strong>${nm(ls)}退場休息</strong>`:`<strong>${nm(ls)}留在場上</strong>`}</div>`}
   else{const x=M.heroes[B.sh],fx=B.fo?F.heroes[B.fo.a]:null,hide=B.fo&&g.mod.hide,ab=Duel.AB(g),on=Duel.lights(x,ab&&fx&&fx.id==='david'&&fx.up);
-    /* 能力加的 1 先算進卡上的數字，玩家不用自己加 */
-    const add=ab||g.mod.sig?(i,k)=>(Duel.power(g,0,!fx,x,fx,i,null).plus||[]).length+(ab&&x.id==='john'&&x.up&&k===2?1:0):null,got=ab&&x.up&&(x.id==='john'||(Duel.power(g,0,!fx,x,fx,M.hand[0],null).plus||[]).some(t=>/能力/.test(t))),tell=y=>ab&&y&&y.up?`<p class="twist">${nm(y)}的能力：${pl1(H[y.id].ab)}${y===x&&got?'卡上已經加好。':''}</p>`:'';let say=B.ph==='att'?'輪到你出鋒。選一位人物，再選一節經文。':'';
-    if(fx){const f=Duel.power(g,1,true,fx,x,B.fo.v,null);say=`對手派${nm(fx)}，「${LT[f.k]}」${hide?`的數字蓋住了，是「${band(f.total)}」（${{大:'6 以上',中:'3 到 5',小:'2 以下'}[band(f.total)]}）`:`是 ${f.total}${f.plus?'，能力已經算進去':''}`}。${g.mod.rev?(g.mod.tieDef?'':'你要更小'):g.mod.tieDef?'一樣大就算你贏':'你要更大'}才能贏。`.replace('一樣大就算你贏才能贏','一樣大就算你贏');if(B.dead)say=say.replace(/。[^。]*。$/,'。')+(M.heroes.some(y=>!y.out&&!y.up)?'這一鋒怎麼出都贏不了。選誰去多得一種光？丟一張用不到的牌。':'這一鋒怎麼出都贏不了，丟一張用不到的牌。');mid=`
+    const power=i=>Duel.power(g,0,!fx,x,fx,i,null);
+    const got=ab&&x.up&&M.hand.some(i=>{
+      const p=power(i);
+      return p.n!==Duel.num(g,i,p.k)||p.plus?.some(t=>/能力/.test(t))
+    });
+    const tell=y=>ab&&y&&y.up?`<p class="twist">${nm(y)}的能力：${pl1(H[y.id].ab)}${y===x&&got?'卡上已經加好。':''}</p>`:'';let say=B.ph==='att'?'輪到你出招。選一位人物，再選一節經文。':'';
+    if(fx){const f=Duel.power(g,1,true,fx,x,B.fo.v,null),strict=ab&&fx.id==='sarah'&&fx.up&&!(x.id==='sarah'&&x.up);say=`對手派${nm(fx)}，「${LT[f.k]}」${hide?`的數字蓋住了，是「${band(f.total)}」（${{大:'6 以上',中:'3 到 5',小:'2 以下'}[band(f.total)]}）`:`是 ${f.total}${f.plus?'，能力已經算進去':''}`}。${strict?`${hide?'你':`要比 ${f.total} `}${hide?'要更':''}${g.mod.rev?'小':'大'}才${hide?'能贏':'接得住'}`:hide?'一樣大就算你贏':`出 ${f.total} ${g.mod.rev?(f.total>0?'以下就':'才'):'以上就'}接得住${g.adv?'，跟對手看同一個數字不算':''}`}。`;if(B.dead)say=say.replace(/。[^。]*。$/,'。')+(M.heroes.some(y=>!y.out&&!y.up)?'這一回合怎麼出都贏不了。選誰去多得一種光？丟一張用不到的牌。':'這一回合怎麼出都贏不了，丟一張用不到的牌。');mid=`
 ${tell(fx)}`}
-    mid=`${g.mod.say&&g.round===1?`<p class="twist">${g.mod.say}</p>`:''}<p class="say ${gd?'coach':''}" role="status">${gd?gd.say:say}</p>${mid}${tell(x)}${fx?'':F.heroes.filter(y=>!y.out&&(y.id==='sarah'||y.id==='esther'||(y.id==='david'&&x.up))).map(y=>tell(y).replace('<p class="twist">','<p class="twist">小心，對手的')).join('')}<div class="hand ${B.dead?'all':''}">${M.hand.map(i=>{const bad=gd&&!gd.card(i);return vcard(i,on,{add,tag:'button',cls:gd?(bad?'no':gd.ch(i)?'hint':''):'',at:`data-v="${i}" aria-pressed="${B.sv===i}" ${bad?'disabled':''}`})}).join('')}</div><div class="act"><button class="btn" data-do="fight" ${B.sv<0?'disabled':''}>${B.ph==='att'?'出鋒':'接鋒'}</button></div>`}
+    mid=`${g.mod.say&&g.round===1?`<p class="twist">${g.mod.say}</p>`:''}<p class="say ${gd?'coach':''}" role="status">${gd?gd.say:say}</p>${mid}${tell(x)}${fx?'':F.heroes.filter(y=>!y.out&&(y.id==='esther'||(y.id==='david'&&x.up))).map(y=>tell(y).replace('<p class="twist">','<p class="twist">小心，對手的')).join('')}<div class="hand ${B.dead?'all':''}">${M.hand.map(i=>handCard(i,on,power(i),gd)).join('')}</div>`}
   return theatre({g,M,F,big,gd,r,la,lb,ls,trio,mid});};
+/* 翻面只負責展示。人物可能在下一回合換下場，所以保留這一回合的兩面。 */
+function showTurn(before,after,side,abilities){
+  const h=H[after.id],lights=Duel.lights(after);
+  const scene=document.createElement('dialog');
+  scene.className='turn-scene';
+  scene.setAttribute('aria-labelledby','turn-name');
+  scene.setAttribute('aria-describedby','turn-info');
+  const face=(x,cls)=>`<div class="display ${cls}">${suit(x,'',false)}</div>`;
+  scene.innerHTML=`<div class="turn-stage">
+    ${realm(before,'past')}${realm(after,'future')}
+    <div class="turn-art" aria-hidden="true">
+      ${face(before,'past')}${face(after,'future')}<span class="turn-flare"></span>
+    </div>
+    <div class="turn-copy">
+      <div class="turn-team"><i class="slits"></i>${side}的人物　${TEAMS[h.t]}隊</div>
+      <div id="turn-name"><div class="turn-origin">${nm(before)}${G.TURN[h.id]}</div>
+        <h2>${nm(after)}</h2></div>
+      <div id="turn-info">
+        <div class="turn-lights">${badge(lights[0])}<span>＋</span><strong>${badge(lights[1])} 新光</strong></div>
+        ${abilities?`<p>${pl1(h.ab)}</p>`:''}
+        <small>${h.ref}</small>
+      </div>
+    </div>
+    <div class="turn-actions">
+      <button class="hold">停留</button>
+      <button class="dismiss" autofocus>略過 ${ui('arrow')}</button>
+    </div>
+    <div class="turn-timer" aria-hidden="true"></div>
+  </div>`;
+  const hold=scene.querySelector('.hold');
+  const dismiss=scene.querySelector('.dismiss');
+  const pause=()=>{
+    clearTimeout(timer);hold.hidden=true;scene.classList.add('held');
+    dismiss.firstChild.textContent='繼續 '
+  };
+  const duration=abilities?4500:3000;
+  scene.style.setProperty('--duration',duration+'ms');
+  const timer=setTimeout(()=>scene.close(),duration);
+  hold.onclick=()=>{pause();dismiss.focus()};
+  dismiss.onclick=()=>scene.close();
+  scene.onclose=()=>{
+    clearTimeout(timer);scene.remove();
+    app.querySelector('h1')?.focus({preventScroll:true})
+  };
+  // 減少動態時保留靜態新名畫面，讓玩家自行決定閱讀時間。
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)pause();
+  document.body.append(scene);scene.showModal()
+}
+
+function coronation(stage,k,head){
+  return `<section class="coronation" aria-label="打贏高手">
+    ${realm({id:stage.id,up:1})}
+    <div class="crown-light" aria-hidden="true"></div>
+    <div class="crown-art">${crown('')}</div>
+    <div class="award-copy">
+      <div class="award-stage">第 ${k+1} 關　${stage.name}</div>
+      <h1>獲得皇冠</h1>
+      <p>打贏高手<span>${head}</span></p>
+    </div>
+  </section>`
+}
+
 /* 結局 */
 V.over=()=>{const {c,end:o,q}=B,s=c.kind==='stage'?G.STAGES[c.k]:null,li=o.v.map(i=>`<li class="sv"><span class="r">${rf(i)}</span><span class="vt">${C[i].t}</span></li>`).join('');
   let head,body='',btn='';
-  if(c.kind==='tut'){head=o.w?'你學會了':'差一點點';body=`<p>${o.w?'看人物是什麼光，找經文上的數字，比大小。輸了就得新名。規則就這些。':'規則你已經會了，接下來的旅程從最簡單的一關開始。'}</p><p>送你門徒隊的三位人物和 12 節經文，再加信、望、愛、力各一節短經文，帶著他們出發。</p><div class="trio" style="max-width:420px;margin:18px auto">${G.START.heroes.map(h=>hero(h,0)).join('')}</div>`;btn=`<button class="btn big" data-st="0">前往第 1 關</button>`}
+  if(c.kind==='tut'){head=o.w?'你學會了':'差一點點';body=`<p>${o.w?'看人物是什麼光，找經文上的數字，比大小，一樣大算接招的贏。輸了就得新名。規則就這些。':'規則你已經會了，接下來的旅程從最簡單的一關開始。'}</p><p>送你門徒隊的三位人物和 12 節經文，再加信、望、愛、力各一節短經文，帶著他們出發。</p><div class="trio" style="max-width:420px;margin:18px auto">${G.START.heroes.map(h=>hero(h,0)).join('')}</div>`;btn=`<button class="btn big" data-st="0">前往第 1 關</button>`}
   else{head=o.w?`${o.a} 比 ${o.b}，你贏了`:`${o.a} 比 ${o.b}，對手贏了`;
     if(s){if(o.hero)body=`<div class="gift"><div class="flip">${hero(o.hero,0)}${hero(o.hero,1)}</div><div><h2>${H[o.hero].b}加入了</h2><p>還帶來 ${o.v.length} 節經文。</p></div></div>`;
-      if(o.w&&c.k===9&&o.first)body='<p>十關走完了。旅程上的小燈還可以繼續點，高手也在等你。</p>';
-      if(li)body+=`<div class="gift s"><div>${o.w?'':'<h3 style="margin-bottom:8px">輸了也有收穫，得到一節經文</h3>'}<ul>${li}</ul></div></div>`;if(o.got?.length)body+=`<p>${o.got.map(()=>flame(ME)).join('').replace(/viewBox/g,'width="28" height="36" viewBox')}<br>完成目標：${o.got.join('、')}</p>`;
-      const n=stageNo();btn=o.w?`${o.hero&&auto(o.hero)?`<button class="btn big" data-do="swap">讓${H[o.hero].b}上場，前往第 ${n+1} 關</button>`:`<button class="btn big" data-go="journey">回旅程</button>`}${o.w&&!S.goals[c.k][2]?`<button class="btn o" data-x="${c.k}">挑戰高手</button>`:''}`:`<button class="btn big" data-do="again">再打一次</button><button class="btn o" data-st="${c.k}">換一副牌</button>`}
+      if(o.w&&c.k===9&&o.first)body='<p>十關走完了。旅程上的小燈還可以繼續點，也可以挑戰高手拿皇冠。</p>';
+      if(li)body+=`<div class="gift s"><div>${o.w?'':'<h3 style="margin-bottom:8px">輸了也有收穫，得到一節經文</h3>'}<ul>${li}</ul></div></div>`;if(o.got?.length)body+=`<p>${o.got.map(()=>flame(ME)).join('').replace(/viewBox/g,'width="28" height="36" viewBox')}<br>點亮小燈：${o.got.join('、')}</p>`;if(o.w){const ms=GOAL.filter((_,i)=>!S.goals[c.k][i]);if(ms.length)body+=`<p>這關還沒點亮的小燈：${ms.join('、')}。再打一次就能補。</p>`}
+      const n=stageNo();btn=o.w?`${o.hero?`<button class="btn big" data-do="swap">讓${H[o.hero].b}上場，前往第 ${n+1} 關</button>`:`<button class="btn big" data-go="journey">回旅程</button>`}${o.w&&!S.crown[c.k]?`<button class="btn o" data-x="${c.k}">挑戰高手</button>`:''}`:`<button class="btn big" data-do="again">再打一次</button><button class="btn o" data-st="${c.k}">換一副牌</button>`}
     if(c.kind==='day'){body=`<div style="max-width:270px;margin:auto">${weekStand().replace('class="stand"','class="stand" style="display:block"')}</div>${o.full?'<p><strong>這週七盞燈全亮了，送你一節經文。</strong></p>':''}${li?`<div class="gift s"><ul>${li}</ul></div>`:''}${o.prac?`<p>這局是練習，今天的戰績仍是 ${S.days[dc.d].r}。</p>`:''}${shareBox(dc.d)}`;btn=`<button class="btn" data-go="journey">繼續旅程</button><button class="btn o" data-do="again">再練習一次</button>`}
     if(c.kind==='free')btn=`<button class="btn big" data-do="again">再戰一局</button><button class="btn o" data-go="free">換對手</button>`}
-  return `<div class="night"><div class="w end"><h1>${head}</h1>${body}${q?quizH():''}<div class="row" style="margin-top:20px">${btn}</div></div></div>`};
+  return `<div class="night"><div class="w end">${o.crown?coronation(s,c.k,head):`<h1>${head}</h1>`}${body}${q?quizH():''}<div class="row" style="margin-top:20px">${btn}</div></div></div>`};
 const quizH=()=>{const q=B.q,t=C[q.i].t,own=S.own.includes(q.i)||q.won,d=q.pickd!=null;return `<section class="qz" aria-label="接經文"><strong>接經文：${q.ask||(q.ask=own?(S.silver.includes(q.i)||S.gold.includes(q.i)?'進階題，只給前半句':'答對就升級成銀卡'):'答對就得到這節經文')}</strong><p class="vt">${t.slice(0,q.pos)}<u>${d?q.a:'　　　　'}</u>${q.hard&&!d?'……':t.slice(q.pos+q.a.length)}</p><div class="o3">${q.opt.map((x,i)=>`<button data-q="${i}" class="${d?x===q.a?'y':i===q.pickd?'x':'':''}" ${d?'disabled':''}>${x}</button>`).join('')}</div><p role="status" style="margin:10px 0 0;font-weight:700">${d?q.msg:rf(q.i)}</p></section>`};
 function answer(i){const q=B.q;q.pickd=i;if(q.opt[i]===q.a){sfx.gift();if(!S.own.includes(q.i)){gainV(q.i);q.won=1;q.msg=`答對了，得到${rf(q.i)}。`}else if(!S.silver.includes(q.i)&&!S.gold.includes(q.i)){S.silver.push(q.i);q.msg=`答對了，${rf(q.i)}升級成銀卡。`}else q.msg='答對了，記得很牢。'}else{sfx.lose();q.msg='綠色那句才對。再讀一次，下次就會了。'}save();app.querySelector('.qz').outerHTML=quizH()}
 
 /* 關卡說明 */
-const intro=k=>{const s=G.STAGES[k],m=G.MODS[s.mod],more=m.ab&&s.mod!=='gift'?'得了新名的人物可以用能力。':'',b=auto(),nw=S.isNew&&b;dlg.innerHTML=`<h2>第 ${k+1} 關：${s.name}</h2><p style="margin-top:8px">${s.tale}<br><small>${s.ref}</small></p>${m.say?`<p style="background:var(--gold);color:var(--dkgold);border-radius:10px;padding:10px 14px;font-weight:700">${m.say}${more?`<br>${more}`:''}</p>`:''}${goalList(k)}<div class="side"><h3><span>你的人物</span></h3><div class="trio">${S.deck.heroes.map(h=>hero(h,0)).join('')}</div></div><div class="side"><h3><span>對手</span></h3><div class="trio">${s.foe.map(h=>hero(h,0)).join('')}</div></div>${m.ab?`<label class="ck" style="min-height:48px;margin-top:10px"><input type="checkbox" id="plain" ${S.plain?'checked':''}>簡單玩：關掉人物能力</label>`:''}<div class="row"><button class="btn" data-play="${k}">開始</button>${done(k)?`<button class="btn o" data-x="${k}">挑戰高手</button>`:''}<button class="btn o" data-do="auto" data-k="${k}">${nw?'有新牌，自動配牌':'自動配牌'}</button><button class="btn o" data-go="deck">自己組牌</button><button class="btn o" data-do="close">關閉</button></div>`;if(!dlg.open)dlg.showModal()};
+const intro=k=>{const s=G.STAGES[k],m=G.MODS[s.mod],more=m.ab&&s.mod!=='gift'?'得了新名的人物可以用能力。':'',b=bestFor(k),nw=S.isNew&&b,off=b&&b.r-G.odds(S.deck,k,200)>=.12;dlg.innerHTML=`<h2>第 ${k+1} 關：${s.name}</h2><p style="margin-top:8px">${s.tale}<br><small>${s.ref}</small></p>${m.say?`<p style="background:var(--gold);color:var(--dkgold);border-radius:10px;padding:10px 14px;font-weight:700">${m.say}${more?`<br>${more}`:''}</p>`:''}${goalList(k)}${done(k)?`<div class="crown-goal">${crown('')} ${S.crown[k]?'已得到這一關的皇冠':'打贏高手，得到這一關的皇冠'}</div>`:''}${off?'<p role="status"><strong>這副牌在這一關不太合。</strong>按「自動配牌」會好打很多。</p>':''}<div class="side"><h3><span>你的人物</span></h3><div class="trio">${S.deck.heroes.map(h=>hero(h,0)).join('')}</div></div><div class="side"><h3><span>對手</span></h3><div class="trio">${s.foe.map(h=>hero(h,0)).join('')}</div></div>${m.ab?`<label class="ck" style="min-height:48px;margin-top:10px"><input type="checkbox" id="plain" ${S.plain?'checked':''}>簡單玩：關掉人物能力</label>`:''}<div class="row"><button class="btn" data-play="${k}">開始</button>${done(k)?`<button class="btn o" data-x="${k}">挑戰高手</button>`:''}<button class="btn o" data-do="auto" data-k="${k}">${nw?'有新牌，自動配牌':'自動配牌'}</button><button class="btn o" data-go="deck">自己組牌</button><button class="btn o" data-do="close">關閉</button></div>`;if(!dlg.open)dlg.showModal()};
 
 /* 圖鑑 */
 let all=false;const rank=id=>{const k=G.STAGES.findIndex(s=>s.id===id);return G.START.heroes.includes(id)?-1:k};
-const tier=i=>S.gold.includes(i)?2:S.silver.includes(i)?1:0,wh=i=>{const k=G.STAGES.findIndex(s=>s.get.includes(i));if(k<0)return'';const n=G.STAGES[k].get.indexOf(i);return`第 ${k+1} 關${n===2?'，對手少兩盞以上':n===3?'，打贏高手':''}`};
+const tier=i=>S.gold.includes(i)?2:S.silver.includes(i)?1:0,wh=i=>{const k=G.STAGES.findIndex(s=>s.get.includes(i));if(k<0)return'';const n=G.STAGES[k].get.indexOf(i);return`第 ${k+1} 關${n===2?'，對手少兩盞以上':n===3?'，沒有人物退場':''}`};
 V.album=()=>`<div class="w"><h1>圖鑑</h1>${prog()}<p>打贏旅程的關卡得到人物和經文，點亮小燈再得一節；對戰後接經文，升級成銀卡；整節背出來，就是金卡。銀卡和金卡只是比較漂亮，數字一樣。</p><label class="ck" style="min-height:44px"><input type="checkbox" id="all" ${all?'checked':''}>先看全部卡片</label><h2 class="mt">人物</h2><div class="dex">${HEROES.slice().sort((a,b)=>rank(a.id)-rank(b.id)).map(h=>{const o=S.heroes.includes(h.id)||all,k=G.STAGES.findIndex(s=>s.id===h.id);return hero(h.id,1,{tag:'button',lock:!o,cls:o?'':'lock',at:`data-hd="${h.id}" ${o?'':'disabled'}`,small:o?'':`第 ${k+1} 關加入`})}).join('')}</div><h2 class="mt">經文</h2><div class="vg">${C.map((c,i)=>{const o=S.own.includes(i)||all,k=c.p.indexOf(Math.max(...c.p));return `<button class="vc k${k} ${o?'s'+tier(i):'no'}" data-vd="${i}"><b>${c.ref}</b><small>${o?['普卡','銀卡','金卡'][tier(i)]+(star(i)?' ★':''):wh(i)}</small></button>`}).join('')}</div></div>`;
 const heroD=(id,up=1)=>{
  const h=H[id],c=C.find(c=>c.sig===id),x={id,up};
@@ -882,11 +811,11 @@ V.deck=()=>{ed=ed||{heroes:S.deck.heroes.slice(),deck:S.deck.deck.slice(),mine:S
 let mt='應當一無掛慮，只要凡事藉著禱告、祈求，和感謝，將你們所要的告訴神。';
 const safeText=x=>x.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const make=()=>{const t=[...mt],hit=RULE.map(([a,b])=>[a,b].map(z=>t.filter(c=>z.includes(c)))),p=hit.map(([a,b])=>Math.min(9,a.length*2+b.length)),m=Math.max(...p);return nums(p)+`<p style="margin-top:14px">${m>=6?'這是 ★ 經文。':m<3?'數字都偏低，可以多抄前後一節。':'這節經文可以直接使用。'}</p><p style="font-size:15px;color:var(--soft)">${hit.map(([a,b],k)=>a.length+b.length?`${LT[k]}：${[...new Set([...a,...b])].join('、')}`:'').filter(Boolean).join('；')}</p>`};
-V.rules=()=>`<div class="w"><h1>規則</h1><p style="margin-top:10px">每人 3 位人物、12 節經文，洗牌後抽 5 節。後出的人多抽 1 節。先點亮 4 盞燈獲勝。</p><div class="five"><div><b>出鋒</b><p>派一位人物，讀出一節經文。</p></div><div><b>接鋒</b><p>對手也派一位人物，讀一節經文。</p></div><div><b>比光</b><p>在自己讀的卡上，看自己人物的光是幾。數字大的贏，一樣大就算先出的贏。</p></div><div><b>得新名</b><p>贏的人點亮一盞燈。輸的人物翻面，多一種光，之後選大的用。翻過的就退場休息。</p></div></div><p>雙方各抽一節，換對手先出。</p><button class="btn" data-do="tut">打一局教學</button>
-<h2 class="mt">三個小訣竅</h2><div class="why"><div><h3>剛好夠大就好</h3><p>接鋒時只要比對手大就贏，最大的那張留到後面。</p></div><div><h3>接不住，就丟最沒用的</h3><p>反正會輸，出一張自己人物都用不到的經文。</p></div><div><h3>接得住，也可以不接</h3><p>讓對手點一盞燈，換自己的人物得新名，大牌也留著。電腦高手大約每四次會這樣做一次。</p></div></div>
+V.rules=()=>`<div class="w"><h1>規則</h1><p style="margin-top:10px">每人 3 位人物、12 節經文，洗牌後抽 5 節。先出招的人多抽 1 節。先點亮 4 盞燈獲勝。</p><div class="five"><div><b>出招</b><p>派一位人物，讀出一節經文。</p></div><div><b>接招</b><p>對手也派一位人物，讀一節經文。</p></div><div><b>比光</b><p>在自己讀的卡上，看自己人物的光是幾。數字大的贏，一樣大算接招的贏。</p></div><div><b>得新名</b><p>贏的人點亮一盞燈。輸的人物翻面，多一種光，之後選大的用。翻過的就退場休息。</p></div></div><p>雙方各抽一節，換對手先出。</p><button class="btn" data-do="tut">打一局教學</button>
+<h2 class="mt">三個小訣竅</h2><div class="why"><div><h3>剛好夠大就好</h3><p>接招時一樣大或更大就贏，最大的那張留到後面。</p></div><div><h3>接不住，就丟最沒用的</h3><p>反正會輸，出一張自己人物都用不到的經文。</p></div><div><h3>接得住，也可以不接</h3><p>讓對手點一盞燈，換自己的人物得新名，大牌也留著。</p></div></div>
 <h2 class="mt">玩熟以後：進階規則</h2><div class="why"><div><h3>借光</h3><p>對手讀的經文，你的光也能用，選兩張裡最大的數字。看到同一個數字時，讀出那節經文的人贏。開局兩人都抽 5 節。</p></div><div><h3>人物能力和本命經文</h3><p>得了新名的人物可以用自己的能力，旅程從第 5 關開始。人物讀到自己故事裡的經文，數字＋1，旅程最後一關會用到。</p></div></div><p style="margin-top:14px"><button class="btn o" data-go="free">在自由對戰試試</button></p>
 <h2 class="mt">做自己的經文卡</h2><p style="margin-top:8px">貼上一節經文，四個數字會自動算好，抄到空白卡上就能和實體牌一起玩。</p><div class="mk"><div><label for="mt2"><strong>經文</strong></label><textarea id="mt2">${safeText(mt)}</textarea></div><div id="mk">${make()}</div></div>
-<h2 class="mt">關於這個遊戲</h2><div class="why"><div><h3>數字從哪裡來</h3><p>來自經文的用字。「愛、恩、賜」這類字越多，「愛」的數字就越高。</p></div><div><h3>對戰的意思</h3><p>箴言 27:17「鐵磨鐵，磨出刃來；朋友相感也是如此。」人物只會休息，不會被殺。耶穌和聖靈不做成對戰卡。</p></div><div><h3>新名不全是改名</h3><p>亞伯拉罕、以色列、彼得是得了新的名字；大衛和約瑟是身分改變；拿俄米是回到原來的名字。每一位的由來寫在圖鑑裡。</p></div><div><h3>收集不靠抽卡</h3><p>所有卡片都從旅程、每日挑戰和背經得到，沒有隨機卡包，也不用花錢。</p></div><div><h3>和其他作品的差別</h3><p>聖經題材的收藏卡牌已有 <a href="https://en.wikipedia.org/wiki/Redemption_(card_game)">Redemption</a>、<a href="https://www.backerkit.com/c/projects/covenant-tcg/covenant-trading-card-game">Covenant</a> 等作品。搜尋時沒有找到用經文用字決定數字的遊戲，但這不是正式的專利或商標檢索。</p></div></div><p style="margin-top:22px"><small>經文取自新標點和合本（神版），版權代理是香港聖經公會。單節摘錄時，落單的引號和句尾分號略有整理。進度只存在這台裝置的瀏覽器裡。</small></p><button class="btn o" data-do="wipe">清除進度，從頭開始</button></div>`;
+<h2 class="mt">關於這個遊戲</h2><div class="why"><div><h3>這是第一季試玩版</h3><p>目前有 ${HEROES.length} 位人物、${C.length} 節經文。之後可能會推出新的人物和經文，核心規則不變，你收集到的卡都會保留。</p></div><div><h3>數字從哪裡來</h3><p>來自經文的用字。「愛、恩、賜」這類字越多，「愛」的數字就越高。</p></div><div><h3>對戰的意思</h3><p>箴言 27:17「鐵磨鐵，磨出刃來；朋友相感也是如此。」人物只會休息，不會被殺。耶穌和聖靈不做成對戰卡。</p></div><div><h3>新名不全是改名</h3><p>亞伯拉罕、以色列、彼得是得了新的名字；大衛和約瑟是身分改變；拿俄米是回到原來的名字。每一位的由來寫在圖鑑裡。</p></div><div><h3>收集不靠抽卡</h3><p>所有卡片都從旅程、每日挑戰和背經得到，沒有隨機卡包，也不用花錢。</p></div><div><h3>和其他作品的差別</h3><p>聖經題材的收藏卡牌已有 <a href="https://en.wikipedia.org/wiki/Redemption_(card_game)">Redemption</a>、<a href="https://www.backerkit.com/c/projects/covenant-tcg/covenant-trading-card-game">Covenant</a> 等作品。搜尋時沒有找到用經文用字決定數字的遊戲，但這不是正式的專利或商標檢索。</p></div></div><p style="margin-top:22px"><small>經文取自新標點和合本（神版），版權代理是香港聖經公會。單節摘錄時，落單的引號和句尾分號略有整理。進度只存在這台裝置的瀏覽器裡。</small></p><button class="btn o" data-do="wipe">清除進度，從頭開始</button></div>`;
 
 /* 操作 */
 const DO={
@@ -895,8 +824,8 @@ const DO={
   tut:()=>start({kind:'tut'}),skip:()=>{S.seen=1;save();nav('journey')},day:()=>start({kind:'day'}),
   free:()=>start({kind:'free'}),fight,ok:next,again:()=>start(B.c),close:()=>dlg.close(),
   quit:()=>{const k=B.c.kind;B=null;if(k==='tut'){S.seen=1;save()}nav(k==='day'?'daily':k==='free'?'free':'journey')},
-  swap:()=>{S.deck=auto(B.end.hero);S.isNew=0;ed=null;save();nav('journey');const n=stageNo();if(n<10)intro(n)},
-  auto:b=>{S.deck=auto()||S.deck;S.isNew=0;ed=null;save();intro(+b.dataset.k)},
+  swap:()=>{S.deck=auto(B.end.hero)||S.deck;S.isNew=0;ed=null;save();nav('journey');const n=stageNo();if(n<10)intro(n)},
+  auto:b=>{S.deck=auto(null,+b.dataset.k)||S.deck;S.isNew=0;ed=null;save();intro(+b.dataset.k)},
   ab:()=>{ed.deck=Duel.build(ed.heroes,G.CAP,S.own);ed.mine=ed.kept=0;ed.o=null;paint()},sd:()=>{S.deck={heroes:ed.heroes.slice(),deck:ed.deck.slice(),mine:ed.mine};S.isNew=0;ed=null;save();nav('journey');const n=stageNo();if(n<10)intro(n)},
   snd:()=>{S.snd=S.snd?0:1;save();sfx.tap();paint()},
   copy:async()=>{const t=$('textarea.sh');let ok=false;try{await navigator.clipboard.writeText(t.value);ok=true}catch{t.focus();t.select();try{ok=document.execCommand('copy')}catch{}}$('#cp').textContent=ok?'已複製':'請長按上面的文字複製'},
