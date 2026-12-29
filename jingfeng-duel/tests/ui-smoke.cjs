@@ -296,7 +296,7 @@ async function verifyPacks(page) {
   await check('hero');
   await leave();
   const pk=(await get()).pk;
-  assert.deepEqual([pk.x,pk.n,pk.pt],[0,1,1]);
+  assert.deepEqual([pk.x,pk.n,pk.pt],[0,1,2]); // 重複的人物換 2 點
   assert.equal(await count('.pack-strip [data-do=openPack]'),0);
 
   for(const win of [true,false]){

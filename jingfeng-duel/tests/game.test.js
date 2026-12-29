@@ -27,6 +27,7 @@ test('高手：收集到 36 節才換強的牌；一般對手不受收集影響'
   A.ok(G.STAGES.some((s,k)=>JSON.stringify(G.foeDeck(k,1,48))!==JSON.stringify(G.foeDeck(k,1))));
 });
 
+test('只有第 2 關的高手固定讓玩家先出，其他隨機',()=>{G.STAGES.forEach((s,k)=>{A.equal(G.first(k,1),k===1?0:undefined);A.equal(G.first(k),undefined)});const g=D.create(G.START,G.foeDeck(1,1),0,G.first(1,1),G.MODS.wait);A.equal(g.at,0)});
 // 教學：發牌固定，走完四個帶著打的回合，不論玩家在允許範圍內怎麼選都接得下去
 test('教學劇本：第一回合贏、第二回合一定輸、第三回合贏、第四回合有一樣大的牌可以接',()=>{
   const T=G.T0,win=(g,x)=>{const q=[];g.p[0].heroes.forEach((h,a)=>{if(!h.out)for(const v of g.p[0].hand){const r=D.clash(g,x.h,x.v,a,v);q.push(r)}});return q};
