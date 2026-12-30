@@ -1,5 +1,5 @@
 // 卡包、圖鑑裡的錦囊與對戰操作。進度及判定交給 Save、Pack 和 Duel。
-function packInterface({state, battle, save, paint, refreshChoice, realm, suit, wsH, verseImage, ui}) {
+function packInterface({state, battle, save, paint, unlocked, newLabel, refreshChoice, realm, suit, wsH, verseImage, ui}) {
   const {C,H,CHARMS}=Duel;
   const panel=document.querySelector('#pack-panel');
   const date=()=>Game.ymd(new Date());
@@ -37,7 +37,7 @@ function packInterface({state, battle, save, paint, refreshChoice, realm, suit, 
     return `<section class="pack-strip ${status}" aria-label="每日卡包">
       <div class="parcel">${realm({id:'joseph',up:0})}${foil}</div>
       <div class="pack-copy"><div class="pack-label">每日卡包</div><h2>${headline}</h2>
-        ${x?`<p class="extra">打贏高手的額外卡包 ${x} 包，隨時能開。</p>`:''}
+        ${x?`<p class="extra">額外卡包 ${x} 包，隨時能開。打贏高手或用技能點都能取得。</p>`:''}
         <p>${info}</p></div>
       ${ready?`<button class="btn" data-do="openPack">開一包 ${ui('arrow')}</button>`:
         locked&&!document.body.matches('[data-view=daily]')?'<button class="btn o" data-go="daily">前往每日挑戰</button>':''}
@@ -102,7 +102,7 @@ function packInterface({state, battle, save, paint, refreshChoice, realm, suit, 
         <header class="receipt"><strong>${isNew?'新卡':`重複，換成 ${point} 點`}</strong>${points()}</header>
         ${kind==='verse'?verse(i):character(id)}
         <div class="receipt-note">${isNew?'已加入圖鑑':'技能點已存入圖鑑'}${left?`　還能開 ${left} 包`:''}</div>
-        <div class="pack-actions">${exit}${left?'<button class="btn" data-do="openPack" disabled>再開一包</button>':skillLink}</div>
+        <div class="pack-actions">${exit}${left?'<button class="btn" data-do="openPack" disabled>再開一包</button>':unlocked('skills')?skillLink:''}</div>
       </div></div>`);
     if(animated)panel.querySelector('[data-do=skipPack]').focus();
     // 快速點兩次（含減少動態時）不會打開第二包。永遠等玩家自己翻下一張。
@@ -124,7 +124,7 @@ function packInterface({state, battle, save, paint, refreshChoice, realm, suit, 
     stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="${signs[id]}"/></svg>`;
   function albumLink() {
     const {on}=state().pk;
-    return `<button class="skill-link" data-go="skills">${icon(on||'watch')}<strong>錦囊${state().own.length<C.length?'與換經文':''}</strong>
+    return `<button class="skill-link" data-go="skills">${icon(on||'watch')}<strong>錦囊與兌換${newLabel('skills')}</strong>
       ${on?`<span>已帶上${CHARMS[on].n}</span>`:''}${points()}${ui('arrow')}</button>`;
   }
   function skill(id) {
@@ -141,12 +141,38 @@ function packInterface({state, battle, save, paint, refreshChoice, realm, suit, 
         ${!known&&missing>0?'disabled':''}>${equipped?'不帶錦囊':known?'帶上場':'學會'+c.n}</button>
       </article>`;
   }
+  function shop() {
+    const s=state(),today=date(),can=Pack.canBuy(s,today);
+    // 用同一個引擎判斷：假設點數足夠且今日還沒換過，仍不能換才是收齊。
+    const complete=!can&&!Pack.canBuy({...s,pk:{...s.pk,pt:Pack.BUY,bd:''}},today);
+    const why=complete?'卡包裡的卡都已收齊，不用再換卡包。':s.pk.bd===today?'今天已換過一包。':
+      can?'每天可換一包，換到就能開。':'技能點不足，每天可換一包。';
+    return `<section class="pack-shop">${foil}<div><h2>額外卡包</h2><p>${why}</p></div>
+      <button class="btn" data-do="buyPack" ${can?'':'disabled'}>${Pack.BUY} 點換一包</button></section>`;
+  }
+  function buyPack() {
+    if(!Pack.canBuy(state(),date()))return paint();
+    modal(`<div class="pack-form">${points()}<h2>換一包額外卡包</h2>
+      <p>花 ${Pack.BUY} 點，今天只能換一次。卡包可以留著，隨時能開。</p>
+      <div class="pack-actions">${exit}<button class="btn" data-do="confirmPack">確認兌換</button></div></div>`);
+  }
+  function confirmPack(button) {
+    if(!panel.open||!button.isConnected)return;
+    const today=date();
+    if(!Pack.canBuy(state(),today)){panel.close();paint();return}
+    if(!commit(s=>Pack.buy(s,today)))return;
+    paint();
+    modal(`<div class="pack-form">${points()}<div class="purchased">${foil}</div><h2>已收到額外卡包</h2>
+      <p>可在首頁或每日挑戰開啟。</p>
+      <div class="pack-actions">${exit}<button class="btn" data-do="openPack">現在開包</button></div></div>`);
+  }
   function skills() {
     const s=state();
     const list=C.map((c,i)=>s.own.includes(i)?'':`<button data-do="trade" data-i="${i}">${c.ref}${ui('arrow')}</button>`).join('');
     return `<div class="w skills">
       <div class="skill-top"><button data-go="album">‹ 回圖鑑</button>${points()}</div>
-      <h1>錦囊</h1>
+      <h1>錦囊與兌換</h1>
+      ${shop()}
       <p>旅程和自由對戰，每局可帶一個錦囊。落後時才能用，每局限用一次。<br>教學和每日挑戰不帶錦囊。開到重複的卡可得技能點。</p>
       ${battle()&&battle().ph!=='over'?'<p>更換錦囊會從下一局開始生效。</p>':''}
       <div class="skill-grid">${Object.keys(CHARMS).map(skill).join('')}</div>
@@ -225,7 +251,7 @@ function packInterface({state, battle, save, paint, refreshChoice, realm, suit, 
     paint();
     document.querySelector('.prompt').scrollIntoView({block:'nearest'});
   }
-  return {advance,tick,banner,albumLink,skills,charmButton,hint,
-    actions:{openPack,skipPack:reveal,leavePack:()=>panel.close(),learn:confirmSpend,
+  return {commit,modal,points,advance,tick,banner,albumLink,skills,charmButton,hint,
+    actions:{buyPack,confirmPack,openPack,skipPack:reveal,leavePack:()=>panel.close(),learn:confirmSpend,
       trade:confirmSpend,spend,equip,charm,useCharm}};
 }

@@ -1,5 +1,9 @@
 # AI 任務清單
 
+## 2026-12-30 · 《經鋒相對》第四批第二部分　點數兌換、外觀與人物時刻
+
+#86、#87、#88 已合併。第四批第三至五節與第一次複習的出處題修正已在 `codex/jingfeng-v2-moments` 完成，待維護者審閱及決定是否合併。未部署。[測試紀錄](TEST-LOG.md) · [手機與電腦畫面](jingfeng-batch4-moments/README.md)
+
 ## 2026-12-30 · 《經鋒相對》第四批第一部分　背經與每日複習
 
 背經三階段、每日複習、出處題及兩處文案已完成，待審閱。第三至五節留到這批合併後，再從最新的 `main` 開 `codex/jingfeng-v2-moments`。[測試紀錄](TEST-LOG.md) · [畫面對照](jingfeng-batch4-memory/README.md)

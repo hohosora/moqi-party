@@ -33,7 +33,7 @@ async function verify(page) {
     await page.evaluate(async family => {
       const el=document.createElement('span');
       el.id='font-check';
-      el.textContent='招冠皇頂檔核《》嗎哪錦囊備份進度還原確認蓋裝置複製預覽段復儲存敗錯整錄排句複習記住隔卷標點簡寫';
+      el.textContent='招冠皇頂檔核《》嗎哪錦囊備份進度還原確認蓋裝置複製預覽段復儲存敗錯整錄排句複習記住隔卷標點簡寫冤勒吧哭問堂塊媳扭抱捉探搶曾村枉氣漁火爭痛石磯祝禁紀羊肯胞莊裔諒趕躲迦逃酒醡革食養騙魚麥';
       el.style.font='700 24px '+family;
       document.body.append(el);
       await document.fonts.ready;
@@ -43,7 +43,7 @@ async function verify(page) {
     const {fonts}=await cdp.send('CSS.getPlatformFontsForNode',{nodeId});
     assert.equal(fonts.length,1);
     assert.ok(fonts[0].isCustomFont && fonts[0].familyName.includes(family));
-    assert.equal(fonts[0].glyphCount,47);
+    assert.equal(fonts[0].glyphCount,91);
     await page.locator('#font-check').evaluate(el=>el.remove());
   }
   await cdp.detach();
@@ -77,6 +77,8 @@ async function verify(page) {
     await click('#ok');
     if (side === 'right') await click('.turn-scene .hold');
     assert.equal(await text('.turn-scene h2'), h.b);
+    assert.equal(await count('.flip-hint'),side==='right'?1:0);
+    if(side==='right')assert.equal(await text('.flip-hint'),'輸了，但多一種光');
     assert.equal(await count('.turn-lights .lb'), 2);
     assert.equal(await count('.turn-scene .realm.'+id+'1'), 1);
     if (side === 'right') await click('.turn-scene .dismiss');
@@ -272,6 +274,7 @@ async function verifyPacks(page) {
   assert.equal(await count('.use-charm'),0);
   await click('[data-do=quit]');
   await click('#bar [data-go=rules]');
+  await click('.rule-more summary');
   assert.match(await read('#app'),/每天一包，不賣錢/);
   assert.doesNotMatch(await read('#app'),/收集不靠抽卡|沒有隨機卡包/);
 
@@ -631,6 +634,10 @@ async function verifyProgress(browser,width) {
     }));
     await page.setViewportSize(viewport);
   }
+  assert.equal(await count('#bar [data-go=daily]'),0);
+  // 沒有引導欄位的舊版進度仍能直接打開每日頁。
+  await page.evaluate(()=>localStorage.setItem(Save.KEY,JSON.stringify(Save.pack(Save.fresh()))));
+  await page.reload();
   await click('#bar [data-go=daily]');
   assert.match(await page.innerText('.pack-strip'),/打完今天的每日挑戰就能開/);
   assert.equal(await count('[data-do=openPack]'),0);
@@ -1020,7 +1027,9 @@ async function verifyMemory(browser,width) {
   const partial=await get();
   assert.deepEqual([partial.mem.q,partial.pk.pt,partial.mem.v[john].ok],[[lamp,grace],0,1]);
   assert.match(await dialog(),/記住了/);
-  assert.equal(await page.evaluate(()=>trace.source.full),1);
+  assert.equal(await page.evaluate(()=>trace.source.full),0);
+  assert.match(await dialog(),/在哪一卷書/);
+  assert.ok((await page.locator('[data-do=memorySource]').allTextContents()).every(x=>!/[0-9]/.test(x)));
   await check('remembered');
   await choose('source',false);
   assert.ok((await dialog()).includes(john));
@@ -1108,6 +1117,15 @@ async function verifyMemory(browser,width) {
   assert.equal((await get()).pk.pt,2);
   assert.equal(await count('.memo-strip'),0);
 
+  await date('2027-01-02');
+  await action('Daily');
+  assert.equal(await page.evaluate(()=>trace.p.i),j);
+  await taps();
+  assert.equal(await page.evaluate(()=>trace.source.full),1);
+  assert.match(await dialog(),/經文的出處/);
+  assert.ok((await page.locator('[data-do=memorySource]').allTextContents()).every(x=>x.includes(':')));
+  await check('full-source');
+
   // 從開場直接進圖鑑的人，也能在開場複習，還原前也看得到覆蓋警告。
   const code=await page.evaluate(i=>{
     const s=Save.fresh();
@@ -1116,7 +1134,7 @@ async function verifyMemory(browser,width) {
     return Save.toCode(Save.fresh());
   },k);
   await reload();
-  await date('2027-01-02');
+  await date('2027-01-03');
   assert.equal(await count('.cover .memo-strip'),1);
   await check();
   await click('.cover [data-do=restore]');
@@ -1131,17 +1149,319 @@ async function verifyMemory(browser,width) {
   console.log(width,'出處全名、簡寫、金色記號與跨午夜同節重排通過');
 }
 
+// 只固定決勝一手和測試存檔。兌換、翻面與過關獎勵走遊戲原本的引擎。
+async function verifyMoments(browser,width) {
+  const errors=[],page=await browser.newPage({
+    viewport:{width,height:width===390?844:900},timezoneId:'Asia/Taipei',reducedMotion:'reduce'
+  });
+  page.setDefaultTimeout(12000);
+  await page.clock.setFixedTime(new Date('2027-02-12T03:00:00Z'));
+  await openLocal(page,errors);
+  const click=q=>page.locator(q).first().click(), count=q=>page.locator(q).count();
+  const get=()=>page.evaluate(()=>JSON.parse(localStorage.getItem(Save.KEY)));
+  const go=key=>click(`#bar [data-go=${key}]`);
+  const act=key=>click(`[data-do=${key}]`);
+  const failSave=()=>page.evaluate(()=>{
+    const original=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(){Storage.prototype.setItem=original;throw Error('quota')};
+  });
+  async function check(name) {
+    await page.evaluate(()=>document.fonts.ready);
+    assert.deepEqual(await page.evaluate(()=>[document.documentElement,...document.querySelectorAll(
+      'dialog[open],.scene-page,.scene-text,.look-list,.look-preview,.look-info,.sample-card,.pack-shop,.rules-page,.album-tools,.deckline .sv,.pw'
+    )].filter(el=>el.clientWidth&&el.scrollWidth>el.clientWidth+1).map(el=>el.className||el.tagName)),[],name);
+    if(name&&process.env.JF_SHOTS){
+      const dir=process.env.JF_SHOTS;
+      require('node:fs').mkdirSync(dir,{recursive:true});
+      await page.mouse.move(1,1);
+      await page.screenshot({path:path.join(dir,`${width}-${name}.jpg`),quality:91,animations:'disabled',fullPage:name==='rules'||name==='hand-first'});
+    }
+  }
+  async function seed(pt,full=false) {
+    await page.evaluate(({pt,full})=>{
+      const s=Save.fresh();
+      s.seen=1;s.snd=0;s.plays=8;s.pk.pt=pt;
+      for(let k=0;k<9;k++)s.goals[k]=[1,1,1];
+      if(full){s.own=Duel.C.map((_,i)=>i);s.heroes=Object.keys(Duel.H)}
+      localStorage.setItem(Save.KEY,JSON.stringify(Save.pack(s)));
+    },{pt,full});
+    await page.reload();
+  }
+  async function stage(k,win=true) {
+    await go('journey');
+    await click(`[data-st="${k}"]`);
+    await page.evaluate(win=>{
+      const create=Duel.create;
+      Duel.create=()=>{
+        Duel.create=create;
+        const g=create(Game.T0.me,Game.T0.foe,0,1,{fix:1});
+        g.p[0].hand=win?[46,20,36,10,15]:[20,46,36,10,15];
+        g.p[1].hand=[win?20:3];
+        g.p[1].heroes.slice(1).forEach(x=>x.out=1);
+        g.p[win?0:1].lamps=g.goal-1;
+        return g;
+      };
+    },win);
+    await click(`[data-play="${k}"]`);
+    await click('[data-h="0"]');
+    assert.equal(await count('.hand [data-light]'),k<2?5:0);
+    if(k<2)assert.ok(await page.locator('.hand .sv').evaluateAll(cards=>cards.every(c=>{
+      const on=c.querySelector('.on b'),dim=[...c.querySelectorAll('.pw .dim b')];
+      return c.querySelectorAll('.pw .on').length===1&&dim.length===3&&
+        on.closest('.on').classList.contains('k'+c.dataset.light)&&
+        dim.every(d=>d.getBoundingClientRect().height>0&&parseFloat(getComputedStyle(d).fontSize)<parseFloat(getComputedStyle(on).fontSize));
+    })));
+    await click('.hand .sv');
+  }
+  const dismiss=async()=>{
+    await click('.turn-scene .dismiss');
+    await page.locator('.turn-scene').waitFor({state:'detached'});
+  };
+  const fight=async()=>{await act('fight');await click('#ok')};
+  async function scene(id,n,shot) {
+    await page.locator(`#story[open] [data-scene="${n}"]`).waitFor();
+    const expected=await page.evaluate(({id,n})=>{
+      const card=n===3?Duel.C.find(c=>c.sig===id):MOMENTS[id][n];
+      return [Duel.H[id][n<2?'a':'b'],card.t,card.ref];
+    },{id,n});
+    assert.deepEqual(await page.locator('#story h2,#story p,#story small').allTextContents(),expected);
+    assert.equal(await count(`#story .scene-page.${id}${n<2?0:1} .actor`),1);
+    await check(shot);
+  }
+  const locked=async key=>assert.equal(await count(`[data-go=${key}]`),0);
+  const fresh=async key=>assert.equal(await count(`[data-go=${key}] .new-tab`),1);
+  for(const key of ['daily','album','deck','skills','looks'])await locked(key);
+  await go('rules');
+  assert.equal(await count('.five>div'),4);
+  assert.equal(await count('.rules-page>.why h3'),3);
+  assert.equal(await count('.rule-more[open]'),0);
+  assert.match(await page.innerText('.edition-note'),/1919/);
+  for(const key of ['backup','restore','wipe'])assert.ok(await page.isVisible(`[data-do=${key}]`));
+  await check('rules');
+  await click('.rule-more summary');
+  assert.ok((await page.innerText('.rule-more')).includes(await page.evaluate(()=>Duel.C[Save.ix('箴言 27:17')].t)));
+  await stage(0,false);
+  await page.evaluate(()=>scrollTo(0,0));
+  await check('hand-first');
+  await fight();
+  assert.equal(await count('.flip-hint'),1);
+  await dismiss();
+  await fresh('daily');await fresh('album');await locked('deck');
+  await go('album');
+  await locked('looks');await locked('skills');
+  await page.reload();
+  assert.equal(await count('#bar [data-go=album] .new-tab'),0);
+  await fresh('daily');await locked('deck');
+  await stage(0);
+  await act('fight');
+  const beforeWin=await get();
+  await failSave();
+  await click('#ok');
+  assert.equal(await count('#story[open]'),0);
+  assert.deepEqual(await get(),beforeWin);
+  await act('retryResult');
+  await scene('abraham',0,'moment-1');
+  const won=await get();
+  assert.ok(won.heroes.includes('abraham')&&won.goals[0][0]);
+  const firstRewards=await page.evaluate(()=>Game.STAGES[0].get.slice(0,2).map(Save.rf));
+  assert.ok(firstRewards.every(ref=>won.own.includes(ref)));
+  assert.equal(await count('.end'),0);
+  for(let n=1;n<=3;n++){
+    await act('nextStory');
+    await scene('abraham',n,n===3?'moment-verse':`moment-${n+1}`);
+  }
+  await click('.scene-nav [data-do=endStory]');
+  assert.equal(await count('.end'),1);
+  await fresh('deck');
+  await go('deck');
+  assert.equal(await count('#bar [data-go=deck] .new-tab'),0);
+  await stage(0);
+  await fight();
+  assert.equal(await count('.flip-hint'),0);
+  await dismiss();
+  assert.equal(await count('#story[open]'),0);
+  assert.equal(await count('.end'),1);
+
+  // 第二關在第一張跳過，第三關播到一半重整，兩者都必須保存首次獎勵。
+  for(const [k,id] of [[1,'sarah'],[2,'israel']]){
+    await stage(k);
+    await fight();await dismiss();await scene(id,0);
+    const earned=await get();
+    assert.ok(earned.heroes.includes(id)&&earned.goals[k][0]);
+    const rewards=await page.evaluate(k=>Game.STAGES[k].get.slice(0,2).map(Save.rf),k);
+    assert.ok(rewards.every(ref=>earned.own.includes(ref)));
+    if(k===1){await click('.scene-top [data-do=endStory]');assert.equal(await count('.end'),1)}
+    else{await act('nextStory');await scene(id,1)}
+    await page.reload();
+    assert.deepEqual(await get(),earned);
+  }
+  await go('album');
+  await locked('looks');await locked('skills');
+  // 新版存檔即使還在引導途中，從其他裝置還原時也應完整開放。
+  const earlyCode=await page.evaluate(()=>Save.toCode(Save.unpack(JSON.parse(localStorage.getItem(Save.KEY)))));
+  await go('daily');
+  // 預先排入一包額外包，實際開到重複的經文後才解鎖。
+  await page.evaluate(()=>{
+    const s=Save.unpack(JSON.parse(localStorage.getItem(Save.KEY)));
+    Pack.bonus(s);
+    localStorage.setItem(Save.KEY,JSON.stringify(Save.pack(s)));
+  });
+  await page.reload();
+  await page.evaluate(()=>{
+    const open=Pack.open;
+    Pack.open=(s,d)=>open(s,d,()=>0);
+  });
+  await act('openPack');
+  await act('leavePack');
+  await go('album');
+  await fresh('looks');await fresh('skills');
+  await click('[data-go=looks]');
+  await go('album');
+  assert.equal(await count('[data-go=looks] .new-tab'),0);
+  console.log(width,'新分頁、規則、手牌、翻面提示、首次過關、略過與重整通過');
+
+  await go('rules');
+  await act('wipe');await act('wipe');
+  await click('.cover [data-do=restore]');
+  await page.fill('#restore-code',earlyCode);
+  await act('previewCode');await act('confirmRestore');
+  await page.reload();
+  await go('album');
+  for(const key of ['daily','album','deck','skills','looks'])assert.ok(await count(`[data-go=${key}]`));
+  assert.equal(await count('.new-tab'),0);
+
+  // 舊存檔即使沒點數，仍有所有頁面。兌換限制由引擎決定。
+  const wallet=async()=>{
+    await go('album');await click('.skill-link');
+  };
+  await seed(0);await wallet();
+  assert.ok(await page.isDisabled('[data-do=buyPack]'));
+  assert.match(await page.innerText('.pack-shop'),/不足/);
+  await seed(90,true);await wallet();
+  assert.ok(await page.isDisabled('[data-do=buyPack]'));
+  assert.match(await page.innerText('.pack-shop'),/收齊/);
+  await seed(90);await wallet();
+  const old=await get();
+  await act('buyPack');await failSave();await act('confirmPack');
+  assert.match(await page.innerText('#pack-panel'),/無法儲存/);
+  assert.deepEqual(await get(),old);
+  await act('leavePack');await act('buyPack');await act('confirmPack');
+  const bought=await get();
+  assert.deepEqual([bought.pk.pt,bought.pk.bd,bought.pk.x],[old.pk.pt-await page.evaluate(()=>Pack.BUY),'2027-02-12',1]);
+  await check('pack-buy');
+  await page.reload();
+  assert.deepEqual(await get(),bought);
+  assert.equal(await count('.pack-strip [data-do=openPack]'),1);
+  await wallet();
+  assert.ok(await page.isDisabled('[data-do=buyPack]'));
+  await page.clock.setFixedTime(new Date('2027-02-13T03:00:00Z'));
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  assert.ok(await page.isEnabled('[data-do=buyPack]'));
+  await go('album');await click('[data-go=looks]');
+  const products=await page.evaluate(()=>Object.entries(Look.LOOKS));
+  assert.equal(products.length,11);
+  let current;
+  for(const [id,item] of products){
+    if(item.slot!==current){
+      await click(`[data-slot=${item.slot}]`);
+      current=item.slot;
+    }
+    await click(`.look-list [data-look=${id}]`);
+    assert.equal(await page.innerText('.look-info h2'),item.n);
+    assert.equal(await page.innerText('.look-info span'),item.ref);
+    assert.equal(await count(`.preview-art [data-${item.slot}=${id}]`),1);
+    const before=await get();
+    if(id==='olive'){
+      await act('buyLook');await failSave();await act('confirmLook');
+      assert.deepEqual(await get(),before);
+      assert.match(await page.innerText('#pack-panel'),/無法儲存/);
+      await act('leavePack');
+    }
+    await page.evaluate(()=>scrollTo(0,0));
+    await check(['olive','bush','rainbow'].includes(id)?'look-'+item.slot:null);
+    await act('buyLook');await act('confirmLook');
+    const after=await get();
+    assert.equal(after.pk.pt,before.pk.pt-item.cost);
+    assert.equal(after.look.on[item.slot],id);
+    assert.ok(after.look.own.includes(id));
+    await act('wearLook');
+    assert.equal((await get()).look.on[item.slot],null);
+    await act('wearLook');
+    assert.deepEqual(await get(),after);
+  }
+  const saved=await get();
+  const on=saved.look.on;
+  await page.reload();
+  assert.deepEqual(await get(),saved);
+  await go('album');
+  assert.ok(await count(`.vc [data-frame=${on.frame}]`));
+  await click('[data-hd=peter]');
+  assert.equal(await count(`#dlg [data-base=${on.base}]`),1);
+  await click('#dlg [data-do=close]');
+  await go('rules');
+  await act('backup');
+  const code=await page.inputValue('#backup-code');
+  await act('cancelProgress');
+  await act('wipe');await act('wipe');
+  await locked('album');
+  await click('.cover [data-do=restore]');
+  await page.fill('#restore-code',code);
+  await act('previewCode');await act('confirmRestore');
+  assert.deepEqual((await get()).look,saved.look);
+  assert.equal(await count('#bar .new-tab'),0);
+  await stage(0,false);
+  assert.equal(await count(`.field .left [data-base=${on.base}]`),1);
+  assert.equal(await count('.field .right [data-base],.theirteam [data-frame]'),0);
+  assert.equal(await count(`.hand [data-frame=${on.frame}]`),5);
+  assert.equal(await count('.hand .sv[aria-pressed=true] .card-trim:visible'),0);
+  await check();
+  await fight();
+  assert.equal(await count(`.turn-art [data-turn=${on.turn}]`),1);
+  assert.equal(await page.locator('.turn-art [data-turn] svg').evaluate(el=>getComputedStyle(el).animationName),'none');
+  await check('turn-look');
+  await dismiss();
+  await stage(9);
+  await fight();
+  assert.equal(await count('.turn-art [data-turn],.turn-art [data-base]'),0);
+  await dismiss();
+  await scene('paul',0);
+  await click('.scene-top [data-do=endStory]');
+  assert.equal((await get()).goals[9][0],1);
+  console.log(width,'額外卡包限制、11 款預覽與套用、備份、自己與對手的外觀、第十關保羅通過');
+
+  // 圖鑑逐一重看，不改存檔，三幕和本命經文連同出處都逐字比對。
+  await seed(0,true);
+  await go('album');
+  const unmoved=await get();
+  for(const id of await page.evaluate(()=>Object.keys(MOMENTS))){
+    await page.evaluate(id=>{
+      document.querySelector(`[data-hd="${id}"]`).click();
+      document.querySelector('[data-do=replayStory]').click();
+    },id);
+    for(let n=0;n<4;n++){
+      await scene(id,n);
+      await page.evaluate(()=>document.querySelector('.scene-nav button').click());
+    }
+    await page.evaluate(()=>document.querySelector('#dlg').close());
+  }
+  assert.deepEqual(await get(),unmoved);
+  await page.close();
+  assert.deepEqual(errors,[]);
+  console.log(width,'12 位人物的三幕原文、出處與 1919 年和合本本命經文通過');
+}
+
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
   try {
     for(const width of [390,1200]){
+      await verifyMoments(browser,width);
       await verifyMemory(browser,width);
       await verifyProgress(browser,width);
       const page=await browser.newPage({viewport:{width,height:width===390?844:900},timezoneId:'Asia/Taipei'});
       page.setDefaultTimeout(10000);
       await verify(page);
       await page.close();
-      console.log(width,'前三批介面與第四批背經、複習通過。');
+      console.log(width,'第一至四批介面全數通過。');
     }
   } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

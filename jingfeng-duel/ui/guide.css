@@ -1,0 +1,39 @@
+/* 第一、二關標出引擎這張手牌實際採用的光，仍可讀到其餘三個值。 */
+.deckline .hand .sv[data-light] .pw>.dim{opacity:.78;background:#141d2c;color:#d8e0ee}
+.deckline .hand .sv[data-light] .pw>.dim b{font-size:17px;font-weight:650}
+.deckline .hand .sv[data-light] .pw>.on b{font-size:30px}
+.deckline .hand .sv[data-light] .pw>.on{background:linear-gradient(140deg,var(--k),var(--d));box-shadow:inset 0 0 0 2px var(--light)}
+.turn-copy .flip-hint{color:var(--golden);font-size:clamp(17px,2vw,23px);font-weight:750;margin:8px 0}
+.new-tab{display:inline-grid;place-items:center;min-width:20px;height:20px;font:850 13px/1 var(--ming);color:#11180a;background:var(--accent);border-radius:3px;letter-spacing:0;vertical-align:top;margin-left:5px}
+.bar .new-tab{position:absolute;top:3px;right:-10px}
+.rules-page .five{counter-reset:steps}
+.rules-page .five>div{position:relative;padding:20px 18px;background:linear-gradient(133deg,#192941,#121a2b);color:inherit}
+.rules-page .five>div:nth-child(4){background:linear-gradient(115deg,#272745,#191e37)}
+.rules-page .five b,.rules-page .five>div:nth-child(4) b{font:850 23px/1.3 var(--ming);color:var(--ink)}
+.rules-page .five b:before{counter-increment:steps;content:"0" counter(steps);color:var(--accent);font:800 18px Ox;margin-right:12px}
+.rules-page .five p,.rules-page .why p{margin:6px 0 0;line-height:1.55}
+.rules-page .mt{margin-top:24px}
+.rule-more{margin:20px 0 0;border-block:1px solid var(--line)}
+.rule-more[open]{padding-bottom:18px}
+.rule-more summary{cursor:pointer;min-height:52px;font-size:19px;font-weight:750;padding:10px 0;color:var(--accent)}
+.edition-note{color:var(--soft);margin:14px 0;line-height:1.45}
+.edition-note small{font-size:15px}
+@media(max-width:900px){
+ .bar .new-tab{right:-5px;top:0;min-width:16px;height:16px;font-size:12px}
+ .deckline .hand .sv[data-light] .pw>.dim b{font-size:16px}
+ .deckline .hand .sv[data-light] .pw>.on b{font-size:25px}
+}
+@media(max-width:680px){
+ .bar:has([data-go=journey]):not(:has([data-go=daily])) [data-go]:not(.bd){grid-column:span 2}
+ .bar:has([data-go=daily]):not(:has([data-go=deck])){grid-template-columns:repeat(5,1fr)}
+ .bar:has([data-go=daily]):not(:has([data-go=deck])) .bd{grid-column:1/4}
+ .bar:has([data-go=daily]):not(:has([data-go=deck])) .snd{grid-column:4/6}
+ .rules-page .five{display:grid;grid-template-columns:1fr;gap:1px;margin:15px 0}
+ .rules-page .five>div{display:grid;grid-template-columns:auto 1fr;gap:12px;padding:12px}
+ .rules-page .five b,.rules-page .five>div:nth-child(4) b{font-size:18px;min-width:58px}
+ .rules-page .five b:before{display:block;font-size:15px;margin-bottom:3px}
+ .rules-page .five p{margin:0;font-size:16px}
+ .rules-page .why h3{font-size:18px}
+ .rules-page .why>div{padding:12px}
+ .rules-page .why{gap:7px}
+}

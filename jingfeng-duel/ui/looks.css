@@ -1,0 +1,114 @@
+/* 以卡緣與底座做裝飾，不覆寫選牌的色彩及光的狀態。 */
+[data-art=olive]{color:#c1f998}
+[data-art=lamp],[data-art=dawn]{color:#ffb75d}
+[data-art=scroll],[data-art=harvest]{color:#ffe499}
+[data-art=stars],[data-art=rock]{color:#c7adff}
+[data-art=water],[data-art=wind]{color:#83edff}
+[data-art=bush]{color:#ff8751}
+[data-art=rainbow]{color:#ffa5db}
+.vc:has(.card-trim),.sample-card{position:relative}
+.card-trim{position:absolute;pointer-events:none;inset:2px;border-radius:4px;border:1px solid var(--rim);z-index:3;
+  box-shadow:inset 0 0 6px color-mix(in srgb,var(--rim),transparent 65%);color:var(--rim)}
+[data-frame=olive]{--rim:#b7e782}
+[data-frame=lamp]{--rim:#ef9b3c;border-bottom-width:2px}
+[data-frame=scroll]{--rim:#ebcd8b;border-block:3px double var(--rim)}
+[data-frame=stars]{--rim:#b998ff;border-inline-style:dotted}
+.card-trim .motif{position:absolute;width:24px;right:5px;top:-1px;filter:drop-shadow(0 0 4px currentColor)}
+.card-trim .motif+svg{right:auto;top:auto;left:4px;bottom:-1px;transform:rotate(180deg)}
+.deckline .sv .card-trim{inset:1px}
+.deckline .sv .card-trim .motif,.squads .card-trim .motif{display:none}
+.deckline .sv .card-trim:before,.deckline .sv .card-trim:after{content:"";position:absolute;left:15%;top:-1px;background:var(--rim);width:32%;height:3px;
+  transform:skewX(-30deg);box-shadow:0 0 7px currentColor}
+.deckline .sv .card-trim:after{left:48%;top:auto;bottom:-1px}
+.deckline .sv:is([aria-pressed=true],.hint) .card-trim,.hc[aria-pressed=true] .card-trim{visibility:hidden}
+.vc .card-trim .motif:first-child,.hc .card-trim .motif+svg{display:none}
+.vc .card-trim .motif+svg{left:auto;right:4px;bottom:4px;transform:none;width:20px}
+.hc .card-trim .motif{top:6px;width:18px}
+.suit [data-base]{position:absolute;top:80%;width:118%;left:50%;transform:translate(-50%,-50%);pointer-events:none}
+.suit [data-base] svg{display:block;width:100%;filter:drop-shadow(0 0 6px currentColor)}
+.suit:has([data-base]) .orbit{visibility:hidden}
+[data-turn]{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;pointer-events:none}
+[data-turn] svg{position:absolute;width:115%;max-height:118%;filter:drop-shadow(0 0 8px currentColor)}
+[data-turn=dawn]{background:radial-gradient(ellipse at center,#ffdf7ca6,transparent 66%)}
+[data-turn=rainbow] svg{filter:drop-shadow(0 0 6px #c9d4ff);transform:rotate(8deg)}
+[data-turn=wind] svg{opacity:.76}
+@media(prefers-reduced-motion:no-preference){
+  [data-turn] svg{animation:light-rays 1.35s ease-out both}
+  [data-turn=rainbow] svg{animation-name:prism}
+  [data-turn=wind] svg{animation-name:sweep}
+  .turn-scene [data-turn] svg{animation-delay:.24s}
+  .purchased .foil{animation:unseal .5s ease-out}
+  @keyframes light-rays{from{opacity:0;transform:scale(.15) rotate(-30deg)}60%{opacity:1;filter:brightness(2)}}
+  @keyframes prism{from{transform:rotate(-130deg) scale(.48);opacity:0}}
+  @keyframes sweep{from{stroke-dashoffset:480;opacity:0;transform:translate(-30%,25%)}}
+  @keyframes unseal{from{opacity:0;transform:translateY(24px) rotate(-8deg)}}
+}
+.pack-shop{margin:20px 0;display:flex;align-items:center;gap:20px;padding:14px 22px;background:linear-gradient(115deg,#223757,#101727 64%);border:1px solid #87c2ff66;border-radius:6px}
+.pack-shop .foil{height:90px;transform:rotate(-9deg)}
+.pack-shop h2{font-size:23px}
+.pack-shop p{margin:5px 0 0;color:#d8e5ff}
+.pack-shop .btn{margin-left:auto;flex:none}
+.purchased .foil{height:164px;filter:drop-shadow(0 9px 18px #5e92d577)}
+.album-tools{display:flex;gap:12px;margin:16px 0}
+.album-tools .skill-link{flex:1;margin:0}
+.look-link{display:flex;align-items:center;justify-content:center;gap:14px;border:1px solid #9686bf74;background:linear-gradient(125deg,#322949,#171830);padding:14px 28px;font-size:20px;border-radius:6px}
+.look-link:hover{border-color:var(--accent)}
+.look-link .motif{width:34px}
+.look-tabs{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line);margin:20px 0}
+.look-tabs button{min-height:48px;font-size:19px;font-weight:700;color:var(--soft);border-bottom:3px solid transparent}
+.look-tabs [aria-pressed=true]{color:var(--accent);border-color:currentColor}
+.look-grid{display:grid;grid-template-columns:1.45fr 1fr;gap:22px}
+.look-preview{isolation:isolate;overflow:hidden;position:relative;background:#111929;border:1px solid #778bb358;border-radius:8px}
+.look-preview>.realm{z-index:-2}
+.look-preview:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(120deg,#071123a6,#08112422),linear-gradient(transparent 46%,#050916 88%)}
+.preview-art{height:clamp(340px,46svh,504px);display:grid;place-items:center}
+.sample-card{width:min(76%,300px);overflow:hidden;background:linear-gradient(155deg,#303958,#0c1220 70%);border-radius:9px;
+  padding:20px;box-shadow:0 18px 34px #020817ca;transform:rotate(-4deg)}
+.sample-card .vimage{margin:0 0 12px;height:clamp(85px,13svh,134px)}
+.sample-card p{margin:.35em 0;font:650 23px/1.5 var(--kai)}
+.sample-card .card-trim{border-width:3px;inset:3px}
+.sample-card .card-trim .motif+svg{top:0;bottom:auto;transform:none}
+.sample-card .motif{background:#0b1225;border-radius:50%;width:35px;padding:3px}
+.look-info{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:17px 22px;background:#070c18ab;border-top:1px solid var(--line)}
+.look-info h2{font-size:clamp(24px,3vw,35px)}
+.look-info span{color:#d8e3f9}
+.look-list{display:flex;flex-direction:column;gap:10px}
+.look-list button{display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center;text-align:left;padding:16px;border:1px solid #44526b;background:#11192b;border-radius:5px}
+.look-list button:hover{background:#18233a}
+.look-list button[aria-pressed=true]{border-color:var(--accent);background:linear-gradient(105deg,#283427,#131c28);box-shadow:inset 3px 0 var(--accent)}
+.look-list .motif{width:44px}
+.look-list b{font-size:21px}
+.look-list small{display:block;font-size:15px;color:var(--soft)}
+.look-list strong{color:var(--accent);font-size:16px}
+.look-list p{color:var(--golden);margin:0}
+@media(max-width:760px){
+ .album-tools{display:grid;gap:8px}
+ .look-link{justify-content:start;padding:9px 12px;gap:10px;font-size:18px}
+ .look-link .ui{margin-left:auto}
+ .pack-shop{display:grid;grid-template-columns:60px 1fr;padding:13px;gap:8px 14px}
+ .pack-shop .foil{height:76px;grid-row:1/3}
+ .pack-shop .btn{margin:0}
+ .pack-shop p{font-size:15px}
+ .looks.skills{padding-top:12px}
+ .looks h1{margin-bottom:6px}
+ .looks>p{font-size:15px;line-height:1.5}
+ .looks .skill-top{margin:0}
+ .look-grid{grid-template-columns:1fr;gap:12px}
+ .look-tabs{margin:4px 0 12px}
+ .look-tabs button{font-size:16px}
+ .preview-art{height:clamp(242px,33svh,320px)}
+ .sample-card{padding:12px 16px;width:222px;transform:rotate(-3deg)}
+ .sample-card .vimage{height:54px;margin-bottom:3px}
+ .sample-card .motif{width:27px}
+ .sample-card p{font-size:19px;line-height:1.4;margin:3px 0}
+ .sample-card .pw{margin:5px 0}
+ .sample-card .pw b{font-size:21px}
+ .look-info{padding:10px 13px}
+ .look-info span{font-size:15px}
+ .look-info h2{font-size:22px}
+ .look-list{gap:7px}
+ .look-list button{padding:8px 12px;gap:10px}
+ .look-list .motif{width:32px}
+ .look-list b{font-size:18px}
+ .look-list small{font-size:14px}
+}
