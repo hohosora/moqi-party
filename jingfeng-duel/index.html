@@ -80,8 +80,8 @@ select{min-height:50px;padding:0 12px;border-radius:10px;border:2px solid var(--
 .hand{grid-template-columns:minmax(0,1fr);gap:8px}.hand .sv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;padding:8px 10px;align-items:center}.hand .sv .r{grid-column:2}.hand .sv .vt{grid-column:2;font-size:17px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.hand .sv .pw{grid-row:1/3;grid-column:1;margin:0;display:flex;gap:7px}.hand .sv .pw>span{width:52px}.hand .sv .pw .dim{display:none}.hand .sv .pw .on{box-shadow:none}
 .hand .sv[aria-pressed=true] .vt{-webkit-line-clamp:9;font-size:19px}.hand.all .sv{display:block}.hand.all .sv .vt{-webkit-line-clamp:1}.hand.all .sv[aria-pressed=true] .vt{-webkit-line-clamp:9}.hand.all .sv .pw{display:grid;gap:5px;margin-top:5px}.hand.all .sv .pw>span{width:auto;display:flex;justify-content:center;align-items:center;gap:6px;padding:4px 2px}.hand.all .sv .pw .dim{display:flex}.hand.all .sv .pw i{margin:0}.hand.all .sv .pw b{font-size:22px}.act .btn{width:100%;min-height:56px;font-size:20px}.pt b{font-size:60px}.duo .sv{padding:10px 11px}.duo .sv .vt{font-size:17px}.duo .pw{gap:3px}.duo .pw svg{display:none}.duo .pw b{font-size:24px}.fl{grid-template-columns:minmax(0,104px) minmax(0,1fr)}.fl .act{position:static}.gift{grid-template-columns:minmax(0,120px) minmax(0,1fr);gap:12px}}
 @media(prefers-reduced-motion:reduce){*,*:before{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important}}
-@font-face{font-family:Hei;src:url("assets/hei-03c98f3c39.woff") format('woff');font-weight:200 900}
-@font-face{font-family:Sung;src:url("assets/sung-cc2d98c22c.woff") format('woff');font-weight:200 900}
+@font-face{font-family:Hei;src:url("assets/hei-07beac5341.woff") format('woff');font-weight:200 900}
+@font-face{font-family:Sung;src:url("assets/sung-948ed2573c.woff") format('woff');font-weight:200 900}
 @font-face{font-family:Ox;src:url("assets/ox-c7459e8ddb.woff") format('woff');font-weight:200 800}
 @font-face{font-family:Wide;src:url("assets/wide-7dcb95d268.woff") format('woff');font-weight:200 900}
 :root{color-scheme:dark;--bg:#080b14;--line:#cad7ff30;--night:#090d1a;--panel:#151b2a;--ink:#f7f8ff;--soft:#b6c1dc;--red:#fe927e;--blue:#364cc0;--accent:#cffe31;--gold:var(--accent);--dkgold:#0a0f00;--kai:Sung,"Songti TC",serif;--ming:Hei,"PingFang TC","Microsoft JhengHei",sans-serif;--golden:#ffd47c;--gutter:clamp(18px,3.2vw,82px);--nav:64px;--cut:polygon(11px 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%,0 100%,0 11px)}
@@ -439,21 +439,28 @@ button.suit:not(:disabled):hover .person{translate:0 -1.3%}
 <link rel="stylesheet" href="ui/packs.css?v=2">
 <link rel="stylesheet" href="ui/progress.css?v=1">
 <link rel="stylesheet" href="ui/memory.css?v=1">
+<link rel="stylesheet" href="ui/looks.css?v=1">
+<link rel="stylesheet" href="ui/story.css?v=1">
+<link rel="stylesheet" href="ui/guide.css?v=1">
 </head><body>
 <nav class="bar" id="bar" aria-label="主選單"></nav><main id="app"></main><dialog id="dlg" aria-label="卡片"></dialog>
+<dialog id="story" aria-labelledby="scene-title"></dialog>
 <dialog id="progress" aria-labelledby="progress-title"></dialog>
 <dialog id="pack-panel" aria-label="卡包與錦囊"></dialog>
 <script src="data/cards.js"></script>
 <script src="data/phrases.js"></script>
+<script src="data/moments.js"></script>
 <script src="engine/duel.js"></script>
 <script src="engine/game.js"></script>
 <script src="engine/pack.js"></script>
 <script src="engine/memo.js"></script>
 <script src="engine/look.js"></script>
 <script src="engine/save.js"></script>
-<script src="ui/packs.js?v=3"></script>
+<script src="ui/packs.js?v=4"></script>
+<script src="ui/looks.js?v=1"></script>
+<script src="ui/story.js?v=1"></script>
 <script src="ui/progress.js?v=2"></script>
-<script src="ui/memory.js?v=1"></script>
+<script src="ui/memory.js?v=2"></script>
 <script>const Art=(()=>{
 const TC=[],TD=[],TL=[];
 const portrait=(id,up)=>`<span aria-hidden="true" class="bust ${id} ${id}${+!!up}"><span class="actor"></span></span>`;
@@ -471,17 +478,17 @@ const $=s=>document.querySelector(s),{H,C,star}=Duel,LT=LIGHTS,{badge,nums}=Art,
 const app=$('#app'),dlg=$('#dlg'),ix=r=>C.findIndex(c=>c.ref===r),rf=i=>C[i].ref,pick=a=>a[Math.floor(Math.random()*a.length)];
 const pl1=s=>s.replace('＋1','<span style="white-space:nowrap">＋1</span>');
 const wsH=(h,up)=>`<span class="ws">${h.l.slice(0,up?2:1).map(badge).join('')}</span>`;
-const hero=(id,up,o={})=>{const h=H[id],T=o.tag||'div';return `<${T} class="hc k${h.l[0]} ${up?'up':''} ${o.cls||''}" ${o.at||''}><b class="n">${up?h.b:h.a}</b>${Art.portrait(id,up,h.l[0])}${o.lock?'':wsH(h,up)}${o.small?`<small>${pl1(o.small)}</small>`:''}</${T}>`};
+const hero=(id,up,o={})=>{const h=H[id],T=o.tag||'div';return `<${T} class="hc k${h.l[0]} ${up?'up':''} ${o.cls||''}" ${o.at||''}>${o.mine?looks.trim():''}<b class="n">${up?h.b:h.a}</b>${Art.portrait(id,up,h.l[0])}${o.lock?'':wsH(h,up)}${o.small?`<small>${pl1(o.small)}</small>`:''}</${T}>`};
 const ME='#ffcf4d',FOE='#cfd6f5';
 const flame=(c,cls='')=>`<i class="beacon ${cls} ${cls==='off'||!c?'cold':c===FOE?'ice':'lit'}" aria-hidden="true"></i>`;
 const stand=(a,b,o={})=>`<span class="array" role="img" aria-label="${o.say||`你 ${a} 盞，對手 ${b} 盞`}">${Array.from({length:o.n||7},(_,i)=>`<span>${flame(o.lit?o.lit[i]:i<a?ME:i>=(o.n||7)-b?FOE:null,i===o.nw?'spark':'')}${o.lab?`<small>${o.lab[i]}</small>`:''}</span>`).join('')}</span>`;
 const tag=x=>x.id+' '+x.id+(+!!x.up);
 const realm=(x,s='')=>`<span aria-hidden="true" class="realm ${tag(x)} ${s}"></span>`;
-const suit=(x,s='',button=true)=>{
+const suit=(x,s='',button=true,base=null)=>{
  const h=H[x.id],name=x.up?h.b:h.a,prefix=x.id==='joseph'?name.slice(0,-2):x.id==='john'?name.slice(0,-2):name==='牧童大衛'?'牧童':'',tail=name.slice(prefix.length);
  return `<${button?'button':'span'} class="suit ${tag(x)} ${s}" ${button?`data-see="${x.id}" data-u="${+!!x.up}" aria-label="查看${name}的人物卡"`:'aria-hidden="true"'}>
  <span class="token">${Art.portrait(x.id,x.up)}<span class="floorname len${tail.length}"><small>${prefix}</small>${tail}</span></span>
- <span class="orbit"></span><span class="sole"></span><span class="actor person"></span></${button?'button':'span'}>`;
+ <span class="orbit"></span><span class="sole"></span>${looks.base(base)}<span class="actor person"></span></${button?'button':'span'}>`;
 };
 const glyphs={arrow:'M5 12h14m-7-7 7 7-7 7',book:'M12 6c-3-2-6-2-10-2v14c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2v14',close:'M5 5l14 14M19 5 5 19',sound:'M11 4 5 9H2v6h3l6 5ZM15 8q4 4 0 8M18 5q7 7 0 14',mute:'M11 4 5 9H2v6h3l6 5ZM16 9l6 6m0-6-6 6',exit:'M12 4H4v16h8M8 12h14m-5-5 5 5-5 5',duel:'M3 2l4 1 13 13-4 4L3 7ZM14 22l8-8M18 18l4 4M3 21l6-6M2 14l8 8M15 8l4-4 3-1-1 4-4 4'};
 const ui=k=>`<svg class="ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${glyphs[k]}"/></svg>`;
@@ -502,20 +509,27 @@ const cover=()=>{
  <div class="colophon"><span class="slits"></span>聖經經文對戰 <i></i> ${LT.map((_,k)=>badge(k)).join('')} <i></i> <span class="edition">和合本</span></div></section>`
 }
 const preTeams=()=>{
- const block=(k,side)=>{
+ const block=(k,side,mine=false)=>{
  const ids=k==='my'?S.deck.heroes:k==='s'||k==='r'?null:Duel.starter(+k).heroes;
- return `<div><h3>${side}</h3><div class="trio">${ids?ids.map(id=>hero(id,0,{tag:'button',at:`data-see="${id}" data-u="0"`})).join(''):[0,1,2].map(()=>'<span class="mystery">?</span>').join('')}</div></div>`;
+ return `<div><h3>${side}</h3><div class="trio">${ids?ids.map(id=>hero(id,0,{mine,tag:'button',at:`data-see="${id}" data-u="0"`})).join(''):[0,1,2].map(()=>'<span class="mystery">?</span>').join('')}</div></div>`;
  };
- return block(fr.me,'你的人物')+'<em class="versus">VS</em>'+block(fr.foe,'對手')
+ return block(fr.me,'你的人物',true)+'<em class="versus">VS</em>'+block(fr.foe,'對手')
 };
 
 /* 進度：只存在這台裝置 */
-const fresh=Save.fresh;
+// 只有新建或清除後的進度帶引導紀錄，舊存檔及還原的備份不限分頁。
+const fresh=()=>({...Save.fresh(),tour:{}});
 let S=fresh();
 const pack=()=>Save.pack(S),unpack=Save.unpack;
 const legal=G.legal;
 function save(next=S){
-  try{localStorage.setItem(Save.KEY,JSON.stringify(Save.pack(next)));return true}
+  try{
+    const firstPoint=next.tour&&!next.tour.points&&next.pk.pt>0;
+    const saved=firstPoint?{...next,tour:{...next.tour,points:true}}:next;
+    localStorage.setItem(Save.KEY,JSON.stringify(Save.pack(saved)));
+    if(firstPoint)next.tour=saved.tour;
+    return true
+  }
   catch{return false}
 }
 const done=k=>!!S.goals[k]?.[0],stageNo=()=>{const k=G.STAGES.findIndex((_,k)=>!done(k));return k<0?10:k};
@@ -533,18 +547,35 @@ const speak=t=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtteranc
 /* 換頁 */
 let view='home',B=null,arg=null;
 const TABS=[['free','對戰'],['journey','旅程'],['daily','每日'],['album','圖鑑'],['deck','組牌'],['rules','規則']];
-const packs=packInterface({state:()=>S,battle:()=>B,save,paint,refreshChoice,realm,suit,wsH,verseImage:i=>verseImage(i),ui});
+function unlocked(key) {
+  if(!S.tour)return true;
+  if(key==='daily'||key==='album')return !!S.tour.played;
+  if(key==='deck')return done(0);
+  if(key==='skills'||key==='looks')return !!S.tour.points;
+  return true;
+}
+const isNewTab=key=>S.tour&&['daily','album','deck','skills','looks'].includes(key)&&unlocked(key)&&!S.tour[key];
+const newLabel=key=>isNewTab(key)?'<em class="new-tab">新</em>':'';
+const packs=packInterface({state:()=>S,unlocked,newLabel,battle:()=>B,save,paint,refreshChoice,realm,suit,wsH,verseImage:i=>verseImage(i),ui});
 const memory=memoryInterface({state:()=>S,save,paint,tick:packs.tick,dlg,verseImage:i=>verseImage(i),realm,ui,sfx});
-const V={skills:packs.skills};
-function nav(v,a){$('#pack-panel').close();if(dlg.open)dlg.close();view=v;arg=a??null;paint();scrollTo(0,0);app.querySelector('h1')?.focus({preventScroll:true})}
-function paint(){document.body.dataset.view=view;document.body.classList.toggle('fight',view==='play'&&!!B&&B.ph!=='over');$('#bar').innerHTML=`<button class="bd" data-go="home"><svg viewBox="0 0 56 54" aria-hidden="true"><path d="M1 10l21 11 6-9 6 3-12 17L1 19zM54 3 40 25 29 31 39 15ZM6 27l13 8-5 7-13-9zM49 22 33 43l-19 8 13-17Z" fill="currentColor"/><path d="m29 0 1.6 6L37 7.5l-6.6 1.6L29 15l-1.5-5.9-6.8-1.6L27.5 6z" fill="white"/></svg><span>經鋒相對</span></button>${TABS.map(([k,t])=>`<button data-go="${k}" ${(view===k||view==='skills'&&k==='album'||view==='play'&&B&&B.ph!=='over'&&k==='free')?'aria-current="page"':''}>${t}</button>`).join('')}<button class="snd" title="音效" data-do="snd"  aria-pressed="${!!S.snd}">${ui(S.snd?'sound':'mute')}<span>音效${S.snd?'開':'關'}</span></button>${document.fullscreenEnabled?'<button title="切換全螢幕" aria-label="切換全螢幕" class="screen" data-do="fullscreen"><svg class="ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10V3h7m4 0h7v7M3 14v7h7m4 0h7v-7"/></svg></button>':''}`;app.innerHTML=(B&&B.ph!=='over'&&view!=='play'?`<div class="back"><span>${B.title}還沒打完</span><button class="btn" data-go="play">回到對戰</button></div>`:'')+V[view]();app.querySelector('h1')?.setAttribute('tabindex','-1')}
+const looks=lookInterface({state:()=>S,packs,paint,realm,suit,ui,verseImage:i=>verseImage(i),nums,newLabel});
+const story=storyInterface({realm,ui});
+const V={skills:packs.skills,looks:looks.looks};
+function nav(v,a){
+  if(!unlocked(v))return;
+  if(isNewTab(v)){
+    const next={...S,tour:{...S.tour,[v]:true}};
+    if(save(next))S.tour=next.tour;
+  }
+  $('#pack-panel').close();if(dlg.open)dlg.close();view=v;arg=a??null;paint();scrollTo(0,0);app.querySelector('h1')?.focus({preventScroll:true})}
+function paint(){document.body.dataset.view=view;document.body.classList.toggle('fight',view==='play'&&!!B&&B.ph!=='over');$('#bar').innerHTML=`<button class="bd" data-go="home"><svg viewBox="0 0 56 54" aria-hidden="true"><path d="M1 10l21 11 6-9 6 3-12 17L1 19zM54 3 40 25 29 31 39 15ZM6 27l13 8-5 7-13-9zM49 22 33 43l-19 8 13-17Z" fill="currentColor"/><path d="m29 0 1.6 6L37 7.5l-6.6 1.6L29 15l-1.5-5.9-6.8-1.6L27.5 6z" fill="white"/></svg><span>經鋒相對</span></button>${TABS.filter(([k])=>unlocked(k)).map(([k,t])=>`<button data-go="${k}" ${(view===k||['skills','looks'].includes(view)&&k==='album'||view==='play'&&B&&B.ph!=='over'&&k==='free')?'aria-current="page"':''}>${t}${newLabel(k)}</button>`).join('')}<button class="snd" title="音效" data-do="snd"  aria-pressed="${!!S.snd}">${ui(S.snd?'sound':'mute')}<span>音效${S.snd?'開':'關'}</span></button>${document.fullscreenEnabled?'<button title="切換全螢幕" aria-label="切換全螢幕" class="screen" data-do="fullscreen"><svg class="ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10V3h7m4 0h7v7M3 14v7h7m4 0h7v-7"/></svg></button>':''}`;app.innerHTML=(B&&B.ph!=='over'&&view!=='play'?`<div class="back"><span>${B.title}還沒打完</span><button class="btn" data-go="play">回到對戰</button></div>`:'')+V[view]();app.querySelector('h1')?.setAttribute('tabindex','-1')}
 
 /* 首頁 */
 const crown=(alt='已得到皇冠')=>`<img class="crown" alt="${alt}" src="assets/crown.svg" width="160" height="128">`;
 const goals=k=>`<span class="gl" role="img" aria-label="完成 ${(S.goals[k]||[]).filter(Boolean).length} 個目標，共 3 個">${[0,1,2].map(i=>flame('#e0a11f',S.goals[k]?.[i]?'':'off')).join('')}</span>`;
 const weekStand=()=>{const d=G.week(new Date()),l=d.map(x=>!!S.days[x]);return stand(0,0,{lit:l,lab:[...'日一二三四五六'],say:`這週點亮 ${l.filter(Boolean).length} 盞燈`})};
 V.home=()=>{
-  if(!S.seen){packs.tick();return cover()}
+  if(!S.seen||!unlocked('daily')){packs.tick();return cover()}
   const k=stageNo(),s=G.STAGES[k],t=G.ymd(new Date()),dn=S.days[t];
   return `<div class="w"><h1>${S.plays>1?'歡迎回來':'旅程開始了'}</h1>${packs.banner()}${memory.banner()}<div class="two" style="margin-top:18px"><section class="now j">${s?`<div class="md" style="width:100%;height:auto;aspect-ratio:1">${Art.portrait(s.id,1,H[s.id].l[0])}</div><div><h2>第 ${k+1} 關<br>${s.name}</h2><p>${k<9?`打贏這關，${H[s.id].b}就加入你。`:'最後一關，對手是保羅。'}</p><button class="btn" data-st="${k}">繼續旅程</button></div>`:`<div class="md" style="width:100%;height:auto;aspect-ratio:1">${Art.portrait('paul',1,3)}</div><div><h2>十關都走完了</h2><p>還有 ${3*G.STAGES.length-Object.values(S.goals).flat().filter(Boolean).length} 個目標沒完成。</p><button class="btn" data-go="journey">回旅程看看</button></div>`}</section>
   <section class="now d"><h2>今天的挑戰</h2><div style="max-width:250px;margin:auto;width:100%">${weekStand()}</div><p>${dn?`今天已經點亮，戰績 ${safeText(dn.r)}。${tmr()}`:'每天一局，大家的牌都一樣。打完就點亮今天的燈。'}</p><button class="btn" data-go="daily">${dn?'看今天的結果':'挑戰今天這一局'}</button></section></div>
@@ -587,7 +618,7 @@ function theatre({g,M,F,big,gd,r,la,lb,ls,trio,mid}){
  const actor=(h,foe)=>{
   const out=big&&ls===h&&B.pending.loser.out;
   return `<div class="display ${foe?'right':'left'} ${!fx&&foe?'reserve':''} ${out?'resting':''}">
-  ${suit(h,foe?'mirror':'',!(big&&ls===h&&!h.up))}${out?'<b class="rest">退場休息</b>':''}</div>`
+  ${suit(h,foe?'mirror':'',!(big&&ls===h&&!h.up),foe?null:S.look.on.base)}${out?'<b class="rest">退場休息</b>':''}</div>`
  };
  const quote=(v,foe,p)=>{
   const fog=foe&&hide,word=v<0?'':C[v].t,side=foe?'their':'my';
@@ -696,32 +727,66 @@ function fight(){
 function next(){
   if(B.ph!=='show'||!B.pending)return;
   const before=loser(B.res),{g,loser:after}=B.pending;
-  const side=who(B.g.p[0].heroes.includes(before)?0:1);
+  const mine=B.g.p[0].heroes.includes(before),flip=!before.up&&after.up;
   B.g=g;B.pending=null;B.step++;
-  turn(); // 即使略過動畫，勝負、獎勵和進度也已經結算。
-  if(!before.up&&after.up)showTurn(before,after,side,Duel.AB(g));
-  paint();scrollTo(0,0)
+  B.flipHint=flip&&!S.flipHint;
+  turn();
+  if(B.flipHint&&B.ph!=='over'&&save({...S,flipHint:1}))S.flipHint=1;
+  paint();scrollTo(0,0);
+  if(flip&&!B.unsaved)showTurn(before,after,mine,Duel.AB(g));
+  else revealStory()
 }
-function finish(){B.ph='over';const g=B.g,c=B.c,w=g.over===0,a=g.p[0].lamps,b=g.p[1].lamps,o=B.end={w,a,b,v:[]};if(B.saved)return;B.saved=1;
+function finish(){
+  if(B.saved)return;
+  B.ph='over';
+  const g=B.g,c=B.c,w=g.over===0,a=g.p[0].lamps,b=g.p[1].lamps,o=B.end={w,a,b,v:[]};
+  const previous=S;
+  S=structuredClone(S);
+  if(S.tour)S.tour.played=true;
+  if(B.flipHint)S.flipHint=1;
   S.seen=1;if(c.kind!=='tut'){S.plays++;if(w)S.wins++} // 打完任何一局都算玩過，首頁才會換成有卡包的那一頁
   if(c.kind==='stage'){const s=G.STAGES[c.k];if(w){const q=S.goals[c.k]=S.goals[c.k]||[0,0,0];o.first=!q[0];const old=q.slice();G.goals(g).forEach((v,i)=>{if(v)q[i]=1});if(c.x&&!S.crown[c.k]){S.crown[c.k]=1;o.crown=1;Pack.bonus(S)}o.got=GOAL.filter((_,i)=>q[i]&&!old[i]);G.REWARD.forEach((l,i)=>{if(q[i]&&!old[i])o.v.push(...l.map(j=>s.get[j]).filter(j=>j!=null&&gainV(j)))});if(o.first){if(!S.heroes.includes(s.id)){S.heroes.push(s.id);o.hero=s.id;S.isNew=1}}}else{const i=newVerse(s.get.slice(1,3));if(i!=null)o.v=[i]}}
   if(c.kind==='day'){const d=B.day.d;o.prac=!!S.days[d];if(!S.days[d]){S.days[d]={r:`${a} 比 ${b}`,a,b,w,m:B.day.mod,l:B.log.slice(),v:rf(B.read[B.read.length-1])};const wk=G.week(new Date(d+'T12:00:00'));if(wk.every(x=>S.days[x])&&!S.full.includes(wk[0])){S.full.push(wk[0]);o.full=1;const i=newVerse(C.map((_,i)=>i));if(i!=null)o.v=[i]}}}
   /* 接經文：從這局讀過的經文出題，優先出還沒得到或還沒變銀卡的 */
   if(c.kind!=='tut'){const r=[...new Set(B.read)],p=r.filter(i=>!S.own.includes(i)),q=r.filter(i=>!S.silver.includes(i)&&!S.gold.includes(i));const i=pick(p.length?p:q.length?q:r);B.q=G.quiz(i,S.silver.includes(i)||S.gold.includes(i))}
-  if(o.v.length||o.hero||o.crown)sfx.gift();save()}
+  // 失敗時保留這次結算的結果，重試不會重抽獎勵或再加一次場次。
+  const next=S;
+  S=previous;
+  B.unsaved=next;
+  storeResult();
+}
+function storeResult(){
+  if(!B?.unsaved||!save(B.unsaved))return;
+  S=B.unsaved;B.unsaved=null;B.saved=1;
+  const o=B.end;
+  if(o.first)o.story=G.STAGES[B.c.k].id;
+  if(o.v.length||o.hero||o.crown)sfx.gift();
+}
+function revealStory(){
+  if(!B?.end?.story)return;
+  story.show(B.end.story,()=>{
+    delete B.end.story;
+    paint();scrollTo(0,0);
+    app.querySelector('h1')?.focus({preventScroll:true});
+  });
+}
 const band=n=>n>=6?'大':n>=3?'中':'小';
 // 手牌只在引擎選用的光上顯示加成後的數字，其他光保留該關原本的數字。
 function handCard(i,on,p,gd){
   const bad=gd&&!gd.card(i);
   const values=LT.map((_,k)=>k===p.k?p.total:Duel.num(B.g,i,k));
-  return `<button class="sv ${bad?'no':gd?.ch(i)?'hint':''}" data-tier="${tier(i)}"
+  return `<button class="sv ${bad?'no':gd?.ch(i)?'hint':''}" data-tier="${tier(i)}" ${B.c.kind==='stage'&&B.c.k<2?`data-light="${p.k}"`:''}
     data-v="${i}" aria-pressed="${B.sv===i}" ${bad?'disabled':''}>
-    <span class="r">${memory.reference(i)}${memory.mark(i)}</span>
-    <span class="vt">${C[i].t}</span>${nums(values,on)}</button>`
+    ${looks.trim()}<span class="r">${memory.reference(i)}${memory.mark(i)}</span>
+    <span class="vt">${C[i].t}</span>${nums(values,B.c.kind==='stage'&&B.c.k<2?[p.k]:on)}</button>`
 }
-V.play=()=>{if(!B)return V.home();if(B.ph==='over')return V.over();const g=B.g,[M,F]=g.p,big=B.ph==='show',gd=big?null:guide(),r=B.res,ls=big&&loser(r);
+V.play=()=>{if(!B)return V.home();if(B.ph==='over'){
+    if(B.unsaved)return `<div class="w"><h1>進度無法儲存</h1><p>這一局的結果還在。請檢查儲存空間，再試一次。</p><button class="btn" data-do="retryResult">重新儲存</button></div>`;
+    return B.end.story?'':V.over();
+  }
+  const g=B.g,[M,F]=g.p,big=B.ph==='show',gd=big?null:guide(),r=B.res,ls=big&&loser(r);
   const [{lamps:la},{lamps:lb}]=big?B.pending.g.p:g.p;
-  const trio=(p,me)=>`<div class="trio">${p.heroes.map((x,i)=>{const act=big?(me?(r.s===0?r.x:r.y):(r.s===0?r.y:r.x))===x:me?i===B.sh:B.fo&&B.fo.a===i,off=x.out||big||(gd&&!gd.hero(i));const face=x.up,rests=x.out||big&&ls===x&&B.pending.loser.out;return hero(x.id,face,{tag:me?'button':'div',cls:`${(face?H[x.id].b:H[x.id].a).length>4?"jlong":""} ${rests?'out':''} ${me&&gd&&gd.hh(i)?'hint':''}`,small:'',at:me?`data-h="${i}" aria-pressed="${!!act}" ${off?'disabled':''}`:act?'aria-pressed="true"':''})}).join('')}</div>`;
+  const trio=(p,me)=>`<div class="trio">${p.heroes.map((x,i)=>{const act=big?(me?(r.s===0?r.x:r.y):(r.s===0?r.y:r.x))===x:me?i===B.sh:B.fo&&B.fo.a===i,off=x.out||big||(gd&&!gd.hero(i));const face=x.up,rests=x.out||big&&ls===x&&B.pending.loser.out;return hero(x.id,face,{mine:me,tag:me?'button':'div',cls:`${(face?H[x.id].b:H[x.id].a).length>4?"jlong":""} ${rests?'out':''} ${me&&gd&&gd.hh(i)?'hint':''}`,small:'',at:me?`data-h="${i}" aria-pressed="${!!act}" ${off?'disabled':''}`:act?'aria-pressed="true"':''})}).join('')}</div>`;
 
   let mid='';
   if(big){const me=r.s===0?r.pa:r.pd,op=r.s===0?r.pd:r.pa,out=B.pending.loser.out;
@@ -741,23 +806,24 @@ ${tell(fx)}`}
     mid=`${g.mod.say&&g.round===1?`<p class="twist">${g.mod.say}</p>`:''}<p class="say ${gd?'coach':''}" role="status">${gd?gd.say:say}</p>${mid}${tell(x)}${fx?'':F.heroes.filter(y=>!y.out&&(y.id==='esther'||(y.id==='david'&&x.up))).map(y=>tell(y).replace('<p class="twist">','<p class="twist">小心，對手的')).join('')}<div class="hand ${B.dead?'all':''}">${M.hand.map(i=>handCard(i,on,power(i),gd)).join('')}</div>`}
   return theatre({g,M,F,big,gd,r,la,lb,ls,trio,mid});};
 /* 翻面只負責展示。人物可能在下一回合換下場，所以保留這一回合的兩面。 */
-function showTurn(before,after,side,abilities){
+function showTurn(before,after,mine,abilities){
   const h=H[after.id],lights=Duel.lights(after);
   const scene=document.createElement('dialog');
   scene.className='turn-scene';
   scene.setAttribute('aria-labelledby','turn-name');
   scene.setAttribute('aria-describedby','turn-info');
-  const face=(x,cls)=>`<div class="display ${cls}">${suit(x,'',false)}</div>`;
+  const face=(x,cls)=>`<div class="display ${cls}">${suit(x,'',false,mine?S.look.on.base:null)}</div>`;
   scene.innerHTML=`<div class="turn-stage">
     ${realm(before,'past')}${realm(after,'future')}
     <div class="turn-art" aria-hidden="true">
-      ${face(before,'past')}${face(after,'future')}<span class="turn-flare"></span>
+      ${mine?looks.effect(S.look.on.turn):''}${face(before,'past')}${face(after,'future')}<span class="turn-flare"></span>
     </div>
     <div class="turn-copy">
-      <div class="turn-team"><i class="slits"></i>${side}的人物　${TEAMS[h.t]}隊</div>
+      <div class="turn-team"><i class="slits"></i>${who(mine?0:1)}的人物　${TEAMS[h.t]}隊</div>
       <div id="turn-name"><div class="turn-origin">${nm(before)}${G.TURN[h.id]}</div>
         <h2>${nm(after)}</h2></div>
       <div id="turn-info">
+        ${B.flipHint?'<p class="flip-hint">輸了，但多一種光</p>':''}
         <div class="turn-lights">${badge(lights[0])}<span>＋</span><strong>${badge(lights[1])} 新光</strong></div>
         ${abilities?`<p>${pl1(h.ab)}</p>`:''}
         <small>${h.ref}</small>
@@ -782,6 +848,7 @@ function showTurn(before,after,side,abilities){
   dismiss.onclick=()=>scene.close();
   scene.onclose=()=>{
     clearTimeout(timer);scene.remove();
+    if(B?.end?.story)return revealStory();
     app.querySelector('h1')?.focus({preventScroll:true})
   };
   // 減少動態時保留靜態新名畫面，讓玩家自行決定閱讀時間。
@@ -839,19 +906,19 @@ function answer(i){
 }
 
 /* 關卡說明 */
-const intro=k=>{const s=G.STAGES[k],m=G.MODS[s.mod],more=m.ab&&s.mod!=='gift'?'得了新名的人物可以用能力。':'',b=bestFor(k),nw=S.isNew&&b,off=b&&b.r-G.odds(S.deck,k,200)>=.12;dlg.innerHTML=`<h2>第 ${k+1} 關：${s.name}</h2><p style="margin-top:8px">${s.tale}<br><small>${s.ref}</small></p>${m.say?`<p style="background:var(--gold);color:var(--dkgold);border-radius:10px;padding:10px 14px;font-weight:700">${m.say}${more?`<br>${more}`:''}</p>`:''}${goalList(k)}${done(k)?`<p><small>${S.own.length<G.RICH?`收集到 ${G.RICH} 節經文以後，高手會換更強的牌。`:'你的收集變多了，高手也換了更強的牌。'}${G.first(k,1)===0?'這一關的高手，讓你先出招。':''}</small></p>`:''}${done(k)?`<div class="crown-goal">${crown('')} ${S.crown[k]?'已得到這一關的皇冠':'打贏高手，得到這一關的皇冠'}</div>`:''}${off?'<p role="status"><strong>這副牌在這一關不太合。</strong>按「自動配牌」會好打很多。</p>':''}<div class="side"><h3><span>你的人物</span></h3><div class="trio">${S.deck.heroes.map(h=>hero(h,0)).join('')}</div></div><div class="side"><h3><span>對手</span></h3><div class="trio">${s.foe.map(h=>hero(h,0)).join('')}</div></div>${m.ab?`<label class="ck" style="min-height:48px;margin-top:10px"><input type="checkbox" id="plain" ${S.plain?'checked':''}>簡單玩：關掉人物能力</label>`:''}<div class="row"><button class="btn" data-play="${k}">開始</button>${done(k)?`<button class="btn o" data-x="${k}">挑戰高手</button>`:''}<button class="btn o" data-do="auto" data-k="${k}">${nw?'有新牌，自動配牌':'自動配牌'}</button><button class="btn o" data-go="deck">自己組牌</button><button class="btn o" data-do="close">關閉</button></div>`;if(!dlg.open)dlg.showModal()};
+const intro=k=>{const s=G.STAGES[k],m=G.MODS[s.mod],more=m.ab&&s.mod!=='gift'?'得了新名的人物可以用能力。':'',b=bestFor(k),nw=S.isNew&&b,off=b&&b.r-G.odds(S.deck,k,200)>=.12;dlg.innerHTML=`<h2>第 ${k+1} 關：${s.name}</h2><p style="margin-top:8px">${s.tale}<br><small>${s.ref}</small></p>${m.say?`<p style="background:var(--gold);color:var(--dkgold);border-radius:10px;padding:10px 14px;font-weight:700">${m.say}${more?`<br>${more}`:''}</p>`:''}${goalList(k)}${done(k)?`<p><small>${S.own.length<G.RICH?`收集到 ${G.RICH} 節經文以後，高手會換更強的牌。`:'你的收集變多了，高手也換了更強的牌。'}${G.first(k,1)===0?'這一關的高手，讓你先出招。':''}</small></p>`:''}${done(k)?`<div class="crown-goal">${crown('')} ${S.crown[k]?'已得到這一關的皇冠':'打贏高手，得到這一關的皇冠'}</div>`:''}${off?'<p role="status"><strong>這副牌在這一關不太合。</strong>按「自動配牌」會好打很多。</p>':''}<div class="side"><h3><span>你的人物</span></h3><div class="trio">${S.deck.heroes.map(h=>hero(h,0,{mine:true})).join('')}</div></div><div class="side"><h3><span>對手</span></h3><div class="trio">${s.foe.map(h=>hero(h,0)).join('')}</div></div>${m.ab?`<label class="ck" style="min-height:48px;margin-top:10px"><input type="checkbox" id="plain" ${S.plain?'checked':''}>簡單玩：關掉人物能力</label>`:''}<div class="row"><button class="btn" data-play="${k}">開始</button>${done(k)?`<button class="btn o" data-x="${k}">挑戰高手</button>`:''}<button class="btn o" data-do="auto" data-k="${k}">${nw?'有新牌，自動配牌':'自動配牌'}</button>${unlocked('deck')?'<button class="btn o" data-go="deck">自己組牌</button>':''}<button class="btn o" data-do="close">關閉</button></div>`;if(!dlg.open)dlg.showModal()};
 
 /* 圖鑑 */
 let all=false;const rank=id=>{const k=G.STAGES.findIndex(s=>s.id===id);return G.START.heroes.includes(id)?-1:k};
 const tier=i=>Memo.state(S,i).tier,wh=i=>{const k=G.STAGES.findIndex(s=>s.get.includes(i));if(k<0)return'';const n=G.STAGES[k].get.indexOf(i);return`第 ${k+1} 關${n===2?'，對手少兩盞以上':n===3?'，沒有人物退場':''}`};
-V.album=()=>`<div class="w"><h1>圖鑑</h1>${S.seen?packs.albumLink():''}${prog()}<p>打完每日挑戰就能開卡包，重複的卡會變成技能點。打贏旅程的關卡得到人物和經文，點亮小燈再得一節；對戰後或在圖鑑接對一句，升成銀卡。排回整節換金卡，隔天複習背對就有「記住了」標記。卡片升級不改變數字。</p><label class="ck" style="min-height:44px"><input type="checkbox" id="all" ${all?'checked':''}>先看全部卡片</label><h2 class="mt">人物</h2><div class="dex">${HEROES.slice().sort((a,b)=>rank(a.id)-rank(b.id)).map(h=>{const o=S.heroes.includes(h.id)||all,k=G.STAGES.findIndex(s=>s.id===h.id);return hero(h.id,1,{tag:'button',lock:!o,cls:o?'':'lock',at:`data-hd="${h.id}" ${o?'':'disabled'}`,small:o?'':`第 ${k+1} 關加入`})}).join('')}</div><h2 class="mt">經文</h2><div class="vg">${C.map((c,i)=>{const o=S.own.includes(i)||all,k=c.p.indexOf(Math.max(...c.p));return `<button class="vc k${k} ${o?'s'+tier(i):'no'}" data-vd="${i}"><b>${memory.reference(i)}</b><small>${memory.mark(i)}${o?['普卡','銀卡','金卡'][tier(i)]+(star(i)?' ★':''):wh(i)}</small></button>`}).join('')}</div></div>`;
+V.album=()=>`<div class="w"><h1>圖鑑</h1>${unlocked('skills')?`<div class="album-tools">${packs.albumLink()}${looks.albumLink()}</div>`:''}${prog()}<p>打完每日挑戰就能開卡包，重複的卡會變成技能點。打贏旅程的關卡得到人物和經文，點亮小燈再得一節；對戰後或在圖鑑接對一句，升成銀卡。排回整節換金卡，隔天複習背對就有「記住了」標記。卡片升級不改變數字。</p><label class="ck" style="min-height:44px"><input type="checkbox" id="all" ${all?'checked':''}>先看全部卡片</label><h2 class="mt">人物</h2><div class="dex">${HEROES.slice().sort((a,b)=>rank(a.id)-rank(b.id)).map(h=>{const o=S.heroes.includes(h.id)||all,k=G.STAGES.findIndex(s=>s.id===h.id);return hero(h.id,1,{mine:S.heroes.includes(h.id),tag:'button',lock:!o,cls:o?'':'lock',at:`data-hd="${h.id}" ${o?'':'disabled'}`,small:o?'':`第 ${k+1} 關加入`})}).join('')}</div><h2 class="mt">經文</h2><div class="vg">${C.map((c,i)=>{const o=S.own.includes(i)||all,k=c.p.indexOf(Math.max(...c.p));return `<button class="vc k${k} ${o?'s'+tier(i):'no'}" data-vd="${i}">${S.own.includes(i)?looks.trim():''}<b>${memory.reference(i)}</b><small>${memory.mark(i)}${o?['普卡','銀卡','金卡'][tier(i)]+(star(i)?' ★':''):wh(i)}</small></button>`}).join('')}</div></div>`;
 const heroD=(id,up=1)=>{
  const h=H[id],c=C.find(c=>c.sig===id),x={id,up};
- dlg.innerHTML=`<div class="feature">${realm(x)}<div class="display">${suit(x,'',false)}</div>
+ dlg.innerHTML=`<div class="feature">${realm(x)}<div class="display">${suit(x,'',false,view==='album'&&S.heroes.includes(id)?S.look.on.base:null)}</div>
  <div class="bio"><div class="label"><i class="slits"></i> ${TEAMS[h.t]}隊　${up?'新名':'原名'}</div><h2>${nm(x)}</h2>${wsH(h,up)}
  <p>${G.BY[id]}</p><small>${h.ref}</small></div></div>
  <div class="summary"><div><b>本命經文</b> ${c.ref}</div><div><b>新名能力</b> ${pl1(h.ab)}</div>
- <div class="row"><button class="btn" data-hf="${id}" data-u="${up?0:1}">翻面　${up?h.a:h.b}</button><button class="btn o" data-do="close">關閉</button></div></div>`;if(!dlg.open)dlg.showModal();dlg.scrollTop=0
+ <div class="row">${view==='album'&&S.heroes.includes(id)?`<button class="btn" data-do="replayStory" data-hero="${id}">人物時刻</button>`:''}<button class="btn o" data-hf="${id}" data-u="${up?0:1}">翻面　${up?h.a:h.b}</button><button class="btn o" data-do="close">關閉</button></div></div>`;if(!dlg.open)dlg.showModal();dlg.scrollTop=0
 };
 const verseImage=i=>{
  const c=C[i],id=c.sig||Duel.starter(c.d).heroes[i%3];
@@ -876,17 +943,18 @@ const verseD=i=>{
 /* 組牌 */
 let ed=null;
 V.deck=()=>{ed=ed||{heroes:S.deck.heroes.slice(),deck:S.deck.deck.slice(),mine:S.deck.mine||0};const d=ed,n=d.deck.filter(star).length,ok=legal(d),on=[...new Set(d.heroes.map(h=>H[h].l[0]))],v=i=>Math.max(0,...d.heroes.map(h=>C[i].p[H[h].l[0]])),L=(ed.o=ed.o||S.own.slice().sort((a,b)=>v(b)-v(a)));
-  return `<div class="w"><h1>組牌</h1><p style="margin-top:8px">選 3 位人物和 12 節經文。★ 是有 6 以上大數字的經文，自己組的牌最多放 ${G.CAP} 張。起始牌組照原樣用，不受限。</p><div class="pick">${S.heroes.map(h=>hero(h,0,{tag:'button',at:`data-ph="${h}" aria-pressed="${d.heroes.includes(h)}"`})).join('')}</div><div class="meter row"><span>人物 <b class="${d.heroes.length===3?'':'bad'}">${d.heroes.length}/3</b></span><span>經文 <b class="${d.deck.length===12?'':'bad'}">${d.deck.length}/12</b></span>${G.isStarter(d)?'<span><b>起始牌組</b></span>':`<span>★ <b class="${n<=G.CAP?'':'bad'}">${n}/${G.CAP}</b></span>`}<button class="btn o" data-do="ab" ${d.heroes.length===3?'':'disabled'}>自動配經文</button><button class="btn" data-do="sd" ${ok?'':'disabled'}>用這副牌</button></div>${ed.kept?'<p role="status" style="margin:12px 0 0"><strong>人物換了，你選的經文都還在。</strong>想重配，按「自動配經文」。</p>':''}${n>G.CAP&&!G.isStarter(d)?`<p role="status" style="margin:12px 0 0"><strong>★ 經文多了 ${n-G.CAP} 張。</strong>拿掉幾張，換成普通經文。</p>`:''}<div class="rows">${L.map(i=>`<label><input type="checkbox" data-dv="${i}" ${d.deck.includes(i)?'checked':''}><span><span class="r">${rf(i)}${star(i)?' ★':''}</span><span class="vt">${C[i].t}</span>${nums(C[i].p,on.length?on:null)}</span></label>`).join('')}</div></div>`};
+  return `<div class="w"><h1>組牌</h1><p style="margin-top:8px">選 3 位人物和 12 節經文。★ 是有 6 以上大數字的經文，自己組的牌最多放 ${G.CAP} 張。起始牌組照原樣用，不受限。</p><div class="pick">${S.heroes.map(h=>hero(h,0,{mine:true,tag:'button',at:`data-ph="${h}" aria-pressed="${d.heroes.includes(h)}"`})).join('')}</div><div class="meter row"><span>人物 <b class="${d.heroes.length===3?'':'bad'}">${d.heroes.length}/3</b></span><span>經文 <b class="${d.deck.length===12?'':'bad'}">${d.deck.length}/12</b></span>${G.isStarter(d)?'<span><b>起始牌組</b></span>':`<span>★ <b class="${n<=G.CAP?'':'bad'}">${n}/${G.CAP}</b></span>`}<button class="btn o" data-do="ab" ${d.heroes.length===3?'':'disabled'}>自動配經文</button><button class="btn" data-do="sd" ${ok?'':'disabled'}>用這副牌</button></div>${ed.kept?'<p role="status" style="margin:12px 0 0"><strong>人物換了，你選的經文都還在。</strong>想重配，按「自動配經文」。</p>':''}${n>G.CAP&&!G.isStarter(d)?`<p role="status" style="margin:12px 0 0"><strong>★ 經文多了 ${n-G.CAP} 張。</strong>拿掉幾張，換成普通經文。</p>`:''}<div class="rows">${L.map(i=>`<label><input type="checkbox" data-dv="${i}" ${d.deck.includes(i)?'checked':''}><span><span class="r">${rf(i)}${star(i)?' ★':''}</span><span class="vt">${C[i].t}</span>${nums(C[i].p,on.length?on:null)}</span></label>`).join('')}</div></div>`};
 
 /* 規則 */
-let mt='應當一無掛慮，只要凡事藉著禱告、祈求，和感謝，將你們所要的告訴神。';
+let mt=C[ix('詩篇 119:105')].t;
 const safeText=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const make=()=>{const t=[...mt],hit=RULE.map(([a,b])=>[a,b].map(z=>t.filter(c=>z.includes(c)))),p=hit.map(([a,b])=>Math.min(9,a.length*2+b.length)),m=Math.max(...p);return nums(p)+`<p style="margin-top:14px">${m>=6?'這是 ★ 經文。':m<3?'數字都偏低，可以多抄前後一節。':'這節經文可以直接使用。'}</p><p style="font-size:15px;color:var(--soft)">${hit.map(([a,b],k)=>a.length+b.length?`${LT[k]}：${[...new Set([...a,...b])].join('、')}`:'').filter(Boolean).join('；')}</p>`};
-V.rules=()=>`<div class="w"><h1>規則</h1><p style="margin-top:10px">每人 3 位人物、12 節經文，洗牌後抽 5 節。先出招的人多抽 1 節。先點亮 4 盞燈獲勝。</p><div class="five"><div><b>出招</b><p>派一位人物，讀出一節經文。</p></div><div><b>接招</b><p>對手也派一位人物，讀一節經文。</p></div><div><b>比光</b><p>在自己讀的卡上，看自己人物的光是幾。數字大的贏，一樣大算接招的贏。</p></div><div><b>得新名</b><p>贏的人點亮一盞燈。輸的人物翻面，多一種光，之後選大的用。翻過的就退場休息。</p></div></div><p>雙方各抽一節，換對手先出。</p><button class="btn" data-do="tut">打一局教學</button>
+V.rules=()=>`<div class="w rules-page"><h1>規則</h1><p style="margin-top:10px">每人 3 位人物、12 節經文，洗牌後抽 5 節。先出招的人多抽 1 節。先點亮 4 盞燈獲勝。</p><div class="five"><div><b>出招</b><p>派一位人物，讀出一節經文。</p></div><div><b>接招</b><p>對手也派一位人物，讀一節經文。</p></div><div><b>比光</b><p>在自己讀的卡上，看自己人物的光是幾。數字大的贏，一樣大算接招的贏。</p></div><div><b>得新名</b><p>贏的人點亮一盞燈。輸的人物翻面，多一種光，之後選大的用。翻過的就退場休息。</p></div></div><p>雙方各抽一節，換對手先出。</p><button class="btn" data-do="tut">打一局教學</button>
 <h2 class="mt">三個小訣竅</h2><div class="why"><div><h3>剛好夠大就好</h3><p>接招時一樣大或更大就贏，最大的那張留到後面。</p></div><div><h3>接不住，就丟最沒用的</h3><p>反正會輸，出一張自己人物都用不到的經文。</p></div><div><h3>接得住，也可以不接</h3><p>讓對手點一盞燈，換自己的人物得新名，大牌也留著。</p></div></div>
-<h2 class="mt">玩熟以後：進階規則</h2><div class="why"><div><h3>借光</h3><p>對手讀的經文，你的光也能用，選兩張裡最大的數字。看到同一個數字時，讀出那節經文的人贏。開局兩人都抽 5 節。</p></div><div><h3>人物能力和本命經文</h3><p>得了新名的人物可以用自己的能力，旅程從第 5 關開始。人物讀到自己故事裡的經文，數字＋1，旅程最後一關會用到。</p></div></div><p style="margin-top:14px"><button class="btn o" data-go="free">在自由對戰試試</button></p>
+<details class="rule-more"><summary>更多</summary>
+<h2 class="mt">玩熟以後的進階規則</h2><div class="why"><div><h3>借光</h3><p>對手讀的經文，你的光也能用，選兩張裡最大的數字。看到同一個數字時，讀出那節經文的人贏。開局兩人都抽 5 節。</p></div><div><h3>人物能力和本命經文</h3><p>得了新名的人物可以用自己的能力，旅程從第 5 關開始。人物讀到自己故事裡的經文，數字＋1，旅程最後一關會用到。</p></div></div><p style="margin-top:14px"><button class="btn o" data-go="free">在自由對戰試試</button></p>
 <h2 class="mt">做自己的經文卡</h2><p style="margin-top:8px">貼上一節經文，四個數字會自動算好，抄到空白卡上就能和實體牌一起玩。</p><div class="mk"><div><label for="mt2"><strong>經文</strong></label><textarea id="mt2">${safeText(mt)}</textarea></div><div id="mk">${make()}</div></div>
-<h2 class="mt">關於這個遊戲</h2><div class="why"><div><h3>這是第一季試玩版</h3><p>目前有 ${HEROES.length} 位人物、${C.length} 節經文。之後可能會推出新的人物和經文，核心規則不變，你收集到的卡都會保留。</p></div><div><h3>數字從哪裡來</h3><p>來自經文的用字。「愛、恩、賜」這類字越多，「愛」的數字就越高。</p></div><div><h3>對戰的意思</h3><p>箴言 27:17「鐵磨鐵，磨出刃來；朋友相感也是如此。」人物只會休息，不會被殺。耶穌和聖靈不做成對戰卡。</p></div><div><h3>新名不全是改名</h3><p>亞伯拉罕、以色列、彼得是得了新的名字；大衛和約瑟是身分改變；拿俄米是回到原來的名字。每一位的由來寫在圖鑑裡。</p></div><div><h3>每天一包，不賣錢</h3><p>每天打完每日挑戰，不論輸贏，都能打開一包，最多存 ${Pack.MAX} 包。重複的卡會變成點數，經文 ${Pack.POINT.verse} 點、人物 ${Pack.POINT.hero} 點，可以學錦囊或換經文。還沒收齊時，連續 ${Pack.PITY} 包沒有新卡，下一包一定是新卡。</p></div><div><h3>和其他作品的差別</h3><p>聖經題材的收藏卡牌已有 <a href="https://en.wikipedia.org/wiki/Redemption_(card_game)">Redemption</a>、<a href="https://www.backerkit.com/c/projects/covenant-tcg/covenant-trading-card-game">Covenant</a> 等作品。搜尋時沒有找到用經文用字決定數字的遊戲，但這不是正式的專利或商標檢索。</p></div></div><p style="margin-top:22px"><small>經文取自和合本（1919 年出版，公有領域），標點由本遊戲另加。進度只存在這台裝置的瀏覽器裡。</small></p><section class="progress-tools" aria-label="管理進度">
+<h2 class="mt">關於這個遊戲</h2><div class="why"><div><h3>這是第一季試玩版</h3><p>目前有 ${HEROES.length} 位人物、${C.length} 節經文。之後可能會推出新的人物和經文，核心規則不變，你收集到的卡都會保留。</p></div><div><h3>數字從哪裡來</h3><p>來自經文的用字。「愛、恩、賜」這類字越多，「愛」的數字就越高。</p></div><div><h3>對戰的意思</h3><p>箴言 27:17「${C[ix('箴言 27:17')].t}」人物只會休息，不會被殺。耶穌和聖靈不做成對戰卡。</p></div><div><h3>新名不全是改名</h3><p>亞伯拉罕、以色列、彼得是得了新的名字；大衛和約瑟是身分改變；拿俄米是回到原來的名字。每一位的由來寫在圖鑑裡。</p></div><div><h3>每天一包，不賣錢</h3><p>每天打完每日挑戰，不論輸贏，都能打開一包，最多存 ${Pack.MAX} 包。重複的卡會變成點數，經文 ${Pack.POINT.verse} 點、人物 ${Pack.POINT.hero} 點，可以學錦囊、換經文、外觀或額外卡包。還沒收齊時，連續 ${Pack.PITY} 包沒有新卡，下一包一定是新卡。</p></div><div><h3>和其他作品的差別</h3><p>聖經題材的收藏卡牌已有 <a href="https://en.wikipedia.org/wiki/Redemption_(card_game)">Redemption</a>、<a href="https://www.backerkit.com/c/projects/covenant-tcg/covenant-trading-card-game">Covenant</a> 等作品。搜尋時沒有找到用經文用字決定數字的遊戲，但這不是正式的專利或商標檢索。</p></div></div></details><p class="edition-note"><small>經文取自和合本（1919 年出版，公有領域），標點由本遊戲另加。進度只存在這台裝置的瀏覽器裡。</small></p><section class="progress-tools" aria-label="管理進度">
 <button class="btn" data-do="backup">備份進度</button>
 <button class="btn o" data-do="restore">還原進度</button>
 <button class="btn o wipe" data-do="wipe">清除進度，從頭開始</button>
@@ -894,7 +962,8 @@ V.rules=()=>`<div class="w"><h1>規則</h1><p style="margin-top:10px">每人 3 �
 
 /* 操作 */
 // 備份還原和清除共用切換流程。補發卡包也寫入同一份存檔，成功才換掉目前牌局。
-function replaceProgress(next){
+function replaceProgress(next,restoring=true){
+  if(restoring)delete next.tour;
   packs.advance(next);
   if(!save(next))return false;
   S=next;
@@ -911,6 +980,9 @@ const DO={
  ...progressInterface({state:()=>S,replace:replaceProgress,ui,realm}),
  ...packs.actions,
  ...memory.actions,
+ ...looks.actions,
+ ...story.actions,
+ retryResult:()=>{storeResult();paint();revealStory()},
  fullscreen:async el=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{el.hidden=true}},
  launch:()=>{fr={me:'2',foe:'1',lv:'0',adv:false};start({kind:'free',joseph:1})},
   tut:()=>start({kind:'tut'}),skip:()=>{S.seen=1;save();nav('journey')},day:()=>start({kind:'day'}),
@@ -923,7 +995,7 @@ const DO={
   copy:async()=>{const t=$('textarea.sh');let ok=false;try{await navigator.clipboard.writeText(t.value);ok=true}catch{t.focus();t.select();try{ok=document.execCommand('copy')}catch{}}$('#cp').textContent=ok?'已複製':'請長按上面的文字複製'},
   wipe:b=>{
     if(!b.dataset.sure){b.dataset.sure=1;b.textContent='再按一次就清除';return}
-    if(!replaceProgress(fresh())){
+    if(!replaceProgress(fresh(),false)){
       delete b.dataset.sure;
       b.textContent='儲存失敗，未清除進度';
     }
@@ -952,10 +1024,13 @@ dlg.addEventListener('close',()=>{if(['album','journey'].includes(view)){const y
 
 /* 啟動：還原進度 */
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({s:pack(),view,b:B&&B.ph!=='over'&&B.c.kind!=='day'?{c:B.c}:null}));
-function boot(d){let o=d?.s;if(!o)try{o=JSON.parse(localStorage.getItem('jf3'))}catch{}if(o)S=unpack(o);checkDay(false);if(d?.b)return start(d.b.c);const v=d?.view;view=v&&V[v]&&!['play','over'].includes(v)?v:'home';paint()}
+function boot(d){let o=d?.s;if(!o)try{o=JSON.parse(localStorage.getItem('jf3'))}catch{}if(o){
+  S=unpack(o);
+  if(S.tour&&typeof S.tour!=='object')delete S.tour;
+}checkDay(false);if(d?.b)return start(d.b.c);const v=d?.view;view=v&&V[v]&&unlocked(v)&&!['play','over'].includes(v)?v:'home';paint()}
 let midnight;
 function checkDay(redraw=true){
-  if(packs.tick()&&redraw&&(['home','daily'].includes(view)||document.querySelector('.pack-strip')))paint();
+  if(packs.tick()&&redraw&&(['home','daily','skills'].includes(view)||document.querySelector('.pack-strip')))paint();
   const next=new Date();
   next.setHours(24,0,0,0);
   clearTimeout(midnight);

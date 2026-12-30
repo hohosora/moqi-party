@@ -148,13 +148,13 @@ function memoryInterface({state,save,paint,tick,dlg,verseImage,realm,ui,sfx}) {
     panel('每日複習','題目已更新',`<p>已排好今天的複習。</p>${Memo.next(state())===null?button('close','返回'):button('memoryDaily','看今天的題目')}`);
   }
   function review(p) {
-    const date=today(),i=p.i;
+    const date=today(),i=p.i,remembered=status(i).ok;
     // 午夜的 tick 可能已將同一節排入新的一天，舊題目不能算進去。
     if(day!==date)return refresh();
     commit(s=>Memo.review(s,p,date),out=>{
       if(!out)return refresh();
       if(!out.pass)return result(i,'再讀一次','這一節會排到最後，再背一次。',button('memoryDaily','繼續複習'));
-      source=Memo.source(i,status(i).ok?1:0);
+      source=Memo.source(i,remembered?1:0);
       const {first,end,point}=out;
       const title=first?`${seal(true)} 記住了`:'整節背出來了';
       if(first||point)sfx.gift();
