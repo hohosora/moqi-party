@@ -33,7 +33,7 @@ async function verify(page) {
     await page.evaluate(async family => {
       const el=document.createElement('span');
       el.id='font-check';
-      el.textContent='招冠皇頂檔核《》嗎哪錦囊備份進度還原確認蓋裝置複製預覽段復儲存敗錯整錄';
+      el.textContent='招冠皇頂檔核《》嗎哪錦囊備份進度還原確認蓋裝置複製預覽段復儲存敗錯整錄排句複習記住隔卷標點簡寫';
       el.style.font='700 24px '+family;
       document.body.append(el);
       await document.fonts.ready;
@@ -43,7 +43,7 @@ async function verify(page) {
     const {fonts}=await cdp.send('CSS.getPlatformFontsForNode',{nodeId});
     assert.equal(fonts.length,1);
     assert.ok(fonts[0].isCustomFont && fonts[0].familyName.includes(family));
-    assert.equal(fonts[0].glyphCount,35);
+    assert.equal(fonts[0].glyphCount,47);
     await page.locator('#font-check').evaluate(el=>el.remove());
   }
   await cdp.detach();
@@ -124,6 +124,10 @@ async function verify(page) {
         return g;
       };
     });
+    if(firstWin)await page.evaluate(()=>{
+      const quiz=Game.quiz;
+      Game.quiz=()=>window.postgame=quiz(Save.ix('詩篇 119:105'),0);
+    });
     await click('[data-x="3"]');
     await click('[data-h="0"]');
     await click('[data-v="'+await page.evaluate(()=>Game.FIRST)+'"]');
@@ -135,7 +139,18 @@ async function verify(page) {
     await click('.turn-scene .dismiss');
     assert.equal(await count('.coronation'),firstWin?1:0);
     assert.equal(await count('.qz'),1);
-    await click('.qz button');
+    if(firstWin){
+      const k=await page.evaluate(()=>{
+        const set=Storage.prototype.setItem;
+        Storage.prototype.setItem=function(){Storage.prototype.setItem=set;throw Error('quota')};
+        return postgame.opt.indexOf(postgame.a);
+      });
+      await click(`.qz [data-q="${k}"]`);
+      assert.match(await text('.qz'),/儲存失敗/);
+      await click(`.qz [data-q="${k}"]`);
+      assert.match(await text('.qz'),/升級成銀卡/);
+      assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem(Save.KEY)).silver),['詩篇 119:105']);
+    }else await click('.qz button');
     await page.reload();
     await click('#bar [data-go=journey]');
     assert.equal(await count('.road .crown'),1);
@@ -605,7 +620,7 @@ async function verifyProgress(browser,width) {
     return value;
   };
   const home='#bar [data-go=home]';
-  assert.match(await page.innerText('.cover'),/打完第一局，就能領每日卡包。/);
+  assert.match(await page.innerText('.cover'),/打完每日挑戰，就能開卡包。/);
   await check('cover');
   if(width===390){
     await page.setViewportSize({width:320,height:568});
@@ -669,6 +684,7 @@ async function verifyProgress(browser,width) {
   const second=await newDevice();
   await second.locator('.cover [data-do=restore]').click();
   await preview(code,second);
+  assert.equal(await second.innerText('.replace-note'),'確認後就能接著玩。');
   await check('transfer',second);
   await second.locator(confirm).click();
   assert.equal(await second.locator('.cover').count(),0);
@@ -825,16 +841,307 @@ async function verifyProgress(browser,width) {
 }
 
 
+// 在測試瀏覽器觀察引擎產生的題目，正式網頁不需要把正解寫進 DOM。
+async function verifyMemory(browser,width) {
+  const errors=[],page=await browser.newPage({
+    viewport:{width,height:width===390?844:900},timezoneId:'Asia/Taipei'
+  });
+  page.setDefaultTimeout(10000);
+  const date=async day=>{
+    await page.clock.setFixedTime(new Date(day+'T04:00:00Z'));
+    await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  };
+  const get=()=>page.evaluate(()=>JSON.parse(localStorage.getItem(Save.KEY)));
+  const count=q=>page.locator(q).count();
+  const click=q=>page.locator(q).first().click();
+  const dialog=()=>page.innerText('#dlg');
+  const album=()=>click('#bar [data-go=album]');
+  const card=i=>click(`[data-vd="${i}"]`);
+  const action=async k=>click(`${await count('#dlg[open]')?'#dlg':'#app'} [data-do="memory${k}"]`);
+  const close=()=>click('#dlg [data-do=close]');
+  const failSave=()=>page.evaluate(()=>{
+    const original=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(){Storage.prototype.setItem=original;throw Error('quota')};
+  });
+  async function check(name) {
+    await page.evaluate(()=>document.fonts.ready);
+    assert.deepEqual(await page.evaluate(()=>[document.documentElement,...document.querySelectorAll(
+      'dialog[open],.memo-strip,.memory,.memo-body,.memo-slots,.memo-choices,.memo-meter,.memo-form,.vc'
+    )].filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.className||el.tagName)),[],name);
+    if(name&&process.env.JF_SHOTS){
+      const dir=process.env.JF_SHOTS;
+      require('node:fs').mkdirSync(dir,{recursive:true});
+      await page.mouse.move(1,1);
+      await page.screenshot({path:path.join(dir,`${width}-${name}.jpg`),quality:91,animations:'disabled'});
+    }
+  }
+  async function reload() {
+    await page.reload();
+    await page.evaluate(()=>{
+      window.trace={reviews:0,puzzles:0,saved:[]};
+      const write=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(key,value){
+        if(key===Save.KEY&&trace.reviews){
+          trace.saved.push({pt:JSON.parse(value).pk.pt,stillPlaying:!!document.querySelector('#dlg .memo-slots')});
+        }
+        return write.call(this,key,value);
+      };
+      const {puzzle,review,source}=Memo, {quiz}=Game;
+      Memo.puzzle=(...args)=>{trace.puzzles++;return trace.p=puzzle(...args)};
+      Memo.review=(...args)=>{trace.reviews++;return review(...args)};
+      Memo.source=(...args)=>trace.source=source(...args);
+      Game.quiz=(...args)=>trace.quiz=quiz(...args);
+    });
+  }
+  // 逐格驗證標點與已排短句。未排部分在畫面、DOM、無障礙樹都只能是空白。
+  async function blanks(hard) {
+    const {text,expected,answer,hidden,n,at}=await page.evaluate(()=>{
+      const {show,at,i}=trace.p,box=document.querySelector('.memo-slots');
+      const expected=show.map(({a,x,z},j)=>a+(j<at?x:'')+z).join('');
+      const hidden=show.slice(at).map(v=>v.x).filter(x=>!expected.includes(x));
+      return {text:box.textContent,expected,answer:CARDS[i].t,hidden,n:show.length,at};
+    });
+    assert.equal(text,expected);
+    assert.equal(await count('.memo-gap'),n-at);
+    assert.equal(await count('[data-do=memoryTap]'),n+(hard?2:0));
+    const area=page.locator('.memory');
+    const content=await area.evaluate(el=>{
+      const copy=el.cloneNode(true);
+      copy.querySelector('.memo-choices').remove();
+      return copy.outerHTML;
+    });
+    const ax=await page.locator('.memo-slots').ariaSnapshot();
+    assert.ok(!(await area.innerText()).includes(answer));
+    for(const x of hidden)assert.ok(!content.includes(x)&&!ax.includes(x),x);
+    assert.equal(await count('.memo-choices [aria-label],.memo-choices [title]'),0);
+    if(hard)assert.equal(await count('.memory .memo-ref'),0);
+    await check();
+  }
+  const choose=async (type,correct)=>{
+    const k=await page.evaluate(({type,correct})=>{
+      const q=trace[type];
+      return q.opt.findIndex(x=>(x===q.a)===correct);
+    },{type,correct});
+    await click(`[data-do=memory${type==='quiz'?'Silver':'Source'}][data-k="${k}"]`);
+  };
+  const taps=(correct=true,limit=20)=>page.evaluate(({correct,limit})=>{
+    const p=trace.p;
+    for(let n=0;n<limit&&!p.fail&&!p.done;n++){
+      const k=p.tiles.findIndex(t=>!t.used&&(t.x===p.show[p.at].x)===correct);
+      document.querySelector(`[data-do=memoryTap][data-k="${k}"]`).click();
+    }
+  },{correct,limit});
+  const john='約翰福音 14:27',lamp='詩篇 119:105',grace='哥林多前書 15:10';
+  await date('2026-12-29');
+  await openLocal(page,errors);
+  const [i,j,k]=await page.evaluate(refs=>{
+    const s=Save.fresh();
+    s.seen=1;s.plays=4;s.snd=0;
+    localStorage.setItem(Save.KEY,JSON.stringify(Save.pack(s)));
+    return refs.map(Save.ix);
+  },[grace,john,lamp]);
+  await reload();
+  await album();
+  await card(i);
+  assert.equal(await page.innerText('[data-do=memoryCard]'),'先接對一句');
+  await action('Card');
+  await choose('quiz',false);
+  assert.deepEqual((await get()).silver,[]);
+  await action('Card');
+  await failSave();
+  await choose('quiz',true);
+  assert.match(await dialog(),/儲存失敗/);
+  await close();
+  await card(i);
+  await action('Card');
+  await choose('quiz',true);
+  assert.deepEqual((await get()).silver,[grace]);
+  assert.match(await dialog(),/得到銀卡/);
+  await action('Card');
+  await blanks(false);
+  await taps(true,2);
+  await blanks(false);
+  await check('gold-puzzle');
+  await taps(false,1);
+  assert.match(await dialog(),/再試試/);
+  await taps(false);
+  assert.equal(await page.innerText('.memo-text'),await page.evaluate(i=>CARDS[i].t,i));
+  assert.match(await dialog(),/重來/);
+  assert.deepEqual((await get()).gold,[]);
+  await check('retry');
+  await action('Card');
+  assert.deepEqual(await page.evaluate(()=>[trace.puzzles,trace.p.at,trace.p.wrong]),[2,0,0]);
+  await failSave();
+  await taps();
+  assert.match(await dialog(),/儲存失敗/);
+  assert.deepEqual((await get()).gold,[]);
+  await close();
+  await card(i);
+  await action('Card');
+  await taps();
+  assert.match(await dialog(),/得到金卡/);
+  await check('gold-earned');
+  const earned=await get();
+  assert.deepEqual([earned.gold,earned.silver,earned.mem.v[grace].d],[[grace],[],'2026-12-30']);
+  await reload();
+  assert.equal(await count('.memo-strip'),0);
+  console.log(width,'普卡、銀卡、重排、金卡、讀屏防洩題與儲存失敗回復通過');
+
+  // 一份尚無複習資料的舊存檔。四張金卡只排三節，另一節隔天還在。
+  const old=[grace,john,lamp,'以賽亞書 41:10'];
+  await page.evaluate(gold=>{
+    const o=JSON.parse(localStorage.getItem(Save.KEY));
+    delete o.mem;o.gold=gold;
+    localStorage.setItem(Save.KEY,JSON.stringify(o));
+  },old);
+  await reload();
+  assert.deepEqual((await get()).gold,old);
+  assert.equal(await count('.memo-strip'),0);
+  await date('2026-12-30');
+  const start=await get();
+  assert.deepEqual(start.mem.q,old.slice(0,3));
+  assert.match(await page.innerText('.memo-strip'),/今天背 3 節，約一分鐘。/);
+  await page.evaluate(()=>scrollTo(0,0));
+  await check('memory-home');
+  await click('#bar [data-go=daily]');
+  assert.equal(await count('.memo-strip'),1);
+  await action('Daily');
+  await blanks(true);
+  await taps(false);
+  assert.deepEqual((await get()).mem.q,[john,lamp,grace]);
+  assert.match(await dialog(),/排到最後/);
+  assert.equal(await page.evaluate(()=>trace.reviews),1);
+  await action('Daily');
+  await blanks(true);
+  await taps(true,2);
+  await blanks(true);
+  await check('daily-puzzle');
+  await taps();
+  const partial=await get();
+  assert.deepEqual([partial.mem.q,partial.pk.pt,partial.mem.v[john].ok],[[lamp,grace],0,1]);
+  assert.match(await dialog(),/記住了/);
+  assert.equal(await page.evaluate(()=>trace.source.full),1);
+  await check('remembered');
+  await choose('source',false);
+  assert.ok((await dialog()).includes(john));
+  assert.deepEqual(await get(),partial);
+  await action('Daily');
+  await taps(true,1);
+  await reload();
+  assert.deepEqual(await get(),partial);
+  await action('Daily');
+  assert.equal(await page.evaluate(()=>trace.p.i),k);
+  await taps();
+  await choose('source',true);
+  await action('Daily');
+  const before=await get();
+  await failSave();
+  await taps();
+  assert.match(await dialog(),/儲存失敗/);
+  assert.deepEqual(await get(),before);
+  await close();
+  await action('Daily');
+  assert.equal(await page.evaluate(()=>trace.p.i),i);
+  await taps();
+  assert.match(await dialog(),/今天複習完成/);
+  assert.match(await dialog(),/技能點 \+1/);
+  assert.equal(await page.evaluate(()=>trace.source.full),0);
+  const end=await get();
+  assert.deepEqual(await page.evaluate(()=>trace.saved.at(-1)),{pt:1,stillPlaying:true});
+  assert.deepEqual([end.mem.q,end.pk.pt,end.mem.paid,end.mem.v[grace].ok],[[],1,1,0]);
+  await check('memory-end');
+  await reload();
+  assert.deepEqual(await get(),end);
+  assert.equal(await count('.memo-strip'),0);
+  console.log(width,'舊金卡、每日上限、背錯重排、重整續背、兩種出處題與只給一次點數通過');
+
+  // 自選挑戰答錯不扣分，成功後的出處和記號會保留。
+  await album();
+  await card(i);
+  assert.equal(await count('#dlg [data-do=memoryName]'),0);
+  await close();
+  for(const [id,text] of [[j,john],[k,'詩119:105']]){
+    await card(id);
+    assert.equal(await count('#dlg .memo-seal'),1);
+    await action('Name');
+    assert.equal(await count('.memory .memo-ref'),0);
+    if(id===j){
+      await page.fill('#memo-ref','詩篇 1:1');
+      await click('.memo-form button');
+      assert.deepEqual(await get(),end);
+      await action('Name');
+    }
+    await page.fill('#memo-ref',text);
+    await page.press('#memo-ref','Enter');
+    assert.match(await dialog(),/變成金色/);
+    await close();
+  }
+  await reload();
+  await album();
+  for(const id of [j,k]){
+    assert.equal(await count(`[data-vd="${id}"] .memo-ref.named`),1);
+    assert.equal(await count(`[data-vd="${id}"] .memo-seal`),1);
+  }
+  await card(j);
+  await check('named');
+  await close();
+
+  // 日期更新後同一節也可能仍在隊首，舊題完成不能扣掉新題或領點。
+  await date('2026-12-31');
+  await click('#bar [data-go=home]');
+  assert.deepEqual((await get()).mem.q,[old[3],grace]);
+  await action('Daily');
+  await taps();
+  await choose('source',true);
+  await action('Daily');
+  await taps(true,1);
+  await date('2027-01-01');
+  const midnight=await get();
+  assert.deepEqual([midnight.mem.q,midnight.pk.pt],[[grace],1]);
+  await taps();
+  assert.match(await dialog(),/題目已更新/);
+  assert.deepEqual(await get(),midnight);
+  await action('Daily');
+  await taps();
+  assert.deepEqual([(await get()).mem.q,(await get()).pk.pt],[[],2]);
+  await reload();
+  assert.equal((await get()).pk.pt,2);
+  assert.equal(await count('.memo-strip'),0);
+
+  // 從開場直接進圖鑑的人，也能在開場複習，還原前也看得到覆蓋警告。
+  const code=await page.evaluate(i=>{
+    const s=Save.fresh();
+    s.gold=[i];
+    localStorage.setItem(Save.KEY,JSON.stringify(Save.pack(s)));
+    return Save.toCode(Save.fresh());
+  },k);
+  await reload();
+  await date('2027-01-02');
+  assert.equal(await count('.cover .memo-strip'),1);
+  await check();
+  await click('.cover [data-do=restore]');
+  await page.fill('#restore-code',code);
+  await click('[data-do=previewCode]');
+  assert.match(await page.innerText('.replace-note'),/會蓋掉/);
+  await click('[data-do=cancelProgress]');
+  await action('Daily');
+  await blanks(true);
+  await page.close();
+  assert.deepEqual(errors,[]);
+  console.log(width,'出處全名、簡寫、金色記號與跨午夜同節重排通過');
+}
+
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
   try {
     for(const width of [390,1200]){
+      await verifyMemory(browser,width);
       await verifyProgress(browser,width);
       const page=await browser.newPage({viewport:{width,height:width===390?844:900},timezoneId:'Asia/Taipei'});
       page.setDefaultTimeout(10000);
       await verify(page);
       await page.close();
-      console.log(width,'第一、二、三批介面全數通過。');
+      console.log(width,'前三批介面與第四批背經、複習通過。');
     }
   } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

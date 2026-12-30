@@ -82,13 +82,15 @@ function progressInterface({state, replace, ui, realm}) {
       field.select();
       return;
     }
-    const local=state().seen?summary(state()):null, incoming=summary(pending);
+    // 還沒打過第一局也能從圖鑑背經，換機提示不能漏掉這些進度。
+    const current=state(), hasProgress=current.seen||current.silver.length||current.gold.length||current.deck.mine;
+    const local=hasProgress?summary(current):null, incoming=summary(pending);
     show('確認還原',`<table class="progress-table" aria-label="進度比較">
       <thead><tr><th scope="col">項目</th>${local?'<th scope="col">這台裝置</th>':''}<th scope="col">這份備份</th></tr></thead>
       <tbody>${['人物','經文','小燈','皇冠'].map((label,i)=>`<tr><th scope="row">${label}</th>
         ${local?`<td>${local[i]}</td>`:''}<td>${incoming[i]}</td></tr>`).join('')}</tbody>
       </table>
-      <p class="replace-note">還原後會蓋掉這台裝置現在的進度，不能復原。</p>
+      <p class="replace-note">${local?'還原後會蓋掉這台裝置現在的進度，不能復原。':'確認後就能接著玩。'}</p>
       <div id="restore-error" role="alert"></div>
       <div class="progress-actions">${cancel}<button class="btn" data-do="confirmRestore">確認還原</button></div>`);
   }
