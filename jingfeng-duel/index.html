@@ -59,7 +59,6 @@ textarea.sh{width:100%;max-width:420px;min-height:196px;border-radius:10px;borde
 /* 圖鑑 */
 .dex{display:grid;grid-template-columns:repeat(6,1fr);gap:16px 14px;margin:18px 0}.vg{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px;margin-top:16px}.vc{min-height:86px;border-radius:10px;border:0;background:#fff;color:#171a35;text-align:start;padding:10px 12px;box-shadow:inset 0 0 0 2px #c9cfe8,inset 0 8px 0 var(--k);padding-top:17px;line-height:1.4}.vc b{display:block;font-size:16px}.vc.s1{box-shadow:inset 0 0 0 4px #aab2c8,inset 0 10px 0 var(--k);background:linear-gradient(135deg,#fff,#dfe4f0)}.vc.s2{box-shadow:inset 0 0 0 4px #c98f1f,inset 0 10px 0 var(--k);background:linear-gradient(135deg,#fff3cf,#f2c14e)}.vc.no{background:var(--panel);color:var(--soft);box-shadow:none}
 dialog{border:0;border-radius:20px;padding:clamp(18px,4vw,30px);width:min(560px,94vw);max-height:92vh;overflow:auto;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0b0e22c9}dialog .vt{font-size:25px;margin:10px 0 6px}dialog .row{margin-top:18px}
-.vt u.g{text-decoration:none;display:inline-block;min-width:1.15em;text-align:center;border-bottom:3px solid var(--accent);line-height:1.25;color:var(--accent)}.tiles{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.tiles button{width:52px;height:52px;border:0;border-radius:8px;background:var(--blue);color:#fff;font:28px/1 var(--kai)}.tiles button:disabled{opacity:.18}
 /* 組牌 */
 .pick{display:grid;grid-template-columns:repeat(6,1fr);gap:12px 10px;margin:16px 0;max-width:860px}.pick .hc{padding:5px}.pick .hc b.n{font-size:15px}.pick .lb{font-size:16px;padding:5px 8px;box-shadow:0 0 0 2px #fff}.pick .hc .lb svg{width:13px;height:13px}.pick .ws{margin-top:-12px}
 .meter{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0;border-bottom:3px solid var(--ink)}.meter b{font:900 27px/1 var(--ming)}.bad{color:var(--accent)}
@@ -81,8 +80,8 @@ select{min-height:50px;padding:0 12px;border-radius:10px;border:2px solid var(--
 .hand{grid-template-columns:minmax(0,1fr);gap:8px}.hand .sv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;padding:8px 10px;align-items:center}.hand .sv .r{grid-column:2}.hand .sv .vt{grid-column:2;font-size:17px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.hand .sv .pw{grid-row:1/3;grid-column:1;margin:0;display:flex;gap:7px}.hand .sv .pw>span{width:52px}.hand .sv .pw .dim{display:none}.hand .sv .pw .on{box-shadow:none}
 .hand .sv[aria-pressed=true] .vt{-webkit-line-clamp:9;font-size:19px}.hand.all .sv{display:block}.hand.all .sv .vt{-webkit-line-clamp:1}.hand.all .sv[aria-pressed=true] .vt{-webkit-line-clamp:9}.hand.all .sv .pw{display:grid;gap:5px;margin-top:5px}.hand.all .sv .pw>span{width:auto;display:flex;justify-content:center;align-items:center;gap:6px;padding:4px 2px}.hand.all .sv .pw .dim{display:flex}.hand.all .sv .pw i{margin:0}.hand.all .sv .pw b{font-size:22px}.act .btn{width:100%;min-height:56px;font-size:20px}.pt b{font-size:60px}.duo .sv{padding:10px 11px}.duo .sv .vt{font-size:17px}.duo .pw{gap:3px}.duo .pw svg{display:none}.duo .pw b{font-size:24px}.fl{grid-template-columns:minmax(0,104px) minmax(0,1fr)}.fl .act{position:static}.gift{grid-template-columns:minmax(0,120px) minmax(0,1fr);gap:12px}}
 @media(prefers-reduced-motion:reduce){*,*:before{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important}}
-@font-face{font-family:Hei;src:url("assets/hei-ea68e49cdd.woff") format('woff');font-weight:200 900}
-@font-face{font-family:Sung;src:url("assets/sung-fbb4355e92.woff") format('woff');font-weight:200 900}
+@font-face{font-family:Hei;src:url("assets/hei-03c98f3c39.woff") format('woff');font-weight:200 900}
+@font-face{font-family:Sung;src:url("assets/sung-cc2d98c22c.woff") format('woff');font-weight:200 900}
 @font-face{font-family:Ox;src:url("assets/ox-c7459e8ddb.woff") format('woff');font-weight:200 800}
 @font-face{font-family:Wide;src:url("assets/wide-7dcb95d268.woff") format('woff');font-weight:200 900}
 :root{color-scheme:dark;--bg:#080b14;--line:#cad7ff30;--night:#090d1a;--panel:#151b2a;--ink:#f7f8ff;--soft:#b6c1dc;--red:#fe927e;--blue:#364cc0;--accent:#cffe31;--gold:var(--accent);--dkgold:#0a0f00;--kai:Sung,"Songti TC",serif;--ming:Hei,"PingFang TC","Microsoft JhengHei",sans-serif;--golden:#ffd47c;--gutter:clamp(18px,3.2vw,82px);--nav:64px;--cut:polygon(11px 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%,0 100%,0 11px)}
@@ -439,6 +438,7 @@ button.suit:not(:disabled):hover .person{translate:0 -1.3%}
 <link rel="stylesheet" href="ui/moments.css?v=1">
 <link rel="stylesheet" href="ui/packs.css?v=2">
 <link rel="stylesheet" href="ui/progress.css?v=1">
+<link rel="stylesheet" href="ui/memory.css?v=1">
 </head><body>
 <nav class="bar" id="bar" aria-label="主選單"></nav><main id="app"></main><dialog id="dlg" aria-label="卡片"></dialog>
 <dialog id="progress" aria-labelledby="progress-title"></dialog>
@@ -451,8 +451,9 @@ button.suit:not(:disabled):hover .person{translate:0 -1.3%}
 <script src="engine/memo.js"></script>
 <script src="engine/look.js"></script>
 <script src="engine/save.js"></script>
-<script src="ui/packs.js?v=2"></script>
-<script src="ui/progress.js?v=1"></script>
+<script src="ui/packs.js?v=3"></script>
+<script src="ui/progress.js?v=2"></script>
+<script src="ui/memory.js?v=1"></script>
 <script>const Art=(()=>{
 const TC=[],TD=[],TL=[];
 const portrait=(id,up)=>`<span aria-hidden="true" class="bust ${id} ${id}${+!!up}"><span class="actor"></span></span>`;
@@ -466,7 +467,7 @@ return{portrait,TC,TD,TL,badge,nums};
 })();
 </script><script>// 經鋒相對：畫面。規則在 engine/（duel 對戰、game 旅程與每日、pack 卡包、save 存檔），卡片資料在 data/
 {
-const $=s=>document.querySelector(s),{H,C,star}=Duel,LT=LIGHTS,{badge,nums}=Art,G=Game,HAN=/[\u4e00-\u9fff]/;
+const $=s=>document.querySelector(s),{H,C,star}=Duel,LT=LIGHTS,{badge,nums}=Art,G=Game;
 const app=$('#app'),dlg=$('#dlg'),ix=r=>C.findIndex(c=>c.ref===r),rf=i=>C[i].ref,pick=a=>a[Math.floor(Math.random()*a.length)];
 const pl1=s=>s.replace('＋1','<span style="white-space:nowrap">＋1</span>');
 const wsH=(h,up)=>`<span class="ws">${h.l.slice(0,up?2:1).map(badge).join('')}</span>`;
@@ -493,7 +494,8 @@ const cover=()=>{
  <h1>經鋒<span>相對</span></h1>
  <p>選一位人物，讀一節經文。<br>找到你的光，先點亮四盞燈。</p>
  <div class="startlinks">
- <small class="pack-intro">打完第一局，就能領每日卡包。</small>
+ <small class="pack-intro">打完每日挑戰，就能開卡包。</small>
+ ${memory.banner()}
  <button class="btn big" data-do="tut">開始第一局 ${ui('arrow')}</button>
  <button class="btn o" data-do="launch">${ui('duel')} 約瑟出戰</button></div>
  <div class="skiplinks"><button data-do="skip">直接進旅程</button><button data-go="rules">遊戲規則</button><button data-do="restore">我有備份碼</button></div></div>
@@ -517,7 +519,7 @@ function save(next=S){
   catch{return false}
 }
 const done=k=>!!S.goals[k]?.[0],stageNo=()=>{const k=G.STAGES.findIndex((_,k)=>!done(k));return k<0?10:k};
-const gainV=i=>{if(!S.own.includes(i)){S.own.push(i);S.isNew=1;return 1}};
+const gainV=(i,s=S)=>{if(!s.own.includes(i)){s.own.push(i);s.isNew=1;return 1}};
 const newVerse=l=>{const a=l.filter(i=>i!=null&&!S.own.includes(i));if(!a.length)return null;const i=pick(a);gainV(i);return i};
 /* 自動配牌：引擎會拿幾副候選牌組對這一關的對手試打，選贏最多的；must 為一定要上場的人物 */
 let bk={};const bestFor=(k,must)=>{k=Math.min(k,9);const id=[k,must,S.heroes.length,S.own.length].join();return bk.id===id?bk.b:(bk={id,b:G.bestDeck(k,S.heroes,S.own,must)}).b};
@@ -532,6 +534,7 @@ const speak=t=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtteranc
 let view='home',B=null,arg=null;
 const TABS=[['free','對戰'],['journey','旅程'],['daily','每日'],['album','圖鑑'],['deck','組牌'],['rules','規則']];
 const packs=packInterface({state:()=>S,battle:()=>B,save,paint,refreshChoice,realm,suit,wsH,verseImage:i=>verseImage(i),ui});
+const memory=memoryInterface({state:()=>S,save,paint,tick:packs.tick,dlg,verseImage:i=>verseImage(i),realm,ui,sfx});
 const V={skills:packs.skills};
 function nav(v,a){$('#pack-panel').close();if(dlg.open)dlg.close();view=v;arg=a??null;paint();scrollTo(0,0);app.querySelector('h1')?.focus({preventScroll:true})}
 function paint(){document.body.dataset.view=view;document.body.classList.toggle('fight',view==='play'&&!!B&&B.ph!=='over');$('#bar').innerHTML=`<button class="bd" data-go="home"><svg viewBox="0 0 56 54" aria-hidden="true"><path d="M1 10l21 11 6-9 6 3-12 17L1 19zM54 3 40 25 29 31 39 15ZM6 27l13 8-5 7-13-9zM49 22 33 43l-19 8 13-17Z" fill="currentColor"/><path d="m29 0 1.6 6L37 7.5l-6.6 1.6L29 15l-1.5-5.9-6.8-1.6L27.5 6z" fill="white"/></svg><span>經鋒相對</span></button>${TABS.map(([k,t])=>`<button data-go="${k}" ${(view===k||view==='skills'&&k==='album'||view==='play'&&B&&B.ph!=='over'&&k==='free')?'aria-current="page"':''}>${t}</button>`).join('')}<button class="snd" title="音效" data-do="snd"  aria-pressed="${!!S.snd}">${ui(S.snd?'sound':'mute')}<span>音效${S.snd?'開':'關'}</span></button>${document.fullscreenEnabled?'<button title="切換全螢幕" aria-label="切換全螢幕" class="screen" data-do="fullscreen"><svg class="ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10V3h7m4 0h7v7M3 14v7h7m4 0h7v-7"/></svg></button>':''}`;app.innerHTML=(B&&B.ph!=='over'&&view!=='play'?`<div class="back"><span>${B.title}還沒打完</span><button class="btn" data-go="play">回到對戰</button></div>`:'')+V[view]();app.querySelector('h1')?.setAttribute('tabindex','-1')}
@@ -543,7 +546,7 @@ const weekStand=()=>{const d=G.week(new Date()),l=d.map(x=>!!S.days[x]);return s
 V.home=()=>{
   if(!S.seen){packs.tick();return cover()}
   const k=stageNo(),s=G.STAGES[k],t=G.ymd(new Date()),dn=S.days[t];
-  return `<div class="w"><h1>${S.plays>1?'歡迎回來':'旅程開始了'}</h1>${packs.banner()}<div class="two" style="margin-top:18px"><section class="now j">${s?`<div class="md" style="width:100%;height:auto;aspect-ratio:1">${Art.portrait(s.id,1,H[s.id].l[0])}</div><div><h2>第 ${k+1} 關<br>${s.name}</h2><p>${k<9?`打贏這關，${H[s.id].b}就加入你。`:'最後一關，對手是保羅。'}</p><button class="btn" data-st="${k}">繼續旅程</button></div>`:`<div class="md" style="width:100%;height:auto;aspect-ratio:1">${Art.portrait('paul',1,3)}</div><div><h2>十關都走完了</h2><p>還有 ${3*G.STAGES.length-Object.values(S.goals).flat().filter(Boolean).length} 個目標沒完成。</p><button class="btn" data-go="journey">回旅程看看</button></div>`}</section>
+  return `<div class="w"><h1>${S.plays>1?'歡迎回來':'旅程開始了'}</h1>${packs.banner()}${memory.banner()}<div class="two" style="margin-top:18px"><section class="now j">${s?`<div class="md" style="width:100%;height:auto;aspect-ratio:1">${Art.portrait(s.id,1,H[s.id].l[0])}</div><div><h2>第 ${k+1} 關<br>${s.name}</h2><p>${k<9?`打贏這關，${H[s.id].b}就加入你。`:'最後一關，對手是保羅。'}</p><button class="btn" data-st="${k}">繼續旅程</button></div>`:`<div class="md" style="width:100%;height:auto;aspect-ratio:1">${Art.portrait('paul',1,3)}</div><div><h2>十關都走完了</h2><p>還有 ${3*G.STAGES.length-Object.values(S.goals).flat().filter(Boolean).length} 個目標沒完成。</p><button class="btn" data-go="journey">回旅程看看</button></div>`}</section>
   <section class="now d"><h2>今天的挑戰</h2><div style="max-width:250px;margin:auto;width:100%">${weekStand()}</div><p>${dn?`今天已經點亮，戰績 ${safeText(dn.r)}。${tmr()}`:'每天一局，大家的牌都一樣。打完就點亮今天的燈。'}</p><button class="btn" data-go="daily">${dn?'看今天的結果':'挑戰今天這一局'}</button></section></div>
   <section class="mt"><h2>我的收集</h2>${prog()}<div class="row"><button class="btn o" data-go="album">打開圖鑑</button><button class="btn o" data-go="free">自由對戰</button><button class="btn o" data-do="tut">再看一次教學</button><button class="btn o" data-do="launch">約瑟出戰</button></div></section></div>`};
 const prog=()=>`<div class="prog"><div><b>${S.heroes.length}/${HEROES.length}</b>人物</div><div><b>${S.own.length}/${C.length}</b>經文</div><div><b>${S.silver.length}</b>銀卡</div><div><b>${S.gold.length}</b>金卡</div></div>`;
@@ -562,7 +565,7 @@ const tale=x=>{let a=0,b=0,d=0;for(const w of Array.isArray(x.l)?x.l:[]){w?b++:a
 const shareText=d=>{const x=S.days[d];return `經鋒相對 每日挑戰 ${mon(d)}\n${Array.isArray(x.l)?x.l.map(w=>w?'⚫':'🔥').join('')+'\n':''}${x.a} 比 ${x.b}，${tale(x)}${G.MODS[x.m]?.n?`\n今天的規則：${G.MODS[x.m].n}`:''}${x.v?`\n最後讀的經文：${x.v}`:''}\n這週點亮 ${G.week(new Date()).filter(k=>S.days[k]).length} 盞燈`};
 const tmr=()=>{const d=new Date();d.setDate(d.getDate()+1);const n=G.MODS[G.dayMod(G.ymd(d))].n;return n?`明天的規則：${n}。`:'明天是基本規則，看誰配得好。'};
 const shareBox=d=>`<textarea class="sh" readonly aria-label="分享文字">${safeText(shareText(d))}</textarea><div style="margin-top:8px"><button class="btn o" data-do="copy">複製戰績</button> <span id="cp" role="status"></span></div><p style="margin-top:12px">${tmr()}</p>`;
-V.daily=()=>{const t=today(),x=S.days[t.d],m=G.MODS[t.mod];return `<div class="night"><div class="w"><h1>每日挑戰 ${mon(t.d)}</h1>${packs.banner()}<div class="board" style="margin-top:14px"><div style="max-width:330px">${weekStand().replace('class="stand"','class="stand" style="display:block"')}</div><div><p>每天一局，所有人拿到的人物和經文都一樣。打完就點亮今天的燈，不論輸贏。一週七盞全亮，再送一節經文。</p>${m.say?`<p class="twist">今天的規則：${m.say}</p>`:''}
+V.daily=()=>{const t=today(),x=S.days[t.d],m=G.MODS[t.mod];return `<div class="night"><div class="w"><h1>每日挑戰 ${mon(t.d)}</h1>${packs.banner()}${memory.banner()}<div class="board" style="margin-top:14px"><div style="max-width:330px">${weekStand().replace('class="stand"','class="stand" style="display:block"')}</div><div><p>每天一局，所有人拿到的人物和經文都一樣。打完就點亮今天的燈，不論輸贏。一週七盞全亮，再送一節經文。</p>${m.say?`<p class="twist">今天的規則：${m.say}</p>`:''}
   <div class="two" style="max-width:640px"><div class="side"><h3><span>你的人物</span></h3><div class="trio">${t.me.heroes.map(h=>hero(h,m.up?1:0)).join('')}</div></div><div class="side" style="margin:0"><h3><span>對手</span></h3><div class="trio">${t.foe.heroes.map(h=>hero(h,m.up?1:0)).join('')}</div></div></div>
   <div class="row" style="margin-top:18px"><button class="btn big" data-do="day">${x?'練習一次':'開始'}</button></div>${x?`<p style="margin:18px 0 8px">今天的戰績 ${safeText(x.r)}，${x.w?'贏了':'輸了'}。練習不會改變戰績。</p>${shareBox(t.d)}`:''}</div></div></div></div>`};
 
@@ -713,7 +716,7 @@ function handCard(i,on,p,gd){
   const values=LT.map((_,k)=>k===p.k?p.total:Duel.num(B.g,i,k));
   return `<button class="sv ${bad?'no':gd?.ch(i)?'hint':''}" data-tier="${tier(i)}"
     data-v="${i}" aria-pressed="${B.sv===i}" ${bad?'disabled':''}>
-    <span class="r"><span>${rf(i)}</span></span>
+    <span class="r">${memory.reference(i)}${memory.mark(i)}</span>
     <span class="vt">${C[i].t}</span>${nums(values,on)}</button>`
 }
 V.play=()=>{if(!B)return V.home();if(B.ph==='over')return V.over();const g=B.g,[M,F]=g.p,big=B.ph==='show',gd=big?null:guide(),r=B.res,ls=big&&loser(r);
@@ -812,15 +815,36 @@ V.over=()=>{const {c,end:o,q}=B,s=c.kind==='stage'?G.STAGES[c.k]:null,li=o.v.map
     if(c.kind==='free')btn=`<button class="btn big" data-do="again">再戰一局</button><button class="btn o" data-go="free">換對手</button>`}
   return `<div class="night"><div class="w end">${o.crown?coronation(s,c.k,head)+packs.banner():`<h1>${head}</h1>`}${body}${q?quizH():''}<div class="row" style="margin-top:20px">${btn}</div></div></div>`};
 const quizH=()=>{const q=B.q,t=C[q.i].t,own=S.own.includes(q.i)||q.won,d=q.pickd!=null;return `<section class="qz" aria-label="接經文"><strong>接經文：${q.ask||(q.ask=own?(S.silver.includes(q.i)||S.gold.includes(q.i)?'進階題，只給前半句':'答對就升級成銀卡'):'答對就得到這節經文')}</strong><p class="vt">${t.slice(0,q.pos)}<u>${d?q.a:'　　　　'}</u>${q.hard&&!d?'……':t.slice(q.pos+q.a.length)}</p><div class="o3">${q.opt.map((x,i)=>`<button data-q="${i}" class="${d?x===q.a?'y':i===q.pickd?'x':'':''}" ${d?'disabled':''}>${x}</button>`).join('')}</div><p role="status" style="margin:10px 0 0;font-weight:700">${d?q.msg:rf(q.i)}</p></section>`};
-function answer(i){const q=B.q;q.pickd=i;if(q.opt[i]===q.a){sfx.gift();if(!S.own.includes(q.i)){gainV(q.i);q.won=1;q.msg=`答對了，得到${rf(q.i)}。`}else if(!S.silver.includes(q.i)&&!S.gold.includes(q.i)){S.silver.push(q.i);q.msg=`答對了，${rf(q.i)}升級成銀卡。`}else q.msg='答對了，記得很牢。'}else{sfx.lose();q.msg='綠色那句才對。再讀一次，下次就會了。'}save();app.querySelector('.qz').outerHTML=quizH()}
+function answer(i){
+  const q=B.q;
+  if(q.pickd!=null)return;
+  if(q.opt[i]===q.a){
+    const next=structuredClone(S),won=gainV(q.i,next),silver=!won&&memory.earnSilver(next,q.i);
+    if(won||silver){
+      if(!save(next)){
+        app.querySelector('.qz [role=status]').textContent='儲存失敗，請再選一次。';
+        return;
+      }
+      Object.assign(S,next);
+    }
+    q.won=won;
+    q.msg=won?`答對了，得到${rf(q.i)}。`:silver?`答對了，${rf(q.i)}升級成銀卡。`:'答對了，記得很牢。';
+    sfx.gift();
+  }else{
+    sfx.lose();
+    q.msg='綠色那句才對。再讀一次，下次就會了。';
+  }
+  q.pickd=i;
+  app.querySelector('.qz').outerHTML=quizH()
+}
 
 /* 關卡說明 */
 const intro=k=>{const s=G.STAGES[k],m=G.MODS[s.mod],more=m.ab&&s.mod!=='gift'?'得了新名的人物可以用能力。':'',b=bestFor(k),nw=S.isNew&&b,off=b&&b.r-G.odds(S.deck,k,200)>=.12;dlg.innerHTML=`<h2>第 ${k+1} 關：${s.name}</h2><p style="margin-top:8px">${s.tale}<br><small>${s.ref}</small></p>${m.say?`<p style="background:var(--gold);color:var(--dkgold);border-radius:10px;padding:10px 14px;font-weight:700">${m.say}${more?`<br>${more}`:''}</p>`:''}${goalList(k)}${done(k)?`<p><small>${S.own.length<G.RICH?`收集到 ${G.RICH} 節經文以後，高手會換更強的牌。`:'你的收集變多了，高手也換了更強的牌。'}${G.first(k,1)===0?'這一關的高手，讓你先出招。':''}</small></p>`:''}${done(k)?`<div class="crown-goal">${crown('')} ${S.crown[k]?'已得到這一關的皇冠':'打贏高手，得到這一關的皇冠'}</div>`:''}${off?'<p role="status"><strong>這副牌在這一關不太合。</strong>按「自動配牌」會好打很多。</p>':''}<div class="side"><h3><span>你的人物</span></h3><div class="trio">${S.deck.heroes.map(h=>hero(h,0)).join('')}</div></div><div class="side"><h3><span>對手</span></h3><div class="trio">${s.foe.map(h=>hero(h,0)).join('')}</div></div>${m.ab?`<label class="ck" style="min-height:48px;margin-top:10px"><input type="checkbox" id="plain" ${S.plain?'checked':''}>簡單玩：關掉人物能力</label>`:''}<div class="row"><button class="btn" data-play="${k}">開始</button>${done(k)?`<button class="btn o" data-x="${k}">挑戰高手</button>`:''}<button class="btn o" data-do="auto" data-k="${k}">${nw?'有新牌，自動配牌':'自動配牌'}</button><button class="btn o" data-go="deck">自己組牌</button><button class="btn o" data-do="close">關閉</button></div>`;if(!dlg.open)dlg.showModal()};
 
 /* 圖鑑 */
 let all=false;const rank=id=>{const k=G.STAGES.findIndex(s=>s.id===id);return G.START.heroes.includes(id)?-1:k};
-const tier=i=>S.gold.includes(i)?2:S.silver.includes(i)?1:0,wh=i=>{const k=G.STAGES.findIndex(s=>s.get.includes(i));if(k<0)return'';const n=G.STAGES[k].get.indexOf(i);return`第 ${k+1} 關${n===2?'，對手少兩盞以上':n===3?'，沒有人物退場':''}`};
-V.album=()=>`<div class="w"><h1>圖鑑</h1>${S.seen?packs.albumLink():''}${prog()}<p>打完每日挑戰就能開卡包，重複的卡會變成技能點。打贏旅程的關卡得到人物和經文，點亮小燈再得一節；對戰後接經文，升級成銀卡；整節背出來，就是金卡。銀卡和金卡只是比較漂亮，數字一樣。</p><label class="ck" style="min-height:44px"><input type="checkbox" id="all" ${all?'checked':''}>先看全部卡片</label><h2 class="mt">人物</h2><div class="dex">${HEROES.slice().sort((a,b)=>rank(a.id)-rank(b.id)).map(h=>{const o=S.heroes.includes(h.id)||all,k=G.STAGES.findIndex(s=>s.id===h.id);return hero(h.id,1,{tag:'button',lock:!o,cls:o?'':'lock',at:`data-hd="${h.id}" ${o?'':'disabled'}`,small:o?'':`第 ${k+1} 關加入`})}).join('')}</div><h2 class="mt">經文</h2><div class="vg">${C.map((c,i)=>{const o=S.own.includes(i)||all,k=c.p.indexOf(Math.max(...c.p));return `<button class="vc k${k} ${o?'s'+tier(i):'no'}" data-vd="${i}"><b>${c.ref}</b><small>${o?['普卡','銀卡','金卡'][tier(i)]+(star(i)?' ★':''):wh(i)}</small></button>`}).join('')}</div></div>`;
+const tier=i=>Memo.state(S,i).tier,wh=i=>{const k=G.STAGES.findIndex(s=>s.get.includes(i));if(k<0)return'';const n=G.STAGES[k].get.indexOf(i);return`第 ${k+1} 關${n===2?'，對手少兩盞以上':n===3?'，沒有人物退場':''}`};
+V.album=()=>`<div class="w"><h1>圖鑑</h1>${S.seen?packs.albumLink():''}${prog()}<p>打完每日挑戰就能開卡包，重複的卡會變成技能點。打贏旅程的關卡得到人物和經文，點亮小燈再得一節；對戰後或在圖鑑接對一句，升成銀卡。排回整節換金卡，隔天複習背對就有「記住了」標記。卡片升級不改變數字。</p><label class="ck" style="min-height:44px"><input type="checkbox" id="all" ${all?'checked':''}>先看全部卡片</label><h2 class="mt">人物</h2><div class="dex">${HEROES.slice().sort((a,b)=>rank(a.id)-rank(b.id)).map(h=>{const o=S.heroes.includes(h.id)||all,k=G.STAGES.findIndex(s=>s.id===h.id);return hero(h.id,1,{tag:'button',lock:!o,cls:o?'':'lock',at:`data-hd="${h.id}" ${o?'':'disabled'}`,small:o?'':`第 ${k+1} 關加入`})}).join('')}</div><h2 class="mt">經文</h2><div class="vg">${C.map((c,i)=>{const o=S.own.includes(i)||all,k=c.p.indexOf(Math.max(...c.p));return `<button class="vc k${k} ${o?'s'+tier(i):'no'}" data-vd="${i}"><b>${memory.reference(i)}</b><small>${memory.mark(i)}${o?['普卡','銀卡','金卡'][tier(i)]+(star(i)?' ★':''):wh(i)}</small></button>`}).join('')}</div></div>`;
 const heroD=(id,up=1)=>{
  const h=H[id],c=C.find(c=>c.sig===id),x={id,up};
  dlg.innerHTML=`<div class="feature">${realm(x)}<div class="display">${suit(x,'',false)}</div>
@@ -836,16 +860,18 @@ const verseImage=i=>{
 };
 function readV(i,veil){
  const g=B.g,c=C[i],p=LT.map((_,k)=>veil?'？':Duel.num(g,i,k));
- dlg.innerHTML=`<h2>${c.ref}</h2>${verseImage(i)}<p class="vt">${c.t}</p>${nums(p)}
+ dlg.innerHTML=`<h2>${memory.reference(i)} ${memory.mark(i)}</h2>${verseImage(i)}<p class="vt">${c.t}</p>${nums(p)}
  <div class="row">${canSpeak?`<button class="btn o" data-say="${i}">${ui('sound')} 唸給我聽</button>`:''}<button class="btn" data-do="close">回到對戰</button></div>`;
  if(!dlg.open)dlg.showModal()
 }
 
-const verseD=i=>{const c=C[i],o=S.own.includes(i);dlg.innerHTML=`<h2>${c.ref}${star(i)?' ★':''}</h2>${o||all?`${verseImage(i)}<p class="vt">${c.t}</p>${nums(c.p)}`:`<p style="margin-top:8px">在旅程可以得到：${wh(i)}。對戰時讀到它，接對下一句也能得到。</p>`}<div class="row">${o?`<button class="btn" data-rc="${i}">${tier(i)===2?'再背一次':'背經換金卡'}</button>`:''}${canSpeak&&(o||all)?`<button class="btn o" data-say="${i}">唸給我聽</button>`:''}<button class="btn o" data-do="close">關閉</button></div>`;if(!dlg.open)dlg.showModal()};
-let mq=null;
-const recite=i=>{const t=[...C[i].t],pos=t.map((x,k)=>HAN.test(x)?k:-1).filter(k=>k>=0),hid=Duel.shuffle(pos.slice()).slice(0,Math.min(12,Math.max(5,Math.round(pos.length*.35)))).sort((a,b)=>a-b);mq={i,hid,at:0,tl:Duel.shuffle(hid.map(k=>t[k])).map(x=>({x,u:0})),msg:'照順序點字，把整節背出來。'};reciteD()};
-const reciteD=()=>{const{i,hid,at,tl,msg}=mq,t=[...C[i].t],dn=at>=hid.length;dlg.innerHTML=`<h2>${rf(i)}</h2><p class="vt">${t.map((x,k)=>{const n=hid.indexOf(k);return n<0?x:`<u class="g">${n<at?x:'&nbsp;'}</u>`}).join('')}</p><p role="status" style="font-weight:700;margin-top:12px">${msg}</p><div class="tiles">${tl.map((x,k)=>`<button data-tl="${k}" ${x.u?'disabled':''}>${x.x}</button>`).join('')}</div><div class="row">${dn?`<button class="btn" data-rc="${i}">換幾個字再背</button>`:''}<button class="btn o" data-do="close">關閉</button></div>`};
-const tile=k=>{const t=mq.tl[k];if(t.x===[...C[mq.i].t][mq.hid[mq.at]]){t.u=1;mq.at++;sfx.tap();mq.msg='對了，下一個字。';if(mq.at>=mq.hid.length){const n=!S.gold.includes(mq.i);if(n){S.gold.push(mq.i);S.silver=S.silver.filter(x=>x!==mq.i);save()}sfx.gift();mq.msg=n?'背出來了，換到金卡。':'背出來了。'}}else mq.msg=`下一格不是「${t.x}」，從頭讀一次再試。`;reciteD()};
+const verseD=i=>{
+ const c=C[i],o=S.own.includes(i);
+ dlg.innerHTML=`<h2>${memory.reference(i)}${star(i)?' ★':''} ${memory.mark(i)}</h2>
+  ${o||all?`${verseImage(i)}<p class="vt">${c.t}</p>${nums(c.p)}`:`<p style="margin-top:8px">在旅程可以得到：${wh(i)}。對戰時讀到它，接對下一句也能得到。</p>`}
+  <div class="row">${o?memory.entry(i):''}${canSpeak&&(o||all)?`<button class="btn o" data-say="${i}">唸給我聽</button>`:''}<button class="btn o" data-do="close">關閉</button></div>`;
+ if(!dlg.open)dlg.showModal()
+};
 
 /* 組牌 */
 let ed=null;
@@ -869,10 +895,11 @@ V.rules=()=>`<div class="w"><h1>規則</h1><p style="margin-top:10px">每人 3 �
 /* 操作 */
 // 備份還原和清除共用切換流程。補發卡包也寫入同一份存檔，成功才換掉目前牌局。
 function replaceProgress(next){
-  Pack.tick(next,G.ymd(new Date()));
+  packs.advance(next);
   if(!save(next))return false;
   S=next;
-  B=ed=mq=null;
+  B=ed=null;
+  memory.reset();
   bk={};
   all=false;
   packs.tick();
@@ -883,6 +910,7 @@ function replaceProgress(next){
 const DO={
  ...progressInterface({state:()=>S,replace:replaceProgress,ui,realm}),
  ...packs.actions,
+ ...memory.actions,
  fullscreen:async el=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{el.hidden=true}},
  launch:()=>{fr={me:'2',foe:'1',lv:'0',adv:false};start({kind:'free',joseph:1})},
   tut:()=>start({kind:'tut'}),skip:()=>{S.seen=1;save();nav('journey')},day:()=>start({kind:'day'}),
@@ -916,7 +944,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
     scrollBy(0,Math.min(a.top-12,delta))
   }
   else scrollTo(0,y)}return $(`[data-v="${d.v}"]`)?.focus({preventScroll:true})}
-  if(d.see)return heroD(d.see,+d.u);if(d.read!=null)return readV(+d.read,!!d.veil);if(d.say!=null)return speak(C[+d.say].t);if(d.q!=null)return answer(+d.q);if(d.hd)return heroD(d.hd);if(d.hf)return heroD(d.hf,+d.u);if(d.vd!=null)return verseD(+d.vd);if(d.rc!=null)return recite(+d.rc);if(d.tl!=null)return tile(+d.tl);
+  if(d.see)return heroD(d.see,+d.u);if(d.read!=null)return readV(+d.read,!!d.veil);if(d.say!=null)return speak(C[+d.say].t);if(d.q!=null)return answer(+d.q);if(d.hd)return heroD(d.hd);if(d.hf)return heroD(d.hf,+d.u);if(d.vd!=null)return verseD(+d.vd);
   if(d.ph){ed.heroes=ed.heroes.includes(d.ph)?ed.heroes.filter(x=>x!==d.ph):[...ed.heroes.slice(-2),d.ph];ed.o=null;ed.kept=0;if(ed.mine)ed.kept=1;else if(ed.heroes.length===3)ed.deck=Duel.build(ed.heroes,G.CAP,S.own);const y=scrollY;paint();scrollTo(0,y);$(`[data-ph="${d.ph}"]`)?.focus({preventScroll:true})}});
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='plain'){S.plain=t.checked?1:0;save()}if(t.id==='all'){all=t.checked;paint();$('#all').focus()}if(t.dataset.dv!=null){const i=+t.dataset.dv;ed.mine=1;ed.kept=0;ed.deck=t.checked?[...ed.deck,i]:ed.deck.filter(x=>x!==i);const y=scrollY;paint();scrollTo(0,y);$(`[data-dv="${i}"]`)?.focus({preventScroll:true})}if(t.id?.startsWith('f-')){fr={me:$('#f-me').value,foe:$('#f-foe').value,lv:$('#f-lv').value,adv:$('#f-adv').checked};$('#preteams').innerHTML=preTeams()}});
 document.addEventListener('input',e=>{if(e.target.id==='mt2'){mt=e.target.value;$('#mk').innerHTML=make()}});

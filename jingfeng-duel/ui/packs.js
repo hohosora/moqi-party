@@ -8,11 +8,18 @@ function packInterface({state, battle, save, paint, refreshChoice, realm, suit, 
   const exit='<button class="btn o" data-do="leavePack">返回</button>';
   const skillLink='<button class="btn o" data-go="skills">查看錦囊</button>';
 
-  function tick(today=date()) {
-    const s=state(), {d,n}=s.pk;
+  // 啟動、還原與換日都用同一個日期，卡包和複習只存一次。
+  function advance(s,today=date()) {
     Pack.tick(s,today);
-    if(d===s.pk.d && n===s.pk.n)return false;
-    save();
+    Memo.tick(s,today);
+  }
+  function tick(today=date()) {
+    const s=state(),next={...s,pk:{...s.pk},mem:structuredClone(s.mem)};
+    advance(next,today);
+    if(s.pk.d===next.pk.d && s.pk.n===next.pk.n &&
+       JSON.stringify(s.mem)===JSON.stringify(next.mem))return false;
+    if(!save(next))return false;
+    Object.assign(s,next);
     return true;
   }
   function banner() {
@@ -218,7 +225,7 @@ function packInterface({state, battle, save, paint, refreshChoice, realm, suit, 
     paint();
     document.querySelector('.prompt').scrollIntoView({block:'nearest'});
   }
-  return {tick,banner,albumLink,skills,charmButton,hint,
+  return {advance,tick,banner,albumLink,skills,charmButton,hint,
     actions:{openPack,skipPack:reveal,leavePack:()=>panel.close(),learn:confirmSpend,
       trade:confirmSpend,spend,equip,charm,useCharm}};
 }
